@@ -1,5 +1,5 @@
 export { collectIdentifiers, type BinaryOperator, type Declaration, type Expression, type Span, type UnaryOperator } from "@/script/ast";
-export { type Result, type ScriptError, type ScriptErrorCode, type ScriptErrorParams } from "@/script/errors";
+export { failure, scriptError, success, type Result, type ScriptError, type ScriptErrorCode, type ScriptErrorParams } from "@/script/errors";
 export { evaluateExpression, type Scope } from "@/script/evaluator";
 export { isReservedName, isValidIdentifier } from "@/script/identifiers";
 export { parseDeclaration, parseExpression } from "@/script/parser";

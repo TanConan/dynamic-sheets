@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+
+import { createElement, elementSchema, elementTypes, isNamedElement } from "@/model/elements";
+import { uniqueName } from "@/model/names";
+
+describe("createElement", () => {
+  it.each(elementTypes)("creates a valid %s element", (type) => {
+    const element = createElement(type, { x: 2, y: 3 });
+    expect(elementSchema.parse(element)).toEqual(element);
+    expect(element).toMatchObject({ type, x: 2, y: 3 });
+  });
+
+  it("gives input elements a unique default name", () => {
+    expect(createElement("number", { x: 0, y: 0 }, ["number_1", "number_2"]).name).toBe("number_3");
+    expect(createElement("radio-group", { x: 0, y: 0 }).name).toBe("choice_1");
+  });
+
+  it("leaves textareas without a variable name", () => {
+    expect(createElement("textarea", { x: 0, y: 0 }).name).toBe("");
+  });
+
+  it("knows which elements have a name", () => {
+    expect(isNamedElement(createElement("checkbox", { x: 0, y: 0 }))).toBe(true);
+    expect(isNamedElement(createElement("label", { x: 0, y: 0 }))).toBe(false);
+  });
+});
+
+describe("uniqueName", () => {
+  it("picks the first free suffix", () => {
+    expect(uniqueName("total", [])).toBe("total_1");
+    expect(uniqueName("total", ["total_1", "total_3"])).toBe("total_2");
+  });
+});

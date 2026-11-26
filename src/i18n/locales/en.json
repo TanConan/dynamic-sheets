@@ -17,6 +17,8 @@
       "tooFewArguments": "Too few arguments for {name}, expected at least {minimum}",
       "typeMismatch": "\"{operator}\" expects a {expected} but got a {actual}",
       "invalidArgumentType": "{name} expects a {expected} but got a {actual}",
+      "expectedNumber": "Expected a number but got a {actual}",
+      "invalidRange": "The maximum must not be below the minimum and the step must be positive",
       "divisionByZero": "Division by zero",
       "invalidNumber": "The result is not a valid number",
       "invalidName": "\"{name}\" is not a valid variable name",
@@ -24,6 +26,14 @@
       "duplicateDeclaration": "The variable \"{name}\" is declared more than once",
       "cycle": "Circular dependency between {names}",
       "dependencyError": "The variable \"{name}\" has an error"
+    }
+  },
+  "sheetFile": {
+    "errors": {
+      "invalidJson": "The file is not valid JSON",
+      "notASheet": "The file is not a Dynamic Sheets file",
+      "unsupportedVersion": "The file was created with a newer version of Dynamic Sheets (format version {version})",
+      "invalidSheet": "The file is damaged or incomplete"
     }
   }
 }

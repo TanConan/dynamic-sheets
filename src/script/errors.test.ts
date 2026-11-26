@@ -17,6 +17,8 @@ const errorCodes = {
   tooFewArguments: true,
   typeMismatch: true,
   invalidArgumentType: true,
+  expectedNumber: true,
+  invalidRange: true,
   divisionByZero: true,
   invalidNumber: true,
   invalidName: true,

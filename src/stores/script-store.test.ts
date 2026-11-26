@@ -1,0 +1,128 @@
+import { createPinia, setActivePinia } from "pinia";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import type { ElementOfType, ElementType, SheetElement } from "@/model/elements";
+import type { RenderedPart } from "@/script";
+import { useScriptStore } from "@/stores/script-store";
+import { useSheetStore } from "@/stores/sheet-store";
+
+function setup() {
+  const sheet = useSheetStore();
+  const script = useScriptStore();
+  const pageId = sheet.pages[0]?.id ?? "";
+
+  function add<Type extends ElementType>(type: Type, changes: Partial<ElementOfType<Type>> = {}) {
+    const element = sheet.addElement(pageId, type, { x: 0, y: 0 });
+    if (element === undefined) {
+      throw new Error("Element was not added");
+    }
+    const configured = { ...element, ...changes } as SheetElement;
+    sheet.replaceElement(configured);
+    return configured;
+  }
+
+  return { sheet, script, add };
+}
+
+function text(parts: RenderedPart[]) {
+  return parts.map((part) => (part.kind === "error" ? `<${part.error.code}>` : part.text)).join("");
+}
+
+describe("script store", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it("renders text elements with values from input elements", () => {
+    const { sheet, script, add } = setup();
+    const quantity = add("number", { name: "quantity" });
+    const discount = add("checkbox", { name: "has_discount" });
+    const total = add("text", { content: "Total: ${has_discount ? quantity * 9 : quantity * 10}" });
+
+    expect(text(script.contentOf(total.id))).toBe("Total: 0");
+
+    sheet.setValue(quantity.id, 3);
+    expect(text(script.contentOf(total.id))).toBe("Total: 30");
+
+    sheet.setValue(discount.id, true);
+    expect(text(script.contentOf(total.id))).toBe("Total: 27");
+  });
+
+  it("uses textarea declarations and exposes the rendered textarea as a variable", () => {
+    const { sheet, script, add } = setup();
+    const notes = add("textarea", { name: "notes" });
+    const summary = add("text", { content: "${notes} / ${items * 2}" });
+    sheet.setValue(notes.id, "Items: @{items = 4}");
+
+    expect(text(script.contentOf(notes.id))).toBe("Items: 4");
+    expect(text(script.contentOf(summary.id))).toBe("Items: 4 / 8");
+  });
+
+  it("does not allow declarations outside of textareas", () => {
+    const { script, add } = setup();
+    const label = add("label", { content: "@{x = 1}" });
+    expect(text(script.contentOf(label.id))).toBe("<declarationNotAllowed>");
+  });
+
+  it("uses the minimum as value of an untouched number and evaluates ranges", () => {
+    const { sheet, script, add } = setup();
+    const limit = add("number", { name: "limit", min: "5", max: "50" });
+    const amount = add("number", { name: "amount", min: "1", max: "limit", step: "2" });
+
+    expect(script.valueOf(limit.id)).toBe(5);
+    expect(script.rangeOf(amount.id)).toEqual({ ok: true, value: { min: 1, max: 5, step: 2 } });
+
+    sheet.setValue(limit.id, 30);
+    expect(script.rangeOf(amount.id)).toEqual({ ok: true, value: { min: 1, max: 30, step: 2 } });
+  });
+
+  it("reports invalid number ranges", () => {
+    const { script, add } = setup();
+    const inverted = add("number", { name: "inverted", min: "10", max: "1" });
+    const textual = add("number", { name: "textual", max: '"many"' });
+
+    expect(script.rangeOf(inverted.id)).toMatchObject({ ok: false, error: { code: "invalidRange" } });
+    expect(script.rangeOf(textual.id)).toMatchObject({ ok: false, error: { code: "expectedNumber", params: { actual: "string" } } });
+  });
+
+  it("falls back to the first option when the stored key no longer exists", () => {
+    const { sheet, script, add } = setup();
+    const size = add("select", {
+      name: "size",
+      options: [
+        { key: "small", label: "Small" },
+        { key: "large", label: "Large (${2 * 2} kg)" },
+      ],
+    });
+    const summary = add("text", { content: '${size == "large" ? "heavy" : "light"}' });
+
+    expect(script.valueOf(size.id)).toBe("small");
+    expect(script.optionLabelsOf(size.id).map(text)).toEqual(["Small", "Large (4 kg)"]);
+
+    sheet.setValue(size.id, "large");
+    expect(text(script.contentOf(summary.id))).toBe("heavy");
+
+    sheet.setValue(size.id, "removed");
+    expect(script.valueOf(size.id)).toBe("small");
+  });
+
+  it("collects errors per element without duplicates", () => {
+    const { sheet, script, add } = setup();
+    const first = add("checkbox", { name: "flag" });
+    const second = add("checkbox", { name: "flag" });
+    const notes = add("textarea", { name: "notes" });
+    sheet.setValue(notes.id, "${missing}");
+
+    expect(script.errorsOf(first.id).map((error) => error.code)).toEqual(["duplicateDeclaration"]);
+    expect(script.errorsOf(second.id).map((error) => error.code)).toEqual(["duplicateDeclaration"]);
+    expect(script.errorsOf(notes.id).map((error) => error.code)).toEqual(["unknownVariable"]);
+  });
+
+  it("lists all variables with their origin", () => {
+    const { sheet, script, add } = setup();
+    const notes = add("textarea");
+    sheet.setValue(notes.id, "@{items = 2}");
+
+    expect(script.variables.map((variable) => [variable.name, variable.definitions[0]?.origin.kind])).toEqual([["items", "declaration"]]);
+  });
+});

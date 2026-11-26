@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+
+import { createElement } from "@/model/elements";
+import { createSheet, matchPageSizePreset, type Sheet } from "@/model/sheet";
+import { migrateSheet, parseSheetFile, readSheet, serializeSheet, type Migration } from "@/model/sheet-file";
+
+function sampleSheet(): Sheet {
+  const sheet = createSheet();
+  const page = sheet.layout.pages[0];
+  const quantity = createElement("number", { x: 1, y: 1 });
+  page?.elements.push(quantity, createElement("textarea", { x: 1, y: 4 }));
+  sheet.name = "Order";
+  sheet.values[quantity.id] = 3;
+  return sheet;
+}
+
+describe("sheet files", () => {
+  it("round-trips a sheet through serialization", () => {
+    const sheet = sampleSheet();
+    expect(parseSheetFile(serializeSheet(sheet))).toEqual({ ok: true, sheet });
+  });
+
+  it("creates new sheets with an A4 page", () => {
+    expect(matchPageSizePreset(createSheet().layout.page)).toBe("a4");
+  });
+
+  it("rejects invalid JSON", () => {
+    expect(parseSheetFile("{ nope")).toEqual({ ok: false, error: { code: "invalidJson" } });
+  });
+
+  it("rejects files of another format", () => {
+    expect(readSheet({ format: "something-else", version: 1 })).toEqual({ ok: false, error: { code: "notASheet" } });
+    expect(readSheet([])).toEqual({ ok: false, error: { code: "notASheet" } });
+  });
+
+  it("rejects files from a newer version", () => {
+    expect(readSheet({ ...createSheet(), version: 99 })).toEqual({ ok: false, error: { code: "unsupportedVersion", version: 99 } });
+  });
+
+  it("reports schema violations", () => {
+    const sheet = sampleSheet();
+    const broken = { ...sheet, layout: { ...sheet.layout, grid: { cellSize: -1 } } };
+    const result = readSheet(broken);
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.error).toMatchObject({ code: "invalidSheet", issues: [expect.stringContaining("layout.grid.cellSize")] });
+  });
+
+  it("rejects duplicate ids", () => {
+    const sheet = sampleSheet();
+    const page = sheet.layout.pages[0];
+    const element = page?.elements[0];
+    if (page === undefined || element === undefined) {
+      throw new Error("Sample sheet is missing elements");
+    }
+    page.elements.push({ ...element });
+    expect(readSheet(sheet)).toMatchObject({ ok: false, error: { code: "invalidSheet" } });
+  });
+});
+
+describe("migrateSheet", () => {
+  const migrations = new Map<number, Migration>([
+    [1, (sheet) => ({ ...sheet, title: sheet.name })],
+    [2, ({ title, ...sheet }) => ({ ...sheet, meta: { title } })],
+  ]);
+
+  it("applies every migration step in order and bumps the version", () => {
+    expect(migrateSheet({ version: 1, name: "Order" }, 1, 3, migrations)).toEqual({ version: 3, name: "Order", meta: { title: "Order" } });
+  });
+
+  it("starts at the version of the file", () => {
+    expect(migrateSheet({ version: 2, title: "Order" }, 2, 3, migrations)).toEqual({ version: 3, meta: { title: "Order" } });
+  });
+
+  it("fails loudly when a migration is missing", () => {
+    expect(() => migrateSheet({ version: 1 }, 1, 4, migrations)).toThrow("Missing sheet migration from version 3");
+  });
+});

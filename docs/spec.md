@@ -116,7 +116,7 @@ Every element has:
 - `type`
 - `x`, `y`, `w`, `h` – integer grid cells, `x`/`y` zero-based from the top left
 - `z` – stacking order within the page
-- text style where applicable: font size, font weight, text alignment
+- `style` for every element except checkbox: `fontSize` (pt, default 10), `fontWeight` (`regular | bold`), `textAlign` (`start | center | end`)
 
 Elements may overlap. Content that does not fit scrolls inside the element; in design mode an overflowing element shows a warning indicator.
 
@@ -125,9 +125,9 @@ Elements may overlap. Content that does not fit scrolls inside the element; in d
 | Type | Configuration | Value (in `values`) |
 |---|---|---|
 | `text` | `content` (template, `${}` only) | – |
-| `label` | `content` (template, `${}` only), `for` (element id) | – |
-| `textarea` | optional `name` | raw content (template, `${}` and `@{}`) |
-| `number` | `name`, `min`, `max`, `step` (each may be an expression) | number |
+| `label` | `content` (template, `${}` only), `for` (element id or `null`) | – |
+| `textarea` | `name` (`""` = no variable) | raw content (template, `${}` and `@{}`) |
+| `number` | `name`, `min`, `max`, `step` (expression strings, defaults `0`, `20`, `1`) | number |
 | `checkbox` | `name`, appearance (square or circle) | boolean |
 | `select` | `name`, `options: { key, label }[]` (`label` is a template) | selected key |
 | `radio-group` | `name`, `options` (same model as `select`), orientation | selected key |
@@ -135,7 +135,21 @@ Elements may overlap. Content that does not fit scrolls inside the element; in d
 - **Label** renders a real `<label for>`; clicking it focuses/toggles the target. It is positioned independently and does **not** move with its target.
 - **Number** renders a native `<select>` with all values when the range has at most 50 values, otherwise `<input type="number">` with −/+ buttons.
 - **Checkbox** is a native `<input type="checkbox">` styled via `appearance: none`.
-- `name` is required for number, checkbox, select and radio group, optional for textarea.
+- `name` is required for number, checkbox, select and radio group, optional for textarea. New input elements get a unique default name (`number_1`, `checkbox_1`, `select_1`, `choice_1`, …) so they work right away.
+- `min`/`max`/`step` must evaluate to numbers, `max >= min` and `step > 0`; otherwise the element has an error.
+
+### 4.3 Values and defaults
+
+`values` holds only what the user actually entered. Missing or mistyped values fall back to a default:
+
+| Element | Default value |
+|---|---|
+| Textarea | `""` |
+| Number | the evaluated `min` (`0` if `min` is invalid) |
+| Checkbox | `false` |
+| Select / radio group | the first option's key, or `""` without options; a stored key that no longer exists also falls back |
+
+Number values are not clamped to their range in the data; ranges may depend on other variables, and a value outside the current range is kept as is.
 
 Later: image, box/frame, divider.
 
@@ -203,18 +217,20 @@ Ctrl+C / Ctrl+V / Ctrl+D / Delete for elements. Copying goes through the system 
 {
   "format": "dynamic-sheet",
   "version": 1,
-  "name": "Thalindra Moonwhisper",
+  "name": "Order form",
   "layout": {
     "page": { "width": 210, "height": 297 },
     "grid": { "cellSize": 5 },
     "palette": { "primary": "#4f46e5", "accent": "…", "paper": "…", "ink": "…", "border": "…" },
-    "pages": [{ "id": "…", "elements": [{ "id": "…", "type": "number", "x": 2, "y": 4, "w": 4, "h": 2, "z": 0, "name": "strength", "min": "1", "max": "20", "step": "1" }] }]
+    "pages": [{ "id": "…", "elements": [{ "id": "…", "type": "number", "x": 2, "y": 4, "w": 3, "h": 2, "z": 0, "name": "quantity", "min": "1", "max": "20", "step": "1", "style": { "fontSize": 10, "fontWeight": "regular", "textAlign": "start" } }] }]
   },
   "values": { "<elementId>": 5 }
 }
 ```
 
 - `values` is keyed by element id, so renaming a variable keeps its value.
+- All element and page ids must be unique within the file.
+- Palette colors are `#rrggbb` hex values: `{ "light": "#…", "dark"?: "#…" }`.
 - Schemas, validation and inferred types are defined with **zod**. Loading runs a migration chain from the file's `version` to the current one, then validates.
 - File extension: `.sheet.json`.
 

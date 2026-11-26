@@ -1,0 +1,142 @@
+import { z } from "zod";
+
+import { uniqueName } from "@/model/names";
+
+const cellIndexSchema = z.int().nonnegative();
+const cellCountSchema = z.int().positive();
+
+export const textStyleSchema = z.object({
+  fontSize: z.number().positive(),
+  fontWeight: z.enum(["regular", "bold"]),
+  textAlign: z.enum(["start", "center", "end"]),
+});
+
+export const optionSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+});
+
+const baseElementSchema = z.object({
+  id: z.string().min(1),
+  x: cellIndexSchema,
+  y: cellIndexSchema,
+  w: cellCountSchema,
+  h: cellCountSchema,
+  z: z.int(),
+});
+
+export const textElementSchema = baseElementSchema.extend({
+  type: z.literal("text"),
+  content: z.string(),
+  style: textStyleSchema,
+});
+
+export const labelElementSchema = baseElementSchema.extend({
+  type: z.literal("label"),
+  content: z.string(),
+  for: z.string().nullable(),
+  style: textStyleSchema,
+});
+
+export const textareaElementSchema = baseElementSchema.extend({
+  type: z.literal("textarea"),
+  name: z.string(),
+  style: textStyleSchema,
+});
+
+export const numberElementSchema = baseElementSchema.extend({
+  type: z.literal("number"),
+  name: z.string(),
+  min: z.string(),
+  max: z.string(),
+  step: z.string(),
+  style: textStyleSchema,
+});
+
+export const checkboxElementSchema = baseElementSchema.extend({
+  type: z.literal("checkbox"),
+  name: z.string(),
+  appearance: z.enum(["square", "circle"]),
+});
+
+export const selectElementSchema = baseElementSchema.extend({
+  type: z.literal("select"),
+  name: z.string(),
+  options: z.array(optionSchema),
+  style: textStyleSchema,
+});
+
+export const radioGroupElementSchema = baseElementSchema.extend({
+  type: z.literal("radio-group"),
+  name: z.string(),
+  options: z.array(optionSchema),
+  orientation: z.enum(["horizontal", "vertical"]),
+  style: textStyleSchema,
+});
+
+export const elementSchema = z.discriminatedUnion("type", [
+  textElementSchema,
+  labelElementSchema,
+  textareaElementSchema,
+  numberElementSchema,
+  checkboxElementSchema,
+  selectElementSchema,
+  radioGroupElementSchema,
+]);
+
+export type TextStyle = z.infer<typeof textStyleSchema>;
+export type Option = z.infer<typeof optionSchema>;
+export type SheetElement = z.infer<typeof elementSchema>;
+export type ElementType = SheetElement["type"];
+export type ElementOfType<Type extends ElementType> = Extract<SheetElement, { type: Type }>;
+export type NamedElement = Extract<SheetElement, { name: string }>;
+export type InputElement = ElementOfType<"number" | "checkbox" | "select" | "radio-group">;
+
+export const elementTypes = ["text", "label", "textarea", "number", "checkbox", "select", "radio-group"] as const satisfies readonly ElementType[];
+
+export const defaultElementSizes: Record<ElementType, { w: number; h: number }> = {
+  text: { w: 8, h: 2 },
+  label: { w: 6, h: 2 },
+  textarea: { w: 12, h: 8 },
+  number: { w: 3, h: 2 },
+  checkbox: { w: 1, h: 1 },
+  select: { w: 8, h: 2 },
+  "radio-group": { w: 8, h: 4 },
+};
+
+const defaultNameBases: Partial<Record<ElementType, string>> = {
+  number: "number",
+  checkbox: "checkbox",
+  select: "select",
+  "radio-group": "choice",
+};
+
+export function isNamedElement(element: SheetElement): element is NamedElement {
+  return "name" in element;
+}
+
+export function defaultTextStyle(): TextStyle {
+  return { fontSize: 10, fontWeight: "regular", textAlign: "start" };
+}
+
+export function createElement<Type extends ElementType>(
+  type: Type,
+  position: { x: number; y: number },
+  takenNames: Iterable<string> = [],
+): ElementOfType<Type> {
+  const base = { id: crypto.randomUUID(), ...position, ...defaultElementSizes[type], z: 0 };
+  const nameBase = defaultNameBases[type];
+  const name = nameBase === undefined ? "" : uniqueName(nameBase, takenNames);
+
+  const elements: { [Key in ElementType]: () => ElementOfType<Key> } = {
+    text: () => ({ ...base, type: "text", content: "", style: defaultTextStyle() }),
+    label: () => ({ ...base, type: "label", content: "", for: null, style: defaultTextStyle() }),
+    textarea: () => ({ ...base, type: "textarea", name, style: defaultTextStyle() }),
+    number: () => ({ ...base, type: "number", name, min: "0", max: "20", step: "1", style: defaultTextStyle() }),
+    checkbox: () => ({ ...base, type: "checkbox", name, appearance: "square" }),
+    select: () => ({ ...base, type: "select", name, options: [], style: defaultTextStyle() }),
+    "radio-group": () => ({ ...base, type: "radio-group", name, options: [], orientation: "vertical", style: defaultTextStyle() }),
+  };
+
+  return elements[type]() as ElementOfType<Type>;
+}
