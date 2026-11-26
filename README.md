@@ -1,48 +1,26 @@
-# dynamic-sheets
+# Dynamic Sheets
 
-This template should help get you started developing with Vue 3 in Vite.
+Build and fill in dynamic sheets – fixed-size pages with freely placed inputs that react to each other through a small template language. Runs entirely in the browser; sheets are stored as `.sheet.json` in the browser, on disk or in Google Drive.
 
-## Recommended IDE Setup
+See [docs/spec.md](docs/spec.md) for the full specification.
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+## Development
 
-## Recommended Browser Setup
-
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
-
-## Type Support for `.vue` Imports in TS
-
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
+Requires Node 24 and pnpm.
 
 ```sh
 pnpm install
-```
-
-### Compile and Hot-Reload for Development
-
-```sh
 pnpm dev
 ```
 
-### Type-Check, Compile and Minify for Production
+| Command | Purpose |
+|---|---|
+| `pnpm dev` | Dev server with hot reload |
+| `pnpm test` | Run unit tests |
+| `pnpm test:watch` | Unit tests in watch mode |
+| `pnpm type-check` | Type-check with `vue-tsc` |
+| `pnpm lint` | Lint with oxlint and ESLint |
+| `pnpm format` | Format with Prettier |
+| `pnpm build` | Type-check and production build |
 
-```sh
-pnpm build
-```
-
-### Lint with [ESLint](https://eslint.org/)
-
-```sh
-pnpm lint
-```
+Pushes to `main` are tested, built and deployed to GitHub Pages.

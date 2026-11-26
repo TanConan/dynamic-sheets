@@ -1,20 +1,24 @@
 @use "reset";
-@use "variables" as *;
-@use "mixins" as *;
+@use "tokens";
 
 body {
-  font-family: $font-family-base;
-  font-size: $font-size-base;
-  line-height: $line-height-base;
-  color: $color-text;
-  background-color: $color-background;
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-base);
+  color: var(--color-text);
+  background-color: var(--color-background);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
 }
 
 a {
-  color: $color-primary-500;
-  transition: color $transition-fast;
+  color: var(--color-primary);
+  transition: color var(--duration-fast) var(--easing-standard);
 
   &:hover {
-    color: $color-primary-700;
+    color: var(--color-primary-hover);
   }
 }

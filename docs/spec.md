@@ -1,0 +1,312 @@
+# Dynamic Sheets – Specification
+
+Dynamic Sheets is a client-only web app for building and filling in **dynamic sheets**: fixed-size pages (A4, custom, …) with freely placed input elements whose content reacts to other inputs through a small template language. A typical use case is a tabletop RPG character sheet, but nothing in the app is specific to any game.
+
+There is no backend. The app creates, edits, renders and stores `*.sheet.json` files in the browser, on disk or in Google Drive.
+
+## 1. Core concepts
+
+| Term | Meaning |
+|---|---|
+| **Sheet** | One document: page settings, pages with elements, palette, and the filled-in values. Serialized as a single `*.sheet.json`. |
+| **Page** | One physical page. All pages of a sheet share the same size and grid. |
+| **Element** | A box on a page grid: static text, label, textarea, number, checkbox, select, or radio group. |
+| **Variable** | A named value that can be used in expressions. Declared via `@{name = …}` inside a textarea or by an input element's `name`. |
+| **Template** | Text that can contain `${expression}` and `@{name = expression}` parts. |
+
+## 2. Modes
+
+There are exactly two modes, toggled in the toolbar.
+
+- **Design** – build the layout. Raw text with expressions is always visible.
+- **Fill** – use the sheet. Templates are rendered; inputs are interactive.
+
+Who may change what:
+
+| Element | Design | Fill |
+|---|---|---|
+| Text (static) | Raw text editable | Rendered only |
+| Label | Raw text editable | Rendered only |
+| Textarea | Raw text visible, **not** editable | Editable (see below) |
+| Number / Checkbox / Select / Radio group | Not interactive, configurable | Interactive |
+
+**Textarea editing in fill mode:** tapping/clicking a textarea switches it to its raw text (expressions visible) and focuses it. While edited, **Save** and **Discard** buttons appear next to it. Both end the edit, blur the field, and the content renders again. Editing is inline on all viewports; on focus the view zooms to the element where sensible.
+
+## 3. Template and expression language
+
+### 3.1 Template syntax
+
+- `${expression}` – evaluates the expression and renders its value.
+- `@{name = expression}` – declares the variable `name` and renders its value. Allowed **only in textareas** (their content is part of the values). Static text, labels and option labels may use `${}` but not `@{}`.
+- `\${` and `\@{` render the literal characters.
+
+Example (inventory textarea): `Daggers: @{daggers = 3}` renders `Daggers: 3`. To change the amount, the user edits the text to `@{daggers = 2}`. There is no "default value" concept for declarations – the text *is* the value.
+
+Example (weapon text): `Dagger, piercing: 2D6 + ${strength * 2}` renders `Dagger, piercing: 2D6 + 10` when `strength` is `5`.
+
+### 3.2 Values and types
+
+- Types: `number`, `string`, `boolean`.
+- Literals: `12`, `1.5`, `"text"` (double quotes, `\"` and `\\` escapes), `true`, `false`.
+- No implicit coercion except `+` with a string operand, which concatenates the rendered values.
+- Rendering: numbers with at most 2 fraction digits (trailing zeros trimmed), booleans as `true`/`false`, strings as is. Richer formatting comes later.
+
+### 3.3 Operators (lowest to highest precedence)
+
+| Precedence | Operators | Operand types |
+|---|---|---|
+| 1 | `? :` (right-associative) | condition must be boolean |
+| 2 | `\|\|` | boolean |
+| 3 | `&&` | boolean |
+| 4 | `==` `!=` | any; strict, values of different types are unequal |
+| 5 | `<` `<=` `>` `>=` | number |
+| 6 | `+` `-` | number; `+` concatenates if either side is a string |
+| 7 | `*` `/` `%` | number; division or modulo by zero is an error |
+| 8 | unary `!` `-` | boolean / number |
+| 9 | calls, parentheses | |
+
+### 3.4 Built-in functions
+
+`floor(x)`, `ceil(x)`, `round(x)`, `abs(x)`, `min(a, b, …)`, `max(a, b, …)`, `signed(x)` (renders numbers with an explicit sign: `+3`, `0`, `-1`; returns a string).
+
+There are no user-defined functions and no dice rolling – dice are rolled in real life.
+
+### 3.5 Identifiers and scope
+
+- Identifiers match `[a-zA-Z_][a-zA-Z0-9_]*` and are case-sensitive.
+- Built-in function names and `true`/`false` are reserved.
+- All variables live in **one global scope per sheet**. A name may be declared only once – by an element `name` or by an `@{}` declaration. Duplicates are errors.
+
+### 3.6 Variable sources
+
+| Source | Variable type | Value |
+|---|---|---|
+| `@{name = expr}` in a textarea | type of `expr` | evaluated expression |
+| Number element | number | selected number |
+| Checkbox element | boolean | checked state |
+| Select / radio group element | string | **key** of the selected option |
+| Textarea element with a `name` | string | the fully rendered text of the textarea |
+
+Example: `${athletics_proficient ? strength_mod + 2 : strength_mod}`.
+
+### 3.7 Evaluation
+
+- The sheet is evaluated as a whole: all declarations form a **dependency graph**, evaluated in topological order and recomputed reactively when a value changes.
+- Cycles (`a = b + 1`, `b = a + 1`) are detected; every variable in the cycle is an error.
+- The language is implemented as a hand-written lexer and Pratt parser in `src/script`. **No `eval`, no `Function`** – sheets are shared via Drive and must never execute code.
+
+### 3.8 Errors
+
+Error kinds: syntax error, unknown variable, unknown function, wrong argument count, type error, division by zero, duplicate declaration, cycle.
+
+- **Design mode:** the faulty template part is marked red; the message is shown in a tooltip/popover.
+- **Fill mode:** a subtle `?` is rendered instead of the value.
+- An error in one variable propagates as an error to all variables depending on it.
+- The **Variables dialog** lists all variables with source, current value and errors.
+
+## 4. Elements
+
+### 4.1 Common properties
+
+Every element has:
+
+- `id` – `crypto.randomUUID()`
+- `type`
+- `x`, `y`, `w`, `h` – integer grid cells, `x`/`y` zero-based from the top left
+- `z` – stacking order within the page
+- text style where applicable: font size, font weight, text alignment
+
+Elements may overlap. Content that does not fit scrolls inside the element; in design mode an overflowing element shows a warning indicator.
+
+### 4.2 Element types (MVP)
+
+| Type | Configuration | Value (in `values`) |
+|---|---|---|
+| `text` | `content` (template, `${}` only) | – |
+| `label` | `content` (template, `${}` only), `for` (element id) | – |
+| `textarea` | optional `name` | raw content (template, `${}` and `@{}`) |
+| `number` | `name`, `min`, `max`, `step` (each may be an expression) | number |
+| `checkbox` | `name`, appearance (square or circle) | boolean |
+| `select` | `name`, `options: { key, label }[]` (`label` is a template) | selected key |
+| `radio-group` | `name`, `options` (same model as `select`), orientation | selected key |
+
+- **Label** renders a real `<label for>`; clicking it focuses/toggles the target. It is positioned independently and does **not** move with its target.
+- **Number** renders a native `<select>` with all values when the range has at most 50 values, otherwise `<input type="number">` with −/+ buttons.
+- **Checkbox** is a native `<input type="checkbox">` styled via `appearance: none`.
+- `name` is required for number, checkbox, select and radio group, optional for textarea.
+
+Later: image, box/frame, divider.
+
+## 5. Layout
+
+- **Page size** in millimeters: presets A4, A5, Letter, or custom width/height.
+- **Grid cell size** in millimeters (default 5 mm). Columns/rows are `floor(page size / cell size)`; leftover space becomes an even page margin.
+- **Pages:** `pages[]`, shown stacked vertically. Pages can be added, removed and reordered in the sheet settings.
+- **Rendering:** each page is a native CSS grid (`grid-template-columns: repeat(var(--columns), var(--cell-size))`), each element sets `grid-area`. TypeScript only converts pointer positions to cells while dragging.
+- **Zoom:** 25 %–400 %, "Fit width" is the default on small viewports. Implemented with CSS (`zoom` / container units), not transform math.
+- In design mode grid lines are visible (CSS background); in fill mode they are hidden.
+- Fill mode focus order follows position (top-left to bottom-right).
+- Default new sheet: A4, 5 mm grid, one page, default palette.
+
+## 6. Editor UX
+
+The editor is the only page. Everything else happens in dialogs, popovers and context menus.
+
+### 6.1 Toolbar
+
+Sheet name, mode switch (Design/Fill), add element (design mode), undo/redo, save status, open/save, sheet settings, variables, app settings.
+
+### 6.2 Adding elements
+
+The **Add** button opens a popover with the element types. The new element is placed with its default size at the first free spot in the visible area, selected, and its configuration dialog opens.
+
+### 6.3 Selecting and manipulating (design mode)
+
+- Click/tap selects; Shift/Ctrl+click adds to the selection; on desktop, dragging on empty space draws a selection rectangle.
+- Dragging a **selected** element moves it, handles at corners/edges resize it – always snapped to the grid. Arrow keys move by one cell.
+- Mobile: swiping on empty space or on an unselected element scrolls natively; only selected elements can be dragged.
+- Double click/tap on text, label edits the raw text inline.
+
+### 6.4 Context menu
+
+Opened by right click or long press (~500 ms). Built with `popover` and CSS anchor positioning.
+
+- On an element: Configure…, Edit text, Duplicate, Delete, Add label, Bring to front, Send to back.
+- On empty space: Add element ▸, Paste, Sheet settings…
+
+### 6.5 Dialogs
+
+All configuration happens in modal `<dialog>`s (styled as a bottom sheet on small viewports): element configuration, sheet settings (page size, grid, pages, palette), variables overview, open/save, app settings.
+
+### 6.6 Undo/redo
+
+One timeline for everything – layout changes and value changes alike, independent of the current mode. Undoing never switches the mode (in fill mode one may see an element move back). Snapshot based, ~100 steps. Ctrl+Z / Ctrl+Shift+Z and toolbar buttons.
+
+### 6.7 Clipboard and shortcuts
+
+Ctrl+C / Ctrl+V / Ctrl+D / Delete for elements. Copying goes through the system clipboard as JSON, so elements can be pasted into other sheets. On paste, conflicting variable names get a `_2` (`_3`, …) suffix.
+
+## 7. Theming
+
+- **User settings** (persisted in the browser, not in the sheet): editor theme and sheet theme, each `system | light | dark`. Both dark means everything is dark.
+- **Sheet palette** (stored in the sheet): a few base colors – `primary`, `accent`, `paper`, `ink`, `border`. Dark variants are derived automatically with relative color syntax (`oklch(from …)`) and applied via `light-dark()` / `color-scheme` on the sheet container; each dark variant can be overridden manually. Example: a vampire character uses a red primary.
+- No per-element colors in the MVP.
+- Editor tokens are CSS custom properties (`src/assets/styles/_tokens.scss`).
+
+## 8. Persistence
+
+### 8.1 File format
+
+```json
+{
+  "format": "dynamic-sheet",
+  "version": 1,
+  "name": "Thalindra Moonwhisper",
+  "layout": {
+    "page": { "width": 210, "height": 297 },
+    "grid": { "cellSize": 5 },
+    "palette": { "primary": "#4f46e5", "accent": "…", "paper": "…", "ink": "…", "border": "…" },
+    "pages": [{ "id": "…", "elements": [{ "id": "…", "type": "number", "x": 2, "y": 4, "w": 4, "h": 2, "z": 0, "name": "strength", "min": "1", "max": "20", "step": "1" }] }]
+  },
+  "values": { "<elementId>": 5 }
+}
+```
+
+- `values` is keyed by element id, so renaming a variable keeps its value.
+- Schemas, validation and inferred types are defined with **zod**. Loading runs a migration chain from the file's `version` to the current one, then validates.
+- File extension: `.sheet.json`.
+
+### 8.2 Storage providers
+
+All providers implement the same interface (open, save, save as).
+
+| Provider | Technology |
+|---|---|
+| Browser | IndexedDB via `idb-keyval` / `@vueuse/integrations` |
+| Disk | File System Access API (`showOpenFilePicker`, `showSaveFilePicker`); the file handle is kept in IndexedDB to reopen recent files (after a permission prompt) |
+| Google Drive | See 8.4 |
+
+### 8.3 Saving behavior
+
+- On first start, or when the last sheet cannot be found, an empty A4 sheet is open with status **Not saved**.
+- Until the user picks a location via Save, there is no autosave, but the sheet is silently kept as a **draft** in IndexedDB and restored on reload.
+- Once a location is chosen, **autosave** writes ~1.5 s after the last change. The toolbar shows `Saved / Saving… / Unsaved / Error`; Ctrl+S saves immediately.
+- `beforeunload` warns only if there are unsaved changes.
+- Only one sheet is open at a time. The last opened sheet and the recent list are persisted (`pinia-plugin-persistedstate`).
+- The open dialog offers: new sheet, open from browser/disk/Drive, recent sheets.
+
+### 8.4 Google Drive
+
+- The user sees the usual "Sign in with Google / allow Dynamic Sheets to access …" consent.
+- Auth via Google Identity Services token client (script from Google, not an npm package); REST calls via plain `fetch` against Drive API v3.
+- Scope `drive.file`: the app only sees files it created or the user explicitly opened with it. Non-sensitive scope, no Google verification process.
+- The **Google Picker** is used to open files and to choose the target folder on save – the user decides where files go.
+- No backend means no refresh token: after ~1 h a new token is requested, usually silently.
+- A Google Cloud project with an OAuth client ID is required; setup steps are documented in phase 9.
+- Later: `?drive=<fileId>` links to open a shared sheet directly.
+
+## 9. PWA
+
+Installable and usable offline via `vite-plugin-pwa`.
+
+## 10. Architecture
+
+### 10.1 Folder structure
+
+```
+src/
+  components/
+    ui/          reusable component library (AppDialog, IconButton, SegmentedControl, PopoverMenu, ContextMenu, form fields, …)
+    sheet/       page and element renderers
+    dialogs/     feature dialogs
+    toolbar/
+  script/        lexer, parser, evaluator, dependency graph – pure TypeScript, no Vue
+  model/         zod schemas, inferred types, defaults, migrations
+  persistence/   storage providers
+  stores/
+  composables/
+  i18n/          vue-i18n setup and locales/*.json
+  assets/styles/
+```
+
+### 10.2 Stores (Pinia setup stores)
+
+| Store | Responsibility | Persisted |
+|---|---|---|
+| `sheet` | the document: layout, pages, elements, palette, values; mutations only; serializable | as the sheet file |
+| `script` | evaluation of the sheet: variables, values, errors, dependency graph (derived) | no |
+| `editor` | mode, selection, zoom, inline-edit state, clipboard | no |
+| `history` | undo/redo timeline | no |
+| `persistence` | current location, save status, autosave, draft | draft in IndexedDB |
+| `google-auth` | token and sign-in state | no |
+| `recent` | recently opened sheets | yes |
+| `settings` | editor/sheet theme, later language | yes |
+
+### 10.3 Libraries
+
+Runtime: `vue`, `pinia`, `pinia-plugin-persistedstate`, `@vueuse/core`, `@vueuse/components`, `@vueuse/integrations`, `idb-keyval`, `vue-i18n`, `zod`.
+Build/dev: `vite`, `unplugin-icons` with `@iconify-json/lucide` and `@iconify-json/logos`, `vitest`, `vite-plugin-pwa` (phase 10), plus the existing lint/format tooling.
+
+### 10.4 Internationalization
+
+All user-visible text goes through `vue-i18n` keys. Locale files live in `src/i18n/locales/*.json` and are picked up automatically; currently only `en.json` exists.
+
+## 11. Roadmap
+
+| Phase | Scope |
+|---|---|
+| 0 | Foundation: cleanup, dependencies, structure, tokens, i18n, docs |
+| 1 | Script language with tests |
+| 2 | Model (zod v1, migrations) and `sheet` / `script` stores |
+| 3 | UI component library |
+| 4 | Rendering and fill mode |
+| 5 | Design mode |
+| 6 | History and clipboard |
+| 7 | Local persistence (draft, browser, disk, recent, autosave) |
+| 8 | Theming |
+| 9 | Google Drive |
+| 10 | PWA |
+
+The **MVP is complete after phase 10**.
+
+Later: images, boxes/dividers, PDF export and printing, `?drive=` links, text formatting (markdown-lite), number formatting, more languages.

@@ -6,14 +6,14 @@
   padding: 0;
 }
 
-html {
+:root {
+  interpolate-size: allow-keywords;
   -webkit-text-size-adjust: 100%;
 }
 
 body {
-  min-height: 100vh;
+  min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
 img,
@@ -27,16 +27,16 @@ svg {
 
 input,
 textarea,
-select {
+select,
+button {
   font: inherit;
+  color: inherit;
 }
 
 button {
   border: none;
   background: none;
-  padding: 0;
   cursor: pointer;
-  font: inherit;
 }
 
 a {
@@ -45,6 +45,34 @@ a {
 }
 
 ul,
-ol {
+ol,
+menu {
   list-style: none;
+}
+
+p,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  overflow-wrap: break-word;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  text-wrap: balance;
+}
+
+dialog {
+  margin: auto;
 }
