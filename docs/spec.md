@@ -67,7 +67,7 @@ Example (weapon text): `Dagger, piercing: 2D6 + ${strength * 2}` renders `Dagger
 
 ### 3.4 Built-in functions
 
-`floor(x)`, `ceil(x)`, `round(x)`, `abs(x)`, `min(a, b, …)`, `max(a, b, …)`, `signed(x)` (renders numbers with an explicit sign: `+3`, `0`, `-1`; returns a string).
+`floor(x)`, `ceil(x)`, `round(x)`, `abs(x)`, `min(a, b, …)`, `max(a, b, …)`, `signed(x)` (renders numbers with an explicit sign like a modifier: `+3`, `+0`, `-1`; returns a string).
 
 There are no user-defined functions and no dice rolling – dice are rolled in real life.
 
@@ -97,7 +97,9 @@ Example: `${athletics_proficient ? strength_mod + 2 : strength_mod}`.
 
 ### 3.8 Errors
 
-Error kinds: syntax error, unknown variable, unknown function, wrong argument count, type error, division by zero, duplicate declaration, cycle.
+Error kinds: syntax error, unknown variable, unknown function, wrong argument count, type error, division by zero, invalid or reserved name, duplicate declaration, cycle, error in a dependency.
+
+Errors are data, not text: each has a `code`, typed `params` and an optional `span` into the template source. The UI translates them via `script.errors.<code>`.
 
 - **Design mode:** the faulty template part is marked red; the message is shown in a tooltip/popover.
 - **Fill mode:** a subtle `?` is rendered instead of the value.

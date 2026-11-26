@@ -1,0 +1,68 @@
+import type { Span } from "@/script/ast";
+import type { ValueType } from "@/script/values";
+
+type NoParams = Record<string, never>;
+
+export interface ScriptErrorParams {
+  unexpectedCharacter: { character: string };
+  unexpectedToken: { token: string };
+  unexpectedEnd: NoParams;
+  unterminatedString: NoParams;
+  unterminatedTemplate: NoParams;
+  invalidDeclaration: NoParams;
+  declarationNotAllowed: NoParams;
+  unknownVariable: { name: string };
+  unknownFunction: { name: string };
+  invalidArgumentCount: { name: string; expected: number };
+  tooFewArguments: { name: string; minimum: number };
+  typeMismatch: { operator: string; expected: ValueType; actual: ValueType };
+  invalidArgumentType: { name: string; expected: ValueType; actual: ValueType };
+  divisionByZero: NoParams;
+  invalidNumber: NoParams;
+  invalidName: { name: string };
+  reservedName: { name: string };
+  duplicateDeclaration: { name: string };
+  cycle: { names: string };
+  dependencyError: { name: string };
+}
+
+export type ScriptErrorCode = keyof ScriptErrorParams;
+
+export type ScriptError = {
+  [Code in ScriptErrorCode]: { code: Code; params: ScriptErrorParams[Code]; span?: Span };
+}[ScriptErrorCode];
+
+export type Result<T> = { ok: true; value: T } | { ok: false; error: ScriptError };
+
+export class ScriptException extends Error {
+  constructor(readonly error: ScriptError) {
+    super(error.code);
+  }
+}
+
+export function scriptError<Code extends ScriptErrorCode>(code: Code, params: ScriptErrorParams[Code], span?: Span): ScriptError {
+  return { code, params, span } as ScriptError;
+}
+
+export function raise<Code extends ScriptErrorCode>(code: Code, params: ScriptErrorParams[Code], span?: Span): never {
+  throw new ScriptException(scriptError(code, params, span));
+}
+
+export function success<T>(value: T): Result<T> {
+  return { ok: true, value };
+}
+
+export function failure(error: ScriptError): Result<never> {
+  return { ok: false, error };
+}
+
+export function capture<T>(run: () => T): Result<T> {
+  try {
+    return success(run());
+  } catch (exception) {
+    if (exception instanceof ScriptException) {
+      return failure(exception.error);
+    }
+    throw exception;
+  }
+}

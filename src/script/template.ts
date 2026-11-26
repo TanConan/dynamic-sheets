@@ -1,0 +1,171 @@
+import { collectIdentifiers, type Declaration, type Expression, type Span } from "@/script/ast";
+import { failure, scriptError, success, type Result, type ScriptError } from "@/script/errors";
+import { evaluateExpression, type Scope } from "@/script/evaluator";
+import { parseDeclaration, parseExpression } from "@/script/parser";
+import { formatValue, type Value } from "@/script/values";
+
+export type TemplatePart =
+  | { kind: "text"; text: string; span: Span }
+  | { kind: "expression"; expression: Expression; span: Span }
+  | { kind: "declaration"; declaration: Declaration; span: Span }
+  | { kind: "invalid"; source: string; error: ScriptError; span: Span };
+
+export interface Template {
+  source: string;
+  parts: TemplatePart[];
+}
+
+export interface TemplateOptions {
+  allowDeclarations: boolean;
+}
+
+export type RenderedPart =
+  | { kind: "text"; text: string; span: Span }
+  | { kind: "value"; text: string; value: Value; span: Span }
+  | { kind: "error"; source: string; error: ScriptError; span: Span };
+
+type TagSigil = "$" | "@";
+
+export function parseTemplate(source: string, options: TemplateOptions): Template {
+  const parts: TemplatePart[] = [];
+  let text = "";
+  let textStart = 0;
+  let index = 0;
+
+  const flushText = (end: number) => {
+    if (text !== "") {
+      parts.push({ kind: "text", text, span: { start: textStart, end } });
+    }
+    text = "";
+  };
+
+  while (index < source.length) {
+    const char = source.charAt(index);
+
+    if (char === "\\" && isTagStart(source, index + 1)) {
+      text += source.slice(index + 1, index + 3);
+      index += 3;
+      continue;
+    }
+
+    if (isTagStart(source, index)) {
+      flushText(index);
+      const closingIndex = findClosingBrace(source, index + 2);
+      const span = { start: index, end: closingIndex === undefined ? source.length : closingIndex + 1 };
+      const sigil = char as TagSigil;
+
+      parts.push(
+        closingIndex === undefined ? invalidPart(source, span, scriptError("unterminatedTemplate", {}, span)) : parseTag(source, sigil, span, options),
+      );
+
+      index = span.end;
+      textStart = index;
+      continue;
+    }
+
+    text += char;
+    index++;
+  }
+
+  flushText(source.length);
+  return { source, parts };
+}
+
+export function templateDeclarations(template: Template): Declaration[] {
+  return template.parts.flatMap((part) => (part.kind === "declaration" ? [part.declaration] : []));
+}
+
+export function templateDependencies(template: Template): string[] {
+  const dependencies = new Set<string>();
+  for (const part of template.parts) {
+    if (part.kind === "expression") {
+      collectIdentifiers(part.expression).forEach((name) => dependencies.add(name));
+    } else if (part.kind === "declaration") {
+      dependencies.add(part.declaration.name);
+    }
+  }
+  return [...dependencies];
+}
+
+export function renderTemplate(template: Template, scope: Scope): RenderedPart[] {
+  return template.parts.map((part): RenderedPart => {
+    switch (part.kind) {
+      case "text":
+        return part;
+      case "invalid":
+        return { kind: "error", source: part.source, error: part.error, span: part.span };
+      case "expression":
+        return renderResult(template, part.span, evaluateExpression(part.expression, scope));
+      case "declaration":
+        return renderResult(template, part.span, lookupDeclaration(part.declaration, scope));
+    }
+  });
+}
+
+export function renderTemplateToString(template: Template, scope: Scope): Result<string> {
+  let rendered = "";
+  for (const part of renderTemplate(template, scope)) {
+    if (part.kind === "error") {
+      return failure(part.error);
+    }
+    rendered += part.text;
+  }
+  return success(rendered);
+}
+
+function isTagStart(source: string, index: number) {
+  const char = source.charAt(index);
+  return (char === "$" || char === "@") && source.charAt(index + 1) === "{";
+}
+
+function findClosingBrace(source: string, from: number): number | undefined {
+  let inString = false;
+
+  for (let index = from; index < source.length; index++) {
+    const char = source.charAt(index);
+    if (inString) {
+      if (char === "\\") {
+        index++;
+      } else if (char === '"') {
+        inString = false;
+      }
+    } else if (char === '"') {
+      inString = true;
+    } else if (char === "}") {
+      return index;
+    }
+  }
+
+  return undefined;
+}
+
+function parseTag(source: string, sigil: TagSigil, span: Span, options: TemplateOptions): TemplatePart {
+  const innerStart = span.start + 2;
+  const inner = source.slice(innerStart, span.end - 1);
+
+  if (sigil === "$") {
+    const result = parseExpression(inner, innerStart);
+    return result.ok ? { kind: "expression", expression: result.value, span } : invalidPart(source, span, result.error);
+  }
+
+  if (!options.allowDeclarations) {
+    return invalidPart(source, span, scriptError("declarationNotAllowed", {}, span));
+  }
+
+  const result = parseDeclaration(inner, innerStart);
+  return result.ok ? { kind: "declaration", declaration: result.value, span } : invalidPart(source, span, result.error);
+}
+
+function invalidPart(source: string, span: Span, error: ScriptError): TemplatePart {
+  return { kind: "invalid", source: source.slice(span.start, span.end), error, span };
+}
+
+function lookupDeclaration(declaration: Declaration, scope: Scope): Result<Value> {
+  return scope.lookup(declaration.name) ?? failure(scriptError("unknownVariable", { name: declaration.name }, declaration.nameSpan));
+}
+
+function renderResult(template: Template, span: Span, result: Result<Value>): RenderedPart {
+  return result.ok
+    ? { kind: "value", text: formatValue(result.value), value: result.value, span }
+    : { kind: "error", source: template.source.slice(span.start, span.end), error: result.error, span };
+}

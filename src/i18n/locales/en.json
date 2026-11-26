@@ -1,5 +1,29 @@
 {
   "app": {
     "name": "Dynamic Sheets"
+  },
+  "script": {
+    "errors": {
+      "unexpectedCharacter": "Unexpected character \"{character}\"",
+      "unexpectedToken": "Unexpected \"{token}\"",
+      "unexpectedEnd": "The expression ends unexpectedly",
+      "unterminatedString": "The text is missing its closing quote",
+      "unterminatedTemplate": "Missing closing brace",
+      "invalidDeclaration": "A declaration must look like name = expression",
+      "declarationNotAllowed": "Variables can only be declared in textareas",
+      "unknownVariable": "Unknown variable \"{name}\"",
+      "unknownFunction": "Unknown function \"{name}\"",
+      "invalidArgumentCount": "Wrong number of arguments for {name}, expected {expected}",
+      "tooFewArguments": "Too few arguments for {name}, expected at least {minimum}",
+      "typeMismatch": "\"{operator}\" expects a {expected} but got a {actual}",
+      "invalidArgumentType": "{name} expects a {expected} but got a {actual}",
+      "divisionByZero": "Division by zero",
+      "invalidNumber": "The result is not a valid number",
+      "invalidName": "\"{name}\" is not a valid variable name",
+      "reservedName": "\"{name}\" is a reserved name",
+      "duplicateDeclaration": "The variable \"{name}\" is declared more than once",
+      "cycle": "Circular dependency between {names}",
+      "dependencyError": "The variable \"{name}\" has an error"
+    }
   }
 }

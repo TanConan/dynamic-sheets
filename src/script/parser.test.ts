@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+
+import type { Expression } from "@/script/ast";
+import { parseDeclaration, parseExpression } from "@/script/parser";
+
+function print(expression: Expression): string {
+  switch (expression.kind) {
+    case "literal":
+      return typeof expression.value === "string" ? JSON.stringify(expression.value) : String(expression.value);
+    case "identifier":
+      return expression.name;
+    case "unary":
+      return `(${expression.operator}${print(expression.operand)})`;
+    case "binary":
+      return `(${print(expression.left)} ${expression.operator} ${print(expression.right)})`;
+    case "conditional":
+      return `(${print(expression.condition)} ? ${print(expression.consequent)} : ${print(expression.alternate)})`;
+    case "call":
+      return `${expression.name}(${expression.arguments.map(print).join(", ")})`;
+  }
+}
+
+function parsed(source: string) {
+  const result = parseExpression(source);
+  if (!result.ok) {
+    throw new Error(`Unexpected error ${result.error.code}`);
+  }
+  return print(result.value);
+}
+
+function parseError(source: string) {
+  const result = parseExpression(source);
+  if (result.ok) {
+    throw new Error("Expected a parse error");
+  }
+  return result.error;
+}
+
+describe("parseExpression", () => {
+  it.each([
+    ["1 + 2 * 3", "(1 + (2 * 3))"],
+    ["(1 + 2) * 3", "((1 + 2) * 3)"],
+    ["10 - 4 - 3", "((10 - 4) - 3)"],
+    ["-a * b", "((-a) * b)"],
+    ["!a == b", "((!a) == b)"],
+    ["a < b == c >= d", "((a < b) == (c >= d))"],
+    ["a || b && c", "(a || (b && c))"],
+    ["a || b ? 1 : 2", "((a || b) ? 1 : 2)"],
+    ["a ? b : c ? d : e", "(a ? b : (c ? d : e))"],
+    ["a ? b ? 1 : 2 : 3", "(a ? (b ? 1 : 2) : 3)"],
+    ["has_discount ? subtotal - 5 : subtotal", "(has_discount ? (subtotal - 5) : subtotal)"],
+    ["floor((price - 10) / 3)", "floor(((price - 10) / 3))"],
+    ['max(1, a, "x")', 'max(1, a, "x")'],
+    ["now()", "now()"],
+  ])("parses %s", (source, expected) => {
+    expect(parsed(source)).toBe(expected);
+  });
+
+  it("tracks spans across the whole expression", () => {
+    const result = parseExpression("  a + floor(b) ", 5);
+    expect(result.ok && result.value.span).toEqual({ start: 7, end: 19 });
+  });
+
+  it.each([
+    ["", "unexpectedEnd"],
+    ["1 +", "unexpectedEnd"],
+    ["(1 + 2", "unexpectedEnd"],
+    ["1 2", "unexpectedToken"],
+    ["a ? b", "unexpectedEnd"],
+    ["* 2", "unexpectedToken"],
+    ["floor(1,)", "unexpectedToken"],
+    ["a = 1", "unexpectedToken"],
+  ])("rejects %j with %s", (source, code) => {
+    expect(parseError(source).code).toBe(code);
+  });
+
+  it("points at the unexpected token", () => {
+    expect(parseError("1 + )")).toMatchObject({ code: "unexpectedToken", params: { token: ")" }, span: { start: 4, end: 5 } });
+  });
+});
+
+describe("parseDeclaration", () => {
+  it("parses a name and an expression", () => {
+    const result = parseDeclaration(" items = 3 ", 2);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.name).toBe("items");
+      expect(result.value.nameSpan).toEqual({ start: 3, end: 8 });
+      expect(print(result.value.expression)).toBe("3");
+    }
+  });
+
+  it.each(["3", "items", "items == 3", "1 = 2", "true = 1"])("rejects %j", (source) => {
+    const result = parseDeclaration(source);
+    expect(result.ok).toBe(false);
+  });
+
+  it("reports malformed declarations as invalid declarations", () => {
+    const result = parseDeclaration("items 3");
+    expect(!result.ok && result.error.code).toBe("invalidDeclaration");
+  });
+});

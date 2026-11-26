@@ -1,0 +1,178 @@
+import type { BinaryOperator, Declaration, Expression, Span } from "@/script/ast";
+import { capture, raise, type Result } from "@/script/errors";
+import { tokenize, type Operator, type Token } from "@/script/lexer";
+
+const BINARY_BINDING_POWERS: Partial<Record<Operator, number>> = {
+  "||": 2,
+  "&&": 3,
+  "==": 4,
+  "!=": 4,
+  "<": 5,
+  "<=": 5,
+  ">": 5,
+  ">=": 5,
+  "+": 6,
+  "-": 6,
+  "*": 7,
+  "/": 7,
+  "%": 7,
+};
+
+const CONDITIONAL_BINDING_POWER = 1;
+const UNARY_BINDING_POWER = 8;
+
+export function parseExpression(source: string, offset = 0): Result<Expression> {
+  return capture(() => {
+    const parser = new Parser(tokenize(source, offset));
+    const expression = parser.parseExpression();
+    parser.expectEnd();
+    return expression;
+  });
+}
+
+export function parseDeclaration(source: string, offset = 0): Result<Declaration> {
+  return capture(() => {
+    const parser = new Parser(tokenize(source, offset));
+    const declaration = parser.parseDeclaration({ start: offset, end: offset + source.length });
+    parser.expectEnd();
+    return declaration;
+  });
+}
+
+class Parser {
+  private position = 0;
+
+  constructor(private readonly tokens: Token[]) {}
+
+  parseDeclaration(span: Span): Declaration {
+    const name = this.next();
+    const equals = this.next();
+    if (name.kind !== "identifier" || equals.kind !== "operator" || equals.text !== "=") {
+      raise("invalidDeclaration", {}, span);
+    }
+    return { name: name.text, nameSpan: name.span, expression: this.parseExpression() };
+  }
+
+  parseExpression(minBindingPower = 0): Expression {
+    let left = this.parsePrefix();
+
+    for (;;) {
+      const token = this.peek();
+      if (token.kind !== "operator") {
+        return left;
+      }
+
+      if (token.text === "?") {
+        if (CONDITIONAL_BINDING_POWER <= minBindingPower) {
+          return left;
+        }
+        this.next();
+        const consequent = this.parseExpression();
+        this.expectOperator(":");
+        const alternate = this.parseExpression(CONDITIONAL_BINDING_POWER - 1);
+        left = { kind: "conditional", condition: left, consequent, alternate, span: joinSpans(left.span, alternate.span) };
+        continue;
+      }
+
+      const bindingPower = BINARY_BINDING_POWERS[token.text];
+      if (bindingPower === undefined || bindingPower <= minBindingPower) {
+        return left;
+      }
+      this.next();
+      const right = this.parseExpression(bindingPower);
+      left = { kind: "binary", operator: token.text as BinaryOperator, left, right, span: joinSpans(left.span, right.span) };
+    }
+  }
+
+  expectEnd() {
+    const token = this.peek();
+    if (token.kind !== "end") {
+      raise("unexpectedToken", { token: token.text }, token.span);
+    }
+  }
+
+  private parsePrefix(): Expression {
+    const token = this.next();
+
+    switch (token.kind) {
+      case "number":
+      case "string":
+      case "boolean":
+        return { kind: "literal", value: token.value, span: token.span };
+      case "identifier":
+        return this.isOperator(this.peek(), "(") ? this.parseCall(token) : { kind: "identifier", name: token.text, span: token.span };
+      case "end":
+        return raise("unexpectedEnd", {}, token.span);
+      case "operator":
+        return this.parseOperatorPrefix(token);
+    }
+  }
+
+  private parseOperatorPrefix(token: Extract<Token, { kind: "operator" }>): Expression {
+    if (token.text === "(") {
+      const expression = this.parseExpression();
+      this.expectOperator(")");
+      return expression;
+    }
+    if (token.text === "!" || token.text === "-") {
+      const operand = this.parseExpression(UNARY_BINDING_POWER);
+      return { kind: "unary", operator: token.text, operand, span: joinSpans(token.span, operand.span) };
+    }
+    return raise("unexpectedToken", { token: token.text }, token.span);
+  }
+
+  private parseCall(name: Extract<Token, { kind: "identifier" }>): Expression {
+    this.next();
+    const args: Expression[] = [];
+
+    if (!this.isOperator(this.peek(), ")")) {
+      do {
+        args.push(this.parseExpression());
+      } while (this.consumeOperator(","));
+    }
+
+    const closing = this.expectOperator(")");
+    return { kind: "call", name: name.text, arguments: args, span: joinSpans(name.span, closing.span) };
+  }
+
+  private peek(): Token {
+    return this.tokens[this.position] ?? this.endToken();
+  }
+
+  private next(): Token {
+    const token = this.peek();
+    if (token.kind !== "end") {
+      this.position++;
+    }
+    return token;
+  }
+
+  private endToken(): Token {
+    const last = this.tokens.at(-1);
+    return { kind: "end", text: "", span: last?.span ?? { start: 0, end: 0 } };
+  }
+
+  private isOperator(token: Token, operator: Operator) {
+    return token.kind === "operator" && token.text === operator;
+  }
+
+  private consumeOperator(operator: Operator) {
+    if (this.isOperator(this.peek(), operator)) {
+      this.next();
+      return true;
+    }
+    return false;
+  }
+
+  private expectOperator(operator: Operator): Token {
+    const token = this.next();
+    if (this.isOperator(token, operator)) {
+      return token;
+    }
+    return token.kind === "end" ? raise("unexpectedEnd", {}, token.span) : raise("unexpectedToken", { token: token.text }, token.span);
+  }
+}
+
+function joinSpans(first: Span, second: Span): Span {
+  return { start: first.start, end: second.end };
+}
