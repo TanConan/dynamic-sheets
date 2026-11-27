@@ -40,6 +40,9 @@ Dynamic Sheets is a client-only Vue 3 web app for building and filling in dynami
 - **Pointer capture:** touch pointers are implicitly captured by the element they started on. `gotpointercapture`/`lostpointercapture` bubble, so a listener on an ancestor must check `event.target` before treating a lost capture as the end of a drag.
 - **Cloning store data:** do not `structuredClone` objects from a store – nested values can be reactive proxies, which cannot be cloned. Elements are plain JSON; use `cloneElement`.
 - **Selection UI** (outline, resize handles) is rendered by `SelectionFrame` in its own grid item above all elements, not inside `SheetElement` – otherwise overlapping elements cover it.
+- **Popovers in modal dialogs:** everything outside an open modal `<dialog>` is inert, including top-layer popovers. A popover used inside a dialog (e.g. `CompletionList`) must be a DOM descendant of the dialog. Do not position it with `position: fixed` anchors inside the dialog either – the dialog's `translate` makes it the containing block.
+- **Multiple root nodes:** a component with more than one root loses the parent's scoped styles and attribute fallthrough. Keep reusable pieces single-root and render extras (like a suggestion list) in the parent.
+- **`useEventListener` with a reactive target** re-registers synchronously when the target changes. If the event itself ends the target's life (e.g. `blur` finishing the textarea editor), the listener can be removed before it runs. For "focus left" / "pointer pressed" logic listen on `document` and compare `event.target`.
 - **Zoom:** there is exactly one zoom (the sheet zoom). Browser pinch/double-tap zoom is disabled via `touch-action: pan-x pan-y`; Ctrl+wheel, pinch and Ctrl +/-/0 are handled in `use-zoom-gestures.ts`. `editor.zoom` is the displayed zoom relative to the base size (100 % = page fitted to narrow viewports); CSS uses `editor.renderedZoom` (`--sheet-zoom`).
 
 ## Dependencies

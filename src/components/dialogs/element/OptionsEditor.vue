@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
+import ScriptField from "@/components/dialogs/element/ScriptField.vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import IconButton from "@/components/ui/IconButton.vue";
 import TextField from "@/components/ui/TextField.vue";
@@ -73,11 +74,11 @@ function keyError(index: number) {
           code
           @update:model-value="change(index, { key: $event })"
         />
-        <TextField
+        <ScriptField
           class="options-editor__label"
           :model-value="option.label"
           :label="t('elementDialog.optionLabel')"
-          code
+          mode="template"
           @update:model-value="change(index, { label: $event })"
         />
         <div class="options-editor__actions">

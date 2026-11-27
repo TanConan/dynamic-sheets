@@ -181,5 +181,16 @@
       "unsupportedVersion": "The file was created with a newer version of Dynamic Sheets (format version {version})",
       "invalidSheet": "The file is damaged or incomplete"
     }
+  },
+  "completion": {
+    "label": "Suggestions",
+    "kinds": {
+      "expression": "Expression",
+      "declaration": "Declaration",
+      "variable": "Variable",
+      "function": "Function",
+      "boolean": "Boolean",
+      "option": "Option"
+    }
   }
 }

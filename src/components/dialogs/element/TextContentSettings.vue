@@ -2,8 +2,8 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
+import ScriptField from "@/components/dialogs/element/ScriptField.vue";
 import SelectField from "@/components/ui/SelectField.vue";
-import TextField from "@/components/ui/TextField.vue";
 import type { ChoiceOption } from "@/components/ui/types";
 import { useElementProperty } from "@/composables/use-element-property";
 import { isNamedElement, type ElementOfType } from "@/model/elements";
@@ -33,6 +33,6 @@ const targetOptions = computed<ChoiceOption<string>[]>(() => [
 </script>
 
 <template>
-  <TextField v-model="content" :label="t('elementDialog.text')" :hint="t('elementDialog.textHint', { example: '${price * 2}' })" multiline code />
+  <ScriptField v-model="content" :label="t('elementDialog.text')" :hint="t('elementDialog.textHint', { example: '${price * 2}' })" mode="template" multiline />
   <SelectField v-if="element.type === 'label'" v-model="labelTarget" :label="t('elementDialog.labelFor')" :options="targetOptions" />
 </template>

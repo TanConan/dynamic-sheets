@@ -24,7 +24,7 @@ export type RenderedPart =
   | { kind: "value"; text: string; value: Value; span: Span }
   | { kind: "error"; source: string; error: ScriptError; span: Span };
 
-type TagSigil = "$" | "@";
+export type TagSigil = "$" | "@";
 
 const WRAPPED_EXPRESSION = /^(\s*\$\{)([\s\S]*)\}\s*$/;
 
@@ -77,6 +77,28 @@ export function parseTemplate(source: string, options: TemplateOptions): Templat
 
   flushText(source.length);
   return { source, parts };
+}
+
+export type TagAtCaret = { kind: "text" } | { kind: "tag"; sigil: TagSigil; contentStart: number };
+
+export function tagAt(source: string, caret: number): TagAtCaret {
+  let index = 0;
+  while (index < caret) {
+    if (source.charAt(index) === "\\" && isTagStart(source, index + 1)) {
+      index += 3;
+      continue;
+    }
+    if (isTagStart(source, index)) {
+      const closingIndex = findClosingBrace(source, index + 2);
+      if (closingIndex === undefined || closingIndex >= caret) {
+        return caret >= index + 2 ? { kind: "tag", sigil: source.charAt(index) as TagSigil, contentStart: index + 2 } : { kind: "text" };
+      }
+      index = closingIndex + 1;
+      continue;
+    }
+    index++;
+  }
+  return { kind: "text" };
 }
 
 export function templateDeclarations(template: Template): Declaration[] {

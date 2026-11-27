@@ -109,6 +109,17 @@ Errors are data, not text: each has a `code`, typed `params` and an optional `sp
 - An error in one variable propagates as an error to all variables depending on it.
 - The **Variables dialog** lists all variables with source, current value and errors.
 
+### 3.9 Autocomplete
+
+Available in every field that takes script: the textarea editor in fill mode, the text of text and label elements, option labels, and min/max/step of numbers.
+
+- **Ctrl+Space** opens the suggestions at any time. The list also opens by itself: right after typing `$` (or `@` in textareas) it offers the braces, and while typing a name inside `${…}` it offers matching names. On touch screens suggestions are tapped.
+- **Braces:** accepting `${…}` inserts `${}` with the caret inside and immediately lists the variables; `@{…}` inserts `@{}` for a new declaration.
+- **Inside `${…}`** (and after the `=` of `@{name = …}`): all variables with their current value, the built-in functions (inserted as `name()` with the caret between the parentheses) and `true`/`false`. After `==` or `!=` following a select or radio group variable, its option keys are offered as strings (`"express"`).
+- **In plain text**, Ctrl+Space lists the braces and the variables; a variable is inserted wrapped as `${name}`, replacing the word before the caret.
+- Matches are case-insensitive, names starting with the typed text first. Arrow keys choose, Enter or Tab accepts, Escape closes the list (without closing a dialog).
+- The logic is pure TypeScript (`src/script/completion.ts`); the list is a `CompletionList` popover in the top layer.
+
 ## 4. Elements
 
 ### 4.1 Common properties

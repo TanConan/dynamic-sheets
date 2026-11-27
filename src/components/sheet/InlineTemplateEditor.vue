@@ -25,6 +25,8 @@ function finishUnlessWindowLostFocus() {
   }
 }
 
+defineExpose({ element: input });
+
 onMounted(() => {
   const element = input.value;
   if (element === null) {

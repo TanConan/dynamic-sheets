@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import { useTemplateRef } from "vue";
+
 import FormField from "@/components/ui/FormField.vue";
 
 defineProps<{
@@ -12,6 +14,10 @@ defineProps<{
 }>();
 
 const model = defineModel<string>({ required: true });
+
+const input = useTemplateRef<HTMLInputElement | HTMLTextAreaElement>("input");
+
+defineExpose({ control: input });
 </script>
 
 <template>
@@ -20,6 +26,7 @@ const model = defineModel<string>({ required: true });
       <textarea
         v-if="multiline"
         v-bind="control"
+        ref="input"
         v-model="model"
         class="text-field text-field--multiline"
         :class="{ 'text-field--code': code }"
@@ -29,6 +36,7 @@ const model = defineModel<string>({ required: true });
       <input
         v-else
         v-bind="control"
+        ref="input"
         v-model="model"
         type="text"
         class="text-field"
@@ -37,6 +45,9 @@ const model = defineModel<string>({ required: true });
         :spellcheck="!code"
         :autocomplete="code ? 'off' : undefined"
       />
+    </template>
+    <template #after>
+      <slot name="after" />
     </template>
   </FormField>
 </template>

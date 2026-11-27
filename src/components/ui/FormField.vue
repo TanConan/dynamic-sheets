@@ -38,6 +38,7 @@ function handleClick(event: MouseEvent) {
       <span class="form-field__label" :class="{ 'form-field__label--hidden': hideLabel }">{{ label }}</span>
       <slot :control="control" />
     </label>
+    <slot name="after" />
     <p v-if="hint" :id="hintId" class="form-field__hint">{{ hint }}</p>
     <p v-if="error" :id="errorId" class="form-field__error">{{ error }}</p>
   </div>

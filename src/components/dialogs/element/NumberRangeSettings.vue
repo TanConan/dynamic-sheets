@@ -2,7 +2,7 @@
 import { useI18n } from "vue-i18n";
 
 import CheckboxField from "@/components/ui/CheckboxField.vue";
-import TextField from "@/components/ui/TextField.vue";
+import ScriptField from "@/components/dialogs/element/ScriptField.vue";
 import { useElementProperty } from "@/composables/use-element-property";
 import type { ElementOfType } from "@/model/elements";
 
@@ -20,9 +20,9 @@ const stepButtons = useElementProperty(() => props.element, "stepButtons");
 
 <template>
   <div class="number-range-settings">
-    <TextField v-model="min" :label="t('elementDialog.min')" code />
-    <TextField v-model="max" :label="t('elementDialog.max')" code />
-    <TextField v-model="step" :label="t('elementDialog.step')" code />
+    <ScriptField v-model="min" :label="t('elementDialog.min')" mode="expression" />
+    <ScriptField v-model="max" :label="t('elementDialog.max')" mode="expression" />
+    <ScriptField v-model="step" :label="t('elementDialog.step')" mode="expression" />
   </div>
   <p class="number-range-settings__hint">{{ t("elementDialog.rangeHint", { plain: "quantity * 2", wrapped: "${quantity * 2}" }) }}</p>
   <CheckboxField v-model="stepButtons" :label="t('elementDialog.stepButtons')" variant="switch" />
