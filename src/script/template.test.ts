@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { success } from "@/script/errors";
 import type { Scope } from "@/script/evaluator";
-import { parseTemplate, renderTemplate, renderTemplateToString, templateDeclarations, templateDependencies } from "@/script/template";
+import { parseExpressionField, parseTemplate, renderTemplate, renderTemplateToString, templateDeclarations, templateDependencies } from "@/script/template";
 import type { Value } from "@/script/values";
 
 const textarea = { allowDeclarations: true };
@@ -21,6 +21,19 @@ function rendered(source: string, values: Record<string, Value>, options = texta
   const result = renderTemplateToString(parseTemplate(source, options), scopeOf(values));
   return result.ok ? result.value : `error:${result.error.code}`;
 }
+
+describe("parseExpressionField", () => {
+  it("accepts a plain expression or one wrapped like in templates", () => {
+    const plain = parseExpressionField("limit * 2");
+    const wrapped = parseExpressionField(" ${limit * 2} ");
+    expect(plain.ok && plain.value.kind).toBe("binary");
+    expect(wrapped.ok && wrapped.value).toMatchObject({ kind: "binary", span: { start: 3, end: 12 } });
+  });
+
+  it("reports errors at their position in the field", () => {
+    expect(parseExpressionField("${limit *}")).toMatchObject({ ok: false, error: { code: "unexpectedEnd", span: { start: 9 } } });
+  });
+});
 
 describe("parseTemplate", () => {
   it("splits text, expressions and declarations", () => {

@@ -21,7 +21,7 @@ export function useZoomGestures(viewport: Readonly<ShallowRef<HTMLElement | null
   let pinch: { distance: number; zoom: number; midpoint: Position } | undefined;
 
   async function zoomAround(apply: () => void, anchor: Position, target: Position = anchor) {
-    const page = content.value?.firstElementChild;
+    const page = content.value?.querySelector("[data-page-id]");
     if (viewport.value === null || !(page instanceof HTMLElement)) {
       return;
     }

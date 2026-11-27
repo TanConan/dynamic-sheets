@@ -1,10 +1,12 @@
 import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 
-import type { SheetElement } from "@/model/elements";
+import type { ElementOfType, SheetElement } from "@/model/elements";
 import { useSheetStore } from "@/stores/sheet-store";
 
 export type EditorMode = "design" | "fill";
+
+export type EditableElement = ElementOfType<"textarea">;
 
 export const ZOOM_LEVELS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4] as const;
 export const MIN_ZOOM = 0.25;
@@ -30,7 +32,7 @@ export const useEditorStore = defineStore("editor", () => {
   const baseZoom = computed(() => Math.min(1, widthFittingZoom.value));
   const renderedZoom = computed(() => baseZoom.value * zoom.value);
 
-  const editing = ref<{ elementId: string; draft: string } | null>(null);
+  const editing = ref<{ elementId: string; draft: string; caret?: number } | null>(null);
 
   watch(
     () => sheetStore.sheet,
@@ -41,6 +43,7 @@ export const useEditorStore = defineStore("editor", () => {
   );
 
   function setMode(next: EditorMode) {
+    finishEditing();
     mode.value = next;
   }
 
@@ -76,13 +79,17 @@ export const useEditorStore = defineStore("editor", () => {
     return editing.value?.elementId === elementId ? editing.value.draft : storedText(elementId);
   }
 
-  function startEditing(element: SheetElement) {
+  function startEditing(element: EditableElement, caret?: number) {
     if (isEditing(element.id)) {
       return;
     }
     finishEditing();
-    editing.value = { elementId: element.id, draft: storedText(element.id) };
+    editing.value = { elementId: element.id, draft: storedText(element.id), caret };
     zoomToReadableSize(element);
+  }
+
+  function caretOf(elementId: string) {
+    return editing.value?.elementId === elementId ? editing.value.caret : undefined;
   }
 
   function updateDraft(text: string) {
@@ -148,6 +155,7 @@ export const useEditorStore = defineStore("editor", () => {
     isEditing,
     draftOf,
     startEditing,
+    caretOf,
     updateDraft,
     finishEditing,
   };

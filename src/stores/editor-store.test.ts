@@ -142,4 +142,34 @@ describe("editor store", () => {
     expect(editor.zoom).toBe(1);
     expect(editor.renderedZoom).toBeCloseTo(0.4);
   });
+
+  it("applies the draft when the mode switches", () => {
+    const sheet = useSheetStore();
+    const editor = useEditorStore();
+    const notes = sheet.addElement(sheet.pages[0]?.id ?? "", "textarea", { x: 0, y: 0 });
+    if (notes === undefined) {
+      throw new Error("Element was not added");
+    }
+
+    editor.startEditing(notes);
+    editor.updateDraft("Total");
+    editor.setMode("design");
+
+    expect(sheet.values).toEqual({ [notes.id]: "Total" });
+    expect(editor.isEditing(notes.id)).toBe(false);
+  });
+
+  it("remembers where the caret should be placed", () => {
+    const sheet = useSheetStore();
+    const editor = useEditorStore();
+    const notes = sheet.addElement(sheet.pages[0]?.id ?? "", "textarea", { x: 0, y: 0 });
+    if (notes === undefined) {
+      throw new Error("Element was not added");
+    }
+
+    editor.startEditing(notes, 4);
+    expect(editor.caretOf(notes.id)).toBe(4);
+    editor.finishEditing();
+    expect(editor.caretOf(notes.id)).toBeUndefined();
+  });
 });

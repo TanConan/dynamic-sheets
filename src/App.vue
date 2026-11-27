@@ -1,4 +1,7 @@
 <script lang="ts" setup>
+import ElementDialog from "@/components/dialogs/ElementDialog.vue";
+import SheetSettingsDialog from "@/components/dialogs/SheetSettingsDialog.vue";
+import VariablesDialog from "@/components/dialogs/VariablesDialog.vue";
 import SheetView from "@/components/sheet/SheetView.vue";
 import EditorToolbar from "@/components/toolbar/EditorToolbar.vue";
 import { createDemoSheet } from "@/model/demo-sheet";
@@ -15,6 +18,9 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
   <div class="app">
     <EditorToolbar />
     <SheetView />
+    <ElementDialog />
+    <SheetSettingsDialog />
+    <VariablesDialog />
   </div>
 </template>
 

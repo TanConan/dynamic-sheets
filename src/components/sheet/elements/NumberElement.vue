@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 
 import { controlId } from "@/components/sheet/sheet-ids";
 import SelectButton from "@/components/ui/SelectButton.vue";
+import { useCenteredPicker } from "@/composables/use-centered-picker";
 import { useElementLabels } from "@/composables/use-element-labels";
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
 import type { ElementOfType } from "@/model/elements";
@@ -23,6 +24,7 @@ const script = useScriptStore();
 const sheetStore = useSheetStore();
 const errorMessage = useScriptErrorMessage();
 const { fallbackName } = useElementLabels(() => props.element);
+const { centerSelectedOptionOnOpen, resetWhenFocusLeaves } = useCenteredPicker();
 
 const range = computed(() => script.rangeOf(props.element.id));
 const value = computed(() => {
@@ -58,23 +60,32 @@ function step(direction: 1 | -1) {
       {{ formatValue(value) }}<span class="number-element__error">?</span>
     </output>
 
-    <select
-      v-else-if="options"
-      :id="controlId(element.id)"
-      class="number-element__select"
-      :value="String(value)"
-      :aria-label="fallbackName"
-      @change="setValue(Number(($event.target as HTMLSelectElement).value))"
-    >
-      <SelectButton />
-      <option v-for="option in options" :key="option" :value="String(option)">{{ formatValue(option) }}</option>
-    </select>
-
-    <span v-else class="number-element__stepper">
-      <button type="button" class="number-element__step" :aria-label="t('sheet.decrease')" :disabled="value <= range.value.min" @click="step(-1)">
+    <span v-else class="number-element__control">
+      <button
+        v-if="element.stepButtons"
+        type="button"
+        class="number-element__step"
+        :aria-label="t('sheet.decrease')"
+        :disabled="value <= range.value.min"
+        @click="step(-1)"
+      >
         <IconMinus aria-hidden="true" />
       </button>
+      <select
+        v-if="options"
+        :id="controlId(element.id)"
+        class="number-element__select"
+        :value="String(value)"
+        :aria-label="fallbackName"
+        @change="setValue(Number(($event.target as HTMLSelectElement).value))"
+        @focusin="centerSelectedOptionOnOpen"
+        @focusout="resetWhenFocusLeaves"
+      >
+        <SelectButton />
+        <option v-for="option in options" :key="option" :value="String(option)">{{ formatValue(option) }}</option>
+      </select>
       <input
+        v-else
         :id="controlId(element.id)"
         class="number-element__input"
         type="number"
@@ -86,7 +97,14 @@ function step(direction: 1 | -1) {
         :aria-label="fallbackName"
         @change="setValue(($event.target as HTMLInputElement).valueAsNumber)"
       />
-      <button type="button" class="number-element__step" :aria-label="t('sheet.increase')" :disabled="value >= range.value.max" @click="step(1)">
+      <button
+        v-if="element.stepButtons"
+        type="button"
+        class="number-element__step"
+        :aria-label="t('sheet.increase')"
+        :disabled="value >= range.value.max"
+        @click="step(1)"
+      >
         <IconPlus aria-hidden="true" />
       </button>
     </span>
@@ -96,6 +114,7 @@ function step(direction: 1 | -1) {
 <style lang="scss" scoped>
 .number-element {
   height: 100%;
+  container-type: size;
 }
 
 .number-element__invalid {
@@ -107,21 +126,39 @@ function step(direction: 1 | -1) {
   color: var(--color-danger);
 }
 
-.number-element__select,
-.number-element__stepper {
+// One frame around the optional buttons and the value; the focus ring is drawn on the frame.
+.number-element__control {
+  @include flex(row, stretch, stretch);
   width: 100%;
   height: 100%;
   border: 0.2mm solid var(--sheet-border);
   border-radius: 1mm;
-  background: transparent;
-  color: inherit;
+
+  &:has(:is(.number-element__select, .number-element__input):focus-visible) {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
 }
 
+.number-element__select,
+.number-element__input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+// All values are listed; the picker has a maximum height and scrolls.
 .number-element__select {
   @include flex(row, center, center);
   padding: 0 1mm;
-  font: inherit;
-  text-align: center;
   cursor: pointer;
 
   &,
@@ -138,7 +175,7 @@ function step(direction: 1 | -1) {
   }
 
   &::picker(select) {
-    max-height: 60dvh;
+    max-height: min(60dvh, 20rem);
     padding: var(--space-2xs);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
@@ -164,38 +201,19 @@ function step(direction: 1 | -1) {
   }
 }
 
-.number-element__stepper {
-  @include flex(row, stretch, stretch);
-
-  &:has(.number-element__input:focus-visible) {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: 2px;
-  }
-}
-
 .number-element__input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: center;
   appearance: textfield;
-
-  &:focus-visible {
-    outline: none;
-  }
 
   &::-webkit-inner-spin-button {
     appearance: none;
   }
 }
 
+// The buttons are at most square and never take more than 30 % of the width each; the icon follows the font size.
 .number-element__step {
   @include flex(row, center, center);
   flex-shrink: 0;
-  aspect-ratio: 1;
+  width: min(100cqh, 30cqw);
   border-radius: 1mm;
   color: var(--sheet-primary);
 
@@ -205,8 +223,16 @@ function step(direction: 1 | -1) {
   }
 
   svg {
-    width: 60%;
-    height: 60%;
+    width: min(1.2em, 70%);
+    height: auto;
+    aspect-ratio: 1;
+  }
+}
+
+// Too narrow for buttons: only the value remains.
+@container (width < 4em) {
+  .number-element__step {
+    display: none;
   }
 }
 </style>

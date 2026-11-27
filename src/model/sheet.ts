@@ -31,6 +31,8 @@ export const gridSchema = z.object({
 
 export const pageSchema = z.object({
   id: z.string().min(1),
+  name: z.string(),
+  showName: z.boolean(),
   elements: z.array(elementSchema),
 });
 
@@ -84,6 +86,20 @@ export function matchPageSizePreset(size: PageSize): PageSizePreset | undefined 
   });
 }
 
+export type PageOrientation = "portrait" | "landscape";
+
+export function pageOrientation(size: PageSize): PageOrientation {
+  return size.width > size.height ? "landscape" : "portrait";
+}
+
+export function orientPageSize(size: PageSize, orientation: PageOrientation): PageSize {
+  return pageOrientation(size) === orientation ? { ...size } : { width: size.height, height: size.width };
+}
+
+export function matchOrientedPageSizePreset(size: PageSize): PageSizePreset | undefined {
+  return matchPageSizePreset(orientPageSize(size, "portrait"));
+}
+
 export function defaultPalette(): Palette {
   return {
     primary: { light: "#4f46e5" },
@@ -94,11 +110,11 @@ export function defaultPalette(): Palette {
   };
 }
 
-export function createPage(): Page {
-  return { id: crypto.randomUUID(), elements: [] };
+export function createPage(name: string): Page {
+  return { id: crypto.randomUUID(), name, showName: true, elements: [] };
 }
 
-export function createSheet(): Sheet {
+export function createSheet(firstPageName: string): Sheet {
   return {
     format: SHEET_FORMAT,
     version: CURRENT_SHEET_VERSION,
@@ -107,7 +123,7 @@ export function createSheet(): Sheet {
       page: { ...pageSizePresets.a4 },
       grid: { cellSize: 5 },
       palette: defaultPalette(),
-      pages: [createPage()],
+      pages: [createPage(firstPageName)],
     },
     values: {},
   };

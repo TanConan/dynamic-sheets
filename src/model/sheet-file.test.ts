@@ -5,7 +5,7 @@ import { createSheet, matchPageSizePreset, type Sheet } from "@/model/sheet";
 import { migrateSheet, parseSheetFile, readSheet, serializeSheet, type Migration } from "@/model/sheet-file";
 
 function sampleSheet(): Sheet {
-  const sheet = createSheet();
+  const sheet = createSheet("Page 1");
   const page = sheet.layout.pages[0];
   const quantity = createElement("number", { x: 1, y: 1 });
   page?.elements.push(quantity, createElement("textarea", { x: 1, y: 4 }));
@@ -21,7 +21,7 @@ describe("sheet files", () => {
   });
 
   it("creates new sheets with an A4 page", () => {
-    expect(matchPageSizePreset(createSheet().layout.page)).toBe("a4");
+    expect(matchPageSizePreset(createSheet("Page 1").layout.page)).toBe("a4");
   });
 
   it("rejects invalid JSON", () => {
@@ -34,7 +34,7 @@ describe("sheet files", () => {
   });
 
   it("rejects files from a newer version", () => {
-    expect(readSheet({ ...createSheet(), version: 99 })).toEqual({ ok: false, error: { code: "unsupportedVersion", version: 99 } });
+    expect(readSheet({ ...createSheet("Page 1"), version: 99 })).toEqual({ ok: false, error: { code: "unsupportedVersion", version: 99 } });
   });
 
   it("reports schema violations", () => {

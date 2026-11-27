@@ -4,6 +4,7 @@ export { evaluateExpression, type Scope } from "@/script/evaluator";
 export { isReservedName, isValidIdentifier } from "@/script/identifiers";
 export { parseDeclaration, parseExpression } from "@/script/parser";
 export {
+  parseExpressionField,
   parseTemplate,
   renderTemplate,
   renderTemplateToString,

@@ -99,4 +99,59 @@ describe("sheet store", () => {
     store.removePage(firstId);
     expect(store.pages.map((page) => page.id)).toEqual([second.id]);
   });
+
+  it("updates single properties of an element and keeps it inside the grid", () => {
+    const store = useSheetStore();
+    const element = store.addElement(firstPageId(store), "number", { x: 0, y: 0 });
+    store.updateElement(element?.id ?? "", { name: "quantity", w: 100 });
+    expect(store.findElement(element?.id ?? "")).toMatchObject({ name: "quantity", w: 42 });
+  });
+
+  it("duplicates elements next to the originals with unique names and linked labels", () => {
+    const store = useSheetStore();
+    const pageId = firstPageId(store);
+    const input = store.addElement(pageId, "number", { x: 10, y: 5 });
+    const label = store.addLabelFor(input?.id ?? "");
+    if (input === undefined || label === undefined) {
+      throw new Error("Elements were not added");
+    }
+
+    store.updateElement(input.id, { style: { ...input.style, fontWeight: "bold" } });
+    const copies = store.duplicateElements([input.id, label.id]).map((id) => store.findElement(id));
+
+    expect(copies).toHaveLength(2);
+    const [inputCopy, labelCopy] = copies;
+    expect(inputCopy).toMatchObject({ type: "number", name: "number_2", x: 11, y: 6 });
+    expect(labelCopy).toMatchObject({ type: "label", for: inputCopy?.id, x: 5, y: 6 });
+    expect(new Set(store.elements.map((element) => element.id)).size).toBe(4);
+  });
+
+  it("adds a label left of an element, or above it when there is no room", () => {
+    const store = useSheetStore();
+    const pageId = firstPageId(store);
+    const right = store.addElement(pageId, "checkbox", { x: 10, y: 5 });
+    const left = store.addElement(pageId, "textarea", { x: 0, y: 5 });
+
+    expect(store.addLabelFor(right?.id ?? "")).toMatchObject({ x: 4, y: 5, w: 6, h: 1, for: right?.id, content: "checkbox_1" });
+    expect(store.addLabelFor(left?.id ?? "")).toMatchObject({ x: 0, y: 3, w: 12, h: 2, for: left?.id, content: "" });
+  });
+
+  it("numbers new pages once and keeps their names when pages are reordered", () => {
+    const store = useSheetStore();
+    const first = store.pages[0];
+    const second = store.addPage();
+    const third = store.addPage();
+    expect([first?.name, second.name, third.name]).toEqual(["Page 1", "Page 2", "Page 3"]);
+
+    store.movePage(third.id, 0);
+    expect(store.pages.map((page) => page.name)).toEqual(["Page 3", "Page 1", "Page 2"]);
+
+    store.removePage(first?.id ?? "");
+    expect(store.addPage().name).toBe("Page 4");
+
+    store.renamePage(second.id, "Inventory");
+    store.setPageNameVisible(second.id, false);
+    expect(store.findPage(second.id)).toMatchObject({ name: "Inventory", showName: false });
+    expect(third.showName).toBe(true);
+  });
 });

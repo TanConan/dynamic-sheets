@@ -10,10 +10,16 @@ export interface Position {
   y: number;
 }
 
-export interface Rect extends Position {
+export interface Size {
   w: number;
   h: number;
 }
+
+export interface Rect extends Position, Size {}
+
+export const resizeHandles = ["n", "ne", "e", "se", "s", "sw", "w", "nw"] as const;
+
+export type ResizeHandle = (typeof resizeHandles)[number];
 
 const EPSILON = 1e-9;
 
@@ -43,6 +49,42 @@ export function clampDelta(rects: readonly Rect[], delta: Position, size: GridSi
     y = clamp(y, -rect.y, size.rows - rect.y - rect.h);
   }
   return { x, y };
+}
+
+export function resizeRect(rect: Rect, handle: ResizeHandle, delta: Position, size: GridSize): Rect {
+  let { x, y, w, h } = rect;
+  const dx = Math.round(delta.x);
+  const dy = Math.round(delta.y);
+  if (handle.includes("w")) {
+    x = clamp(rect.x + dx, 0, rect.x + rect.w - 1);
+    w = rect.x + rect.w - x;
+  }
+  if (handle.includes("e")) {
+    w = clamp(rect.w + dx, 1, size.columns - rect.x);
+  }
+  if (handle.includes("n")) {
+    y = clamp(rect.y + dy, 0, rect.y + rect.h - 1);
+    h = rect.y + rect.h - y;
+  }
+  if (handle.includes("s")) {
+    h = clamp(rect.h + dy, 1, size.rows - rect.y);
+  }
+  return { x, y, w, h };
+}
+
+export function rectsOverlap(a: Rect, b: Rect) {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+export function findFreeSpot(size: Size, occupied: readonly Rect[], area: Rect): Position | undefined {
+  for (let y = area.y; y + size.h <= area.y + area.h; y++) {
+    for (let x = area.x; x + size.w <= area.x + area.w; x++) {
+      if (!occupied.some((rect) => rectsOverlap({ x, y, ...size }, rect))) {
+        return { x, y };
+      }
+    }
+  }
+  return undefined;
 }
 
 function clamp(value: number, min: number, max: number) {

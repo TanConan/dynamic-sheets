@@ -67,7 +67,7 @@ describe("script store", () => {
   it("uses the minimum as value of an untouched number and evaluates ranges", () => {
     const { sheet, script, add } = setup();
     const limit = add("number", { name: "limit", min: "5", max: "50" });
-    const amount = add("number", { name: "amount", min: "1", max: "limit", step: "2" });
+    const amount = add("number", { name: "amount", min: "1", max: "${limit}", step: "2" });
 
     expect(script.valueOf(limit.id)).toBe(5);
     expect(script.rangeOf(amount.id)).toEqual({ ok: true, value: { min: 1, max: 5, step: 2 } });
@@ -124,5 +124,6 @@ describe("script store", () => {
     sheet.setValue(notes.id, "@{items = 2}");
 
     expect(script.variables.map((variable) => [variable.name, variable.definitions[0]?.origin.kind])).toEqual([["items", "declaration"]]);
+    expect(script.variables[0]?.definitions[0]?.origin).toMatchObject({ kind: "declaration", span: { start: 2, end: 7 }, valueSpan: { start: 10, end: 11 } });
   });
 });

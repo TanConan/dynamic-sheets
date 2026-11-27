@@ -2,16 +2,22 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
+import AddElementMenu from "@/components/toolbar/AddElementMenu.vue";
 import ZoomControl from "@/components/toolbar/ZoomControl.vue";
+import IconButton from "@/components/ui/IconButton.vue";
 import SegmentedControl from "@/components/ui/SegmentedControl.vue";
 import type { ChoiceOption } from "@/components/ui/types";
+import { useDialogStore } from "@/stores/dialog-store";
 import { useEditorStore, type EditorMode } from "@/stores/editor-store";
 import { useSheetStore } from "@/stores/sheet-store";
+import IconFileCog from "~icons/lucide/file-cog";
 import IconPencilRuler from "~icons/lucide/pencil-ruler";
 import IconUserPen from "~icons/lucide/user-pen";
+import IconVariable from "~icons/lucide/variable";
 
 const { t } = useI18n();
 const editor = useEditorStore();
+const dialogs = useDialogStore();
 const sheetStore = useSheetStore();
 
 const mode = computed({
@@ -36,6 +42,11 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
       @input="sheetStore.rename(($event.target as HTMLInputElement).value)"
     />
     <SegmentedControl v-model="mode" class="editor-toolbar__mode" :label="t('toolbar.mode')" :options="modeOptions" />
+    <div class="editor-toolbar__actions">
+      <AddElementMenu v-if="editor.mode === 'design'" />
+      <IconButton :icon="IconVariable" :label="t('toolbar.variables')" @click="dialogs.open({ kind: 'variables' })" />
+      <IconButton :icon="IconFileCog" :label="t('toolbar.sheetSettings')" @click="dialogs.open({ kind: 'sheet-settings' })" />
+    </div>
     <ZoomControl class="editor-toolbar__zoom" />
   </header>
 </template>
@@ -45,7 +56,7 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
   display: grid;
   grid-template-areas:
     "name zoom"
-    "mode mode";
+    "mode actions";
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-xs) var(--space-sm);
@@ -53,9 +64,9 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
 
-  @include respond-to(sm) {
-    grid-template-areas: "name mode zoom";
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  @include respond-to(md) {
+    grid-template-areas: "name mode actions zoom";
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
     padding-inline: var(--space-md);
   }
 }
@@ -85,7 +96,16 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
 
 .editor-toolbar__mode {
   grid-area: mode;
-  justify-self: center;
+  justify-self: start;
+
+  @include respond-to(md) {
+    justify-self: center;
+  }
+}
+
+.editor-toolbar__actions {
+  @include flex(row, flex-end, center, var(--space-2xs));
+  grid-area: actions;
 }
 
 .editor-toolbar__zoom {

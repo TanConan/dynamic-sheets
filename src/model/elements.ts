@@ -50,6 +50,7 @@ export const numberElementSchema = baseElementSchema.extend({
   min: z.string(),
   max: z.string(),
   step: z.string(),
+  stepButtons: z.boolean(),
   style: textStyleSchema,
 });
 
@@ -90,6 +91,7 @@ export type SheetElement = z.infer<typeof elementSchema>;
 export type ElementType = SheetElement["type"];
 export type ElementOfType<Type extends ElementType> = Extract<SheetElement, { type: Type }>;
 export type NamedElement = Extract<SheetElement, { name: string }>;
+export type ElementPatch = Partial<SheetElement extends infer Element ? (Element extends SheetElement ? Omit<Element, "id" | "type"> : never) : never>;
 export type InputElement = ElementOfType<"number" | "checkbox" | "select" | "radio-group">;
 
 export const elementTypes = ["text", "label", "textarea", "number", "checkbox", "select", "radio-group"] as const satisfies readonly ElementType[];
@@ -111,8 +113,18 @@ const defaultNameBases: Partial<Record<ElementType, string>> = {
   "radio-group": "choice",
 };
 
+export const labelableTypes = ["textarea", "number", "checkbox", "select"] as const satisfies readonly ElementType[];
+
+export function isLabelable(element: SheetElement) {
+  return (labelableTypes as readonly ElementType[]).includes(element.type);
+}
+
 export function isNamedElement(element: SheetElement): element is NamedElement {
   return "name" in element;
+}
+
+export function cloneElement<Element extends SheetElement>(element: Element): Element {
+  return JSON.parse(JSON.stringify(element)) as Element;
 }
 
 export function defaultTextStyle(): TextStyle {
@@ -132,7 +144,7 @@ export function createElement<Type extends ElementType>(
     text: () => ({ ...base, type: "text", content: "", style: defaultTextStyle() }),
     label: () => ({ ...base, type: "label", content: "", for: null, style: defaultTextStyle() }),
     textarea: () => ({ ...base, type: "textarea", name, style: defaultTextStyle() }),
-    number: () => ({ ...base, type: "number", name, min: "0", max: "20", step: "1", style: defaultTextStyle() }),
+    number: () => ({ ...base, type: "number", name, min: "0", max: "20", step: "1", stepButtons: false, style: defaultTextStyle() }),
     checkbox: () => ({ ...base, type: "checkbox", name, appearance: "square" }),
     select: () => ({ ...base, type: "select", name, options: [], style: defaultTextStyle() }),
     "radio-group": () => ({ ...base, type: "radio-group", name, options: [], orientation: "vertical", style: defaultTextStyle() }),

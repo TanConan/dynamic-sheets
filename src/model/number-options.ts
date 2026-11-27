@@ -1,4 +1,4 @@
-export const MAX_NUMBER_OPTIONS = 50;
+export const MAX_NUMBER_OPTIONS = 1000;
 
 export interface NumberRangeValues {
   min: number;

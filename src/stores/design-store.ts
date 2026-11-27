@@ -1,0 +1,194 @@
+import { defineStore } from "pinia";
+import { computed, ref, watch } from "vue";
+
+import { defaultElementSizes, type ElementType, type SheetElement } from "@/model/elements";
+import { clampDelta, findFreeSpot, resizeRect, type Position, type Rect, type ResizeHandle } from "@/model/layout";
+import { useEditorStore } from "@/stores/editor-store";
+import { useSheetStore } from "@/stores/sheet-store";
+
+export type Gesture =
+  | { kind: "move"; pageId: string; elementIds: string[]; delta: Position; pointer: Position }
+  | { kind: "resize"; pageId: string; elementId: string; handle: ResizeHandle; delta: Position; pointer: Position };
+
+export interface PageArea {
+  pageId: string;
+  area: Rect;
+}
+
+export const useDesignStore = defineStore("design", () => {
+  const sheetStore = useSheetStore();
+  const editor = useEditorStore();
+
+  const selectedIds = ref<string[]>([]);
+  const gesture = ref<Gesture | null>(null);
+
+  const selectedElements = computed(() => selectedIds.value.flatMap((id) => sheetStore.findElement(id) ?? []));
+  const singleSelection = computed(() => (selectedElements.value.length === 1 ? selectedElements.value[0] : undefined));
+
+  const moveOffset = computed(() => {
+    const current = gesture.value;
+    if (current?.kind !== "move") {
+      return { x: 0, y: 0 };
+    }
+    const moving = current.elementIds.flatMap((id) => sheetStore.findElement(id) ?? []);
+    return clampDelta(moving, current.delta, sheetStore.grid);
+  });
+
+  watch(
+    () => sheetStore.elements.map((element) => element.id),
+    (ids) => {
+      const existing = new Set(ids);
+      selectedIds.value = selectedIds.value.filter((id) => existing.has(id));
+    },
+  );
+  watch(() => sheetStore.sheet, clearSelection);
+  watch(
+    () => editor.mode,
+    () => {
+      cancelGesture();
+      clearSelection();
+    },
+  );
+
+  function isSelected(elementId: string) {
+    return selectedIds.value.includes(elementId);
+  }
+
+  function select(elementId: string) {
+    selectedIds.value = [elementId];
+  }
+
+  function toggle(elementId: string) {
+    selectedIds.value = isSelected(elementId) ? selectedIds.value.filter((id) => id !== elementId) : [...selectedIds.value, elementId];
+  }
+
+  function setSelection(elementIds: readonly string[]) {
+    selectedIds.value = [...new Set(elementIds)];
+  }
+
+  function clearSelection() {
+    selectedIds.value = [];
+  }
+
+  function startMove(pageId: string, pointer: Position) {
+    if (selectedIds.value.length > 0) {
+      gesture.value = { kind: "move", pageId, elementIds: [...selectedIds.value], delta: { x: 0, y: 0 }, pointer };
+    }
+  }
+
+  function startResize(elementId: string, handle: ResizeHandle, pageId: string, pointer: Position) {
+    select(elementId);
+    gesture.value = { kind: "resize", pageId, elementId, handle, delta: { x: 0, y: 0 }, pointer };
+  }
+
+  function updateGesture(delta: Position, pointer: Position) {
+    if (gesture.value !== null) {
+      gesture.value.delta = delta;
+      gesture.value.pointer = pointer;
+    }
+  }
+
+  function finishGesture() {
+    const current = gesture.value;
+    gesture.value = null;
+    if (current?.kind === "move") {
+      sheetStore.moveElements(current.elementIds, current.delta);
+    } else if (current?.kind === "resize") {
+      const element = sheetStore.findElement(current.elementId);
+      if (element !== undefined) {
+        sheetStore.resizeElement(element.id, resizeRect(element, current.handle, current.delta, sheetStore.grid));
+      }
+    }
+  }
+
+  function cancelGesture() {
+    gesture.value = null;
+  }
+
+  function rectOf(element: SheetElement): Rect {
+    const current = gesture.value;
+    if (current?.kind === "move" && current.elementIds.includes(element.id)) {
+      return { x: element.x + moveOffset.value.x, y: element.y + moveOffset.value.y, w: element.w, h: element.h };
+    }
+    if (current?.kind === "resize" && current.elementId === element.id) {
+      return resizeRect(element, current.handle, current.delta, sheetStore.grid);
+    }
+    return element;
+  }
+
+  function moveSelection(delta: Position) {
+    sheetStore.moveElements(selectedIds.value, delta);
+  }
+
+  function removeSelection() {
+    sheetStore.removeElements(selectedIds.value);
+  }
+
+  function duplicateSelection() {
+    setSelection(sheetStore.duplicateElements(selectedIds.value));
+  }
+
+  function bringSelectionToFront() {
+    sheetStore.bringToFront(selectedIds.value);
+  }
+
+  function sendSelectionToBack() {
+    sheetStore.sendToBack(selectedIds.value);
+  }
+
+  function addElement(type: ElementType, pageId: string, position: Position) {
+    const element = sheetStore.addElement(pageId, type, position);
+    if (element !== undefined) {
+      select(element.id);
+    }
+    return element;
+  }
+
+  function addElementInAreas(type: ElementType, areas: readonly PageArea[]) {
+    const size = defaultElementSizes[type];
+    for (const { pageId, area } of areas) {
+      const occupied = sheetStore.findPage(pageId)?.elements ?? [];
+      const position = findFreeSpot(size, occupied, area);
+      if (position !== undefined) {
+        return addElement(type, pageId, position);
+      }
+    }
+    const [fallback] = areas;
+    const pageId = fallback?.pageId ?? sheetStore.pages[0]?.id;
+    return pageId === undefined ? undefined : addElement(type, pageId, fallback === undefined ? { x: 0, y: 0 } : fallback.area);
+  }
+
+  function addLabelFor(elementId: string) {
+    const label = sheetStore.addLabelFor(elementId);
+    if (label !== undefined) {
+      select(label.id);
+    }
+    return label;
+  }
+
+  return {
+    selectedIds,
+    selectedElements,
+    singleSelection,
+    gesture,
+    isSelected,
+    select,
+    toggle,
+    setSelection,
+    clearSelection,
+    startMove,
+    startResize,
+    updateGesture,
+    finishGesture,
+    cancelGesture,
+    rectOf,
+    moveSelection,
+    removeSelection,
+    duplicateSelection,
+    bringSelectionToFront,
+    sendSelectionToBack,
+    addElement,
+    addElementInAreas,
+    addLabelFor,
+  };
+});

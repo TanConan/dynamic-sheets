@@ -23,6 +23,7 @@ const value = computed(() => script.valueOf(props.element.id));
 <template>
   <fieldset
     class="radio-group-element"
+    data-scroll-container
     :class="`radio-group-element--${element.orientation}`"
     :aria-labelledby="labelIds.length > 0 ? labelIds.join(' ') : undefined"
     :aria-label="fallbackName"

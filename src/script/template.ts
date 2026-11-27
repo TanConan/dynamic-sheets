@@ -26,6 +26,14 @@ export type RenderedPart =
 
 type TagSigil = "$" | "@";
 
+const WRAPPED_EXPRESSION = /^(\s*\$\{)([\s\S]*)\}\s*$/;
+
+export function parseExpressionField(source: string): Result<Expression> {
+  const match = WRAPPED_EXPRESSION.exec(source);
+  const [, opening, inner] = match ?? [];
+  return opening === undefined || inner === undefined ? parseExpression(source) : parseExpression(inner, opening.length);
+}
+
 export function parseTemplate(source: string, options: TemplateOptions): Template {
   const parts: TemplatePart[] = [];
   let text = "";

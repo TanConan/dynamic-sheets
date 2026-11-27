@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createElement, elementSchema, elementTypes, isNamedElement } from "@/model/elements";
-import { uniqueName } from "@/model/names";
+import { copyName, uniqueName } from "@/model/names";
 
 describe("createElement", () => {
   it.each(elementTypes)("creates a valid %s element", (type) => {
@@ -29,5 +29,14 @@ describe("uniqueName", () => {
   it("picks the first free suffix", () => {
     expect(uniqueName("total", [])).toBe("total_1");
     expect(uniqueName("total", ["total_1", "total_3"])).toBe("total_2");
+  });
+});
+
+describe("copyName", () => {
+  it("keeps free names and counts up taken ones", () => {
+    expect(copyName("total", [])).toBe("total");
+    expect(copyName("total", ["total"])).toBe("total_2");
+    expect(copyName("number_1", ["number_1", "number_2"])).toBe("number_3");
+    expect(copyName("", [""])).toBe("");
   });
 });

@@ -25,8 +25,8 @@ Who may change what:
 
 | Element | Design | Fill |
 |---|---|---|
-| Text (static) | Raw text editable | Rendered only |
-| Label | Raw text editable | Rendered only |
+| Text (static) | Raw text visible, edited in the configuration dialog | Rendered only |
+| Label | Raw text visible, edited in the configuration dialog | Rendered only |
 | Textarea | Raw text visible, **not** editable | Editable (see below) |
 | Number / Checkbox / Select / Radio group | Not interactive, configurable | Interactive |
 
@@ -121,7 +121,7 @@ Every element has:
 - `z` – stacking order within the page
 - `style` for every element except checkbox: `fontSize` (pt, default 10), `fontWeight` (`regular | bold`), `textAlign` (`start | center | end`)
 
-Elements may overlap. Content that does not fit scrolls inside the element; in design mode an overflowing element shows a warning indicator.
+Elements may overlap. Content that does not fit scrolls inside the element; in design mode an overflowing element shows a warning indicator in its bottom-right corner (measured on what design mode shows, i.e. the raw text).
 
 ### 4.2 Element types (MVP)
 
@@ -130,16 +130,16 @@ Elements may overlap. Content that does not fit scrolls inside the element; in d
 | `text` | `content` (template, `${}` only) | – |
 | `label` | `content` (template, `${}` only), `for` (element id or `null`) | – |
 | `textarea` | `name` (`""` = no variable) | raw content (template, `${}` and `@{}`) |
-| `number` | `name`, `min`, `max`, `step` (expression strings, defaults `0`, `20`, `1`) | number |
+| `number` | `name`, `min`, `max`, `step` (expression strings, defaults `0`, `20`, `1`), `stepButtons` (default `false`) | number |
 | `checkbox` | `name`, appearance (square or circle) | boolean |
 | `select` | `name`, `options: { key, label }[]` (`label` is a template) | selected key |
 | `radio-group` | `name`, `options` (same model as `select`), orientation | selected key |
 
 - **Label** renders a real `<label for>`; clicking it focuses/toggles the target. It is positioned independently and does **not** move with its target.
-- **Number** renders a native `<select>` with all values when the range has at most 50 values, otherwise `<input type="number">` with −/+ buttons.
+- **Number** renders a native `<select>` listing every value of the range; its picker has a maximum height and scrolls. Optional −/+ buttons (`stepButtons`, off by default) sit left and right of the value as an extra; they are hidden when the element is too narrow for them. Only absurdly large ranges (more than 1000 values) fall back to `<input type="number">` to keep the page responsive.
 - **Checkbox** is a native `<input type="checkbox">` styled via `appearance: none`.
 - `name` is required for number, checkbox, select and radio group, optional for textarea. New input elements get a unique default name (`number_1`, `checkbox_1`, `select_1`, `choice_1`, …) so they work right away.
-- `min`/`max`/`step` must evaluate to numbers, `max >= min` and `step > 0`; otherwise the element has an error.
+- `min`/`max`/`step` are expressions evaluated with all variables (e.g. `strength * 2`), so ranges can depend on other inputs. Like in templates they may also be written as `${strength * 2}`. They must evaluate to numbers, `max >= min` and `step > 0`; otherwise the element has an error.
 
 ### 4.3 Values and defaults
 
@@ -160,7 +160,8 @@ Later: image, box/frame, divider.
 
 - **Page size** in millimeters: presets A4, A5, Letter, or custom width/height.
 - **Grid cell size** in millimeters (default 5 mm). Columns/rows are `floor(page size / cell size)`; leftover space becomes an even page margin.
-- **Pages:** `pages[]`, shown stacked vertically. Pages can be added, removed and reordered in the sheet settings.
+- **Pages:** `pages[]`, shown stacked vertically. Pages can be added, removed, renamed and reordered in the sheet settings.
+- **Page names:** every page has a `name`, shown above it in the editor. A new page gets "Page n" with the next number not taken yet (the first page of a new sheet is "Page 1"). The name is fixed from then on – reordering never renumbers pages – and the user can change it freely. A switch per page (`showName`, on for new pages) controls whether the caption is shown. Without a caption – switched off or an empty name – assistive technology still hears the name, or "Page n" by position when it is empty.
 - **Rendering:** each page is a native CSS grid (`grid-template-columns: repeat(var(--columns), var(--cell-size))`), each element sets `grid-area`. TypeScript only converts pointer positions to cells while dragging.
 - **Zoom:** 25 %–400 %, relative to the base size: 100 % is the page at actual size (CSS millimeters, i.e. 96 dpi – browsers do not expose the physical pixel density and screen calibration was deliberately left out), or fitted to the viewport width when the viewport is narrower than the page (phones). Every sheet opens at 100 %. "Fit width" in the zoom menu enlarges the page to the viewport width on wide screens. Implemented with CSS (`zoom` / container units), not transform math.
 - Ctrl+mouse wheel, trackpad pinch and two-finger pinch on touch screens zoom the sheet (continuously, around the pointer or the fingers) instead of the browser. Browser pinch and double-tap zoom are disabled app-wide (`touch-action: pan-x pan-y`), so there is only one zoom and fixed UI never drifts out of view. Ctrl/Cmd + `+` / `-` step through the zoom levels, Ctrl/Cmd + `0` returns to 100 %.
@@ -175,7 +176,7 @@ The editor is the only page. Everything else happens in dialogs, popovers and co
 
 ### 6.1 Toolbar
 
-Sheet name, mode switch (Design/Fill), add element (design mode), undo/redo, save status, open/save, sheet settings, variables, app settings.
+Sheet name, mode switch (Design/Fill), add element (design mode), undo/redo, save status, open/save, sheet settings, variables, app settings, zoom. On phones the toolbar has two rows: name and zoom on top, mode and actions below.
 
 ### 6.2 Adding elements
 
@@ -183,22 +184,32 @@ The **Add** button opens a popover with the element types. The new element is pl
 
 ### 6.3 Selecting and manipulating (design mode)
 
-- Click/tap selects; Shift/Ctrl+click adds to the selection; on desktop, dragging on empty space draws a selection rectangle.
-- Dragging a **selected** element moves it, handles at corners/edges resize it – always snapped to the grid. Arrow keys move by one cell.
+- Click/tap selects; Shift/Ctrl+click toggles an element in the selection; clicking/tapping empty space clears it. On desktop, dragging on empty space draws a selection rectangle (with Shift/Ctrl it adds to the selection).
+- With a mouse, pressing on an element selects it and dragging moves it right away. Dragging a selected element moves the whole selection, handles at corners/edges resize a single selected element – always snapped to the grid. Moves and resizes are previewed and written to the sheet once, when the drag ends (one undo step).
+- The selection outline and the handles are drawn in a layer above all elements, so overlapping elements never hide them. Touch screens show only the bottom-right handle, larger.
+- A single selected element shows a caption above its top-left corner with the type icon, the type and – for input elements – the variable name, so it is clear what the box is.
 - While moving or resizing, the grid becomes visible only in a circle around the pointer and fades out towards the edge (radial-gradient mask). It disappears when the drag ends.
-- Mobile: swiping on empty space or on an unselected element scrolls natively; only selected elements can be dragged.
-- Double click/tap on text, label edits the raw text inline.
+- Mobile: swiping on empty space or on an unselected element scrolls natively; only selected elements can be dragged. A second finger cancels the drag (pinch zooms instead).
+- Keyboard: elements are focusable in design mode (focusing selects), arrow keys move by one cell (Shift: five cells), Enter opens the configuration, Delete/Backspace deletes, Ctrl/Cmd+D duplicates, Escape cancels a drag or clears the selection.
+- Double click/tap on any element opens its configuration dialog. There is no inline editing in design mode – texts and labels are edited in the dialog like every other property.
 
 ### 6.4 Context menu
 
 Opened by right click or long press (~500 ms). Built with `popover` and CSS anchor positioning.
 
-- On an element: Configure…, Edit text, Duplicate, Delete, Add label, Bring to front, Send to back.
-- On empty space: Add element ▸, Paste, Sheet settings…
+- On an element (right click selects it first): Configure…, Add label (input elements), Duplicate, Bring to front, Send to back, Delete. Actions apply to the whole selection where it makes sense; Configure… needs a single element.
+- On empty space: Add element ▸ (placed at the clicked cell), Paste (phase 6), Sheet settings…
+- **Duplicate** copies the layout, not the filled-in values, one cell down and right; variable names get a `_2` (`_3`, …) suffix and labels duplicated together with their target point to the copy.
+- **Add label** places a label left of the element (or above it when there is no room), pre-filled with the variable name, selects it and opens its configuration dialog.
 
 ### 6.5 Dialogs
 
 All configuration happens in modal `<dialog>`s (styled as a bottom sheet on small viewports): element configuration, sheet settings (page size, grid, pages, palette), variables overview, open/save, app settings.
+
+- Like the inputs on the sheet, dialogs have no Save/Cancel: every change applies immediately (undo is the safety net), "Done" or a click outside closes them.
+- **Element configuration:** problems of the element, content and "label for" (text, label), variable name with validation (input elements, optional for textareas), min/max/step expressions (number), appearance (checkbox), options with key and label template, reorder and remove (select, radio group), orientation (radio group), text style, position and size in cells. "Delete" removes the element.
+- **Sheet settings:** size preset (A4, A5, US Letter, custom) and orientation, width/height in mm, grid cell size in mm, pages (reorder, add, remove – removing a page with elements asks first), palette colors. Page size and cell size apply when the field is left, so intermediate values while typing never squeeze the layout.
+- **Variables:** every variable with name, current value or error, and source. A button scrolls to its element: in design mode it selects it; in fill mode the element lights up briefly, and a variable declared inside a textarea opens the textarea's editor with the caret right after the declared value (`@{name = value|}`). The variable of a named textarea itself only lights up, like every other element.
 
 ### 6.6 Undo/redo
 
@@ -228,7 +239,7 @@ Ctrl+C / Ctrl+V / Ctrl+D / Delete for elements. Copying goes through the system 
     "page": { "width": 210, "height": 297 },
     "grid": { "cellSize": 5 },
     "palette": { "primary": "#4f46e5", "accent": "…", "paper": "…", "ink": "…", "border": "…" },
-    "pages": [{ "id": "…", "elements": [{ "id": "…", "type": "number", "x": 2, "y": 4, "w": 3, "h": 2, "z": 0, "name": "quantity", "min": "1", "max": "20", "step": "1", "style": { "fontSize": 10, "fontWeight": "regular", "textAlign": "start" } }] }]
+    "pages": [{ "id": "…", "name": "Page 1", "showName": true, "elements": [{ "id": "…", "type": "number", "x": 2, "y": 4, "w": 3, "h": 2, "z": 0, "name": "quantity", "min": "1", "max": "20", "step": "1", "stepButtons": false, "style": { "fontSize": 10, "fontWeight": "regular", "textAlign": "start" } }] }]
   },
   "values": { "<elementId>": 5 }
 }
@@ -299,7 +310,9 @@ src/
 |---|---|---|
 | `sheet` | the document: layout, pages, elements, palette, values; mutations only; serializable | as the sheet file |
 | `script` | evaluation of the sheet: variables, values, errors, dependency graph (derived) | no |
-| `editor` | mode, selection, zoom, inline-edit state, clipboard | no |
+| `editor` | mode, zoom, inline-edit state, clipboard | no |
+| `design` | selection, move/resize gestures with preview, design actions (add, duplicate, restack, delete) | no |
+| `dialog` | which dialog is open | no |
 | `history` | undo/redo timeline | no |
 | `persistence` | current location, save status, autosave, draft | draft in IndexedDB |
 | `google-auth` | token and sign-in state | no |
@@ -324,7 +337,7 @@ All user-visible text goes through `vue-i18n` keys. Locale files live in `src/i1
 | 2 | Model (zod v1, migrations) and `sheet` / `script` stores | done |
 | 3 | UI component library | done |
 | 4 | Rendering and fill mode | done |
-| 5 | Design mode, including the sheet settings dialog where the user sets page size and the **grid cell size** (default 5 mm, freely adjustable) | open |
+| 5 | Design mode, including the sheet settings dialog where the user sets page size and the **grid cell size** (default 5 mm, freely adjustable) | done |
 | 6 | History and clipboard | open |
 | 7 | Local persistence (draft, browser, disk, recent, autosave) | open |
 | 8 | Theming | open |

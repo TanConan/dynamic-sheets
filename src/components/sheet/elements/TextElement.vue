@@ -13,7 +13,7 @@ const script = useScriptStore();
 </script>
 
 <template>
-  <p class="text-element">
+  <p class="text-element" data-scroll-container>
     <RenderedText :parts="script.contentOf(element.id)" :source="element.content" :raw="editor.mode === 'design'" />
   </p>
 </template>

@@ -4,10 +4,10 @@ import { createPage, createSheet, type Sheet } from "@/model/sheet";
 type ElementSetup<Type extends ElementType> = { x: number; y: number; w: number; h: number } & Partial<Omit<ElementOfType<Type>, "type" | "id">>;
 
 export function createDemoSheet(): Sheet {
-  const sheet = createSheet();
+  const sheet = createSheet("Order");
   sheet.name = "Order form";
-  const firstPage = sheet.layout.pages[0] ?? createPage();
-  const secondPage = createPage();
+  const firstPage = sheet.layout.pages[0] ?? createPage("Order");
+  const secondPage = createPage("Summary");
   sheet.layout.pages = [firstPage, secondPage];
 
   const add = <Type extends ElementType>(page: typeof firstPage, type: Type, setup: ElementSetup<Type>): ElementOfType<Type> => {
@@ -22,7 +22,18 @@ export function createDemoSheet(): Sheet {
   const quantity = add(firstPage, "number", { x: 14, y: 7, w: 4, h: 2, name: "quantity", min: "1", max: "20", step: "1", style: style(11) });
   add(firstPage, "label", { x: 2, y: 7, w: 11, h: 2, content: "Quantity", for: quantity.id, style: style(11) });
 
-  const unitPrice = add(firstPage, "number", { x: 14, y: 10, w: 8, h: 2, name: "unit_price", min: "0", max: "500", step: "5", style: style(11) });
+  const unitPrice = add(firstPage, "number", {
+    x: 14,
+    y: 10,
+    w: 8,
+    h: 2,
+    name: "unit_price",
+    min: "0",
+    max: "500",
+    step: "5",
+    stepButtons: true,
+    style: style(11),
+  });
   add(firstPage, "label", { x: 2, y: 10, w: 11, h: 2, content: "Unit price (EUR)", for: unitPrice.id, style: style(11) });
 
   const member = add(firstPage, "checkbox", { x: 14, y: 13, w: 2, h: 2, name: "member", appearance: "circle" });

@@ -4,6 +4,7 @@ import { computed } from "vue";
 import { renderedPartsToText } from "@/components/sheet/rendered-parts";
 import { controlId } from "@/components/sheet/sheet-ids";
 import SelectButton from "@/components/ui/SelectButton.vue";
+import { useCenteredPicker } from "@/composables/use-centered-picker";
 import { useElementLabels } from "@/composables/use-element-labels";
 import type { ElementOfType } from "@/model/elements";
 import { useScriptStore } from "@/stores/script-store";
@@ -16,6 +17,7 @@ const props = defineProps<{
 const script = useScriptStore();
 const sheetStore = useSheetStore();
 const { fallbackName } = useElementLabels(() => props.element);
+const { centerSelectedOptionOnOpen, resetWhenFocusLeaves } = useCenteredPicker();
 
 const labels = computed(() => script.optionLabelsOf(props.element.id).map(renderedPartsToText));
 const value = computed(() => String(script.valueOf(props.element.id) ?? ""));
@@ -29,6 +31,8 @@ const value = computed(() => String(script.valueOf(props.element.id) ?? ""));
     :disabled="element.options.length === 0"
     :aria-label="fallbackName"
     @change="sheetStore.setValue(element.id, ($event.target as HTMLSelectElement).value)"
+    @focusin="centerSelectedOptionOnOpen"
+    @focusout="resetWhenFocusLeaves"
   >
     <SelectButton />
     <option v-for="(option, index) in element.options" :key="option.key" :value="option.key">{{ labels[index] }}</option>

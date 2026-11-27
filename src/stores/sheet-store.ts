@@ -1,13 +1,24 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 
-import { createElement, isNamedElement, type ElementOfType, type ElementType, type SheetElement } from "@/model/elements";
+import {
+  cloneElement,
+  createElement,
+  defaultElementSizes,
+  isNamedElement,
+  type ElementOfType,
+  type ElementPatch,
+  type ElementType,
+  type SheetElement,
+} from "@/model/elements";
 import { clampDelta, clampRect, gridSize, type Position, type Rect } from "@/model/layout";
+import { copyName } from "@/model/names";
+import { i18n } from "@/i18n";
 import { createPage, createSheet, type Page, type PageSize, type PaletteColor, type PaletteRole, type Sheet, type SheetValue } from "@/model/sheet";
 import { serializeSheet } from "@/model/sheet-file";
 
 export const useSheetStore = defineStore("sheet", () => {
-  const sheet = ref<Sheet>(createSheet());
+  const sheet = ref<Sheet>(createSheet(defaultPageName(1)));
 
   const pages = computed(() => sheet.value.layout.pages);
   const elements = computed(() => pages.value.flatMap((page) => page.elements));
@@ -32,7 +43,7 @@ export const useSheetStore = defineStore("sheet", () => {
   }
 
   function reset() {
-    sheet.value = createSheet();
+    sheet.value = createSheet(defaultPageName(1));
   }
 
   function serialize() {
@@ -58,9 +69,28 @@ export const useSheetStore = defineStore("sheet", () => {
   }
 
   function addPage(): Page {
-    const page = createPage();
+    const takenNames = new Set(pages.value.map((page) => page.name));
+    let number = pages.value.length + 1;
+    while (takenNames.has(defaultPageName(number))) {
+      number++;
+    }
+    const page = createPage(defaultPageName(number));
     pages.value.push(page);
     return page;
+  }
+
+  function renamePage(pageId: string, name: string) {
+    const page = findPage(pageId);
+    if (page !== undefined) {
+      page.name = name;
+    }
+  }
+
+  function setPageNameVisible(pageId: string, visible: boolean) {
+    const page = findPage(pageId);
+    if (page !== undefined) {
+      page.showName = visible;
+    }
   }
 
   function removePage(pageId: string) {
@@ -98,6 +128,66 @@ export const useSheetStore = defineStore("sheet", () => {
     }
     const index = page.elements.findIndex((candidate) => candidate.id === element.id);
     page.elements[index] = { ...element, ...clampRect(element, grid.value) };
+  }
+
+  function updateElement(elementId: string, patch: ElementPatch) {
+    const element = findElement(elementId);
+    if (element !== undefined) {
+      replaceElement({ ...element, ...patch } as SheetElement);
+    }
+  }
+
+  function duplicateElements(elementIds: readonly string[]): string[] {
+    const ids = new Set(elementIds);
+    const copiedIds = new Map<string, string>();
+    const takenNames = new Set(elementNames.value);
+    const copies: SheetElement[] = [];
+
+    for (const page of pages.value) {
+      const originals = page.elements.filter((element) => ids.has(element.id)).toSorted((a, b) => a.z - b.z);
+      const offset = clampDelta(originals, { x: 1, y: 1 }, grid.value);
+      let z = topZ(page);
+      for (const original of originals) {
+        const copy = cloneElement(original);
+        copy.id = crypto.randomUUID();
+        copy.x += offset.x;
+        copy.y += offset.y;
+        copy.z = ++z;
+        if (isNamedElement(copy)) {
+          copy.name = copyName(copy.name, takenNames);
+          takenNames.add(copy.name);
+        }
+        copiedIds.set(original.id, copy.id);
+        page.elements.push(copy);
+        copies.push(copy);
+      }
+    }
+
+    for (const copy of copies) {
+      if (copy.type === "label" && copy.for !== null) {
+        copy.for = copiedIds.get(copy.for) ?? copy.for;
+      }
+    }
+    return copies.map((copy) => copy.id);
+  }
+
+  function addLabelFor(elementId: string): ElementOfType<"label"> | undefined {
+    const target = findElement(elementId);
+    const page = findPageOfElement(elementId);
+    if (target === undefined || page === undefined || !isNamedElement(target)) {
+      return undefined;
+    }
+    const { w } = defaultElementSizes.label;
+    const h = Math.min(target.h, defaultElementSizes.label.h);
+    const position = target.x >= w ? { x: target.x - w, y: target.y } : { x: target.x, y: target.y - h };
+    const label = addElement(page.id, "label", position);
+    if (label !== undefined) {
+      Object.assign(label, clampRect({ ...position, w: target.x >= w ? w : Math.max(w, target.w), h }, grid.value), {
+        content: target.name,
+        for: target.id,
+      });
+    }
+    return label;
   }
 
   function removeElements(elementIds: readonly string[]) {
@@ -187,10 +277,15 @@ export const useSheetStore = defineStore("sheet", () => {
     setCellSize,
     setPaletteColor,
     addPage,
+    renamePage,
+    setPageNameVisible,
     removePage,
     movePage,
     addElement,
     replaceElement,
+    updateElement,
+    duplicateElements,
+    addLabelFor,
     removeElements,
     moveElements,
     resizeElement,
@@ -207,4 +302,8 @@ function topZ(page: Page) {
 
 function bottomZ(page: Page) {
   return page.elements.reduce((min, element) => Math.min(min, element.z), 0);
+}
+
+function defaultPageName(number: number) {
+  return i18n.global.t("sheet.page", { number });
 }

@@ -1,0 +1,43 @@
+<script lang="ts" setup>
+import { useI18n } from "vue-i18n";
+
+import CheckboxField from "@/components/ui/CheckboxField.vue";
+import TextField from "@/components/ui/TextField.vue";
+import { useElementProperty } from "@/composables/use-element-property";
+import type { ElementOfType } from "@/model/elements";
+
+const props = defineProps<{
+  element: ElementOfType<"number">;
+}>();
+
+const { t } = useI18n();
+
+const min = useElementProperty(() => props.element, "min");
+const max = useElementProperty(() => props.element, "max");
+const step = useElementProperty(() => props.element, "step");
+const stepButtons = useElementProperty(() => props.element, "stepButtons");
+</script>
+
+<template>
+  <div class="number-range-settings">
+    <TextField v-model="min" :label="t('elementDialog.min')" code />
+    <TextField v-model="max" :label="t('elementDialog.max')" code />
+    <TextField v-model="step" :label="t('elementDialog.step')" code />
+  </div>
+  <p class="number-range-settings__hint">{{ t("elementDialog.rangeHint", { plain: "quantity * 2", wrapped: "${quantity * 2}" }) }}</p>
+  <CheckboxField v-model="stepButtons" :label="t('elementDialog.stepButtons')" variant="switch" />
+</template>
+
+<style lang="scss" scoped>
+.number-range-settings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+.number-range-settings__hint {
+  margin-top: calc(-1 * var(--space-xs));
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+</style>

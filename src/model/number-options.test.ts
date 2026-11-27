@@ -12,9 +12,9 @@ describe("numberOptions", () => {
     expect(numberOptions({ min: 0, max: 10, step: 4 })).toEqual([0, 4, 8]);
   });
 
-  it("gives up on ranges with more than 50 values", () => {
-    expect(numberOptions({ min: 1, max: 50, step: 1 })).toHaveLength(50);
-    expect(numberOptions({ min: 0, max: 50, step: 1 })).toBeUndefined();
+  it("gives up on ranges with more than 1000 values", () => {
+    expect(numberOptions({ min: 1, max: 1000, step: 1 })).toHaveLength(1000);
+    expect(numberOptions({ min: 0, max: 1000, step: 1 })).toBeUndefined();
   });
 });
 

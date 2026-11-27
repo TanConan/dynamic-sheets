@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import { useId } from "vue";
+
 import FormField from "@/components/ui/FormField.vue";
 
 defineProps<{
@@ -10,9 +12,16 @@ defineProps<{
   max?: number;
   step?: number;
   unit?: string;
+  lazy?: boolean;
 }>();
 
 const model = defineModel<number>({ required: true });
+
+const unitId = useId();
+
+function describedBy(controlDescription: string | undefined, hasUnit: boolean) {
+  return [hasUnit ? unitId : undefined, controlDescription].filter(Boolean).join(" ") || undefined;
+}
 
 function update(event: Event) {
   const value = (event.target as HTMLInputElement).valueAsNumber;
@@ -28,6 +37,7 @@ function update(event: Event) {
       <span class="number-field">
         <input
           v-bind="control"
+          :aria-describedby="describedBy(control['aria-describedby'], Boolean(unit))"
           class="number-field__input"
           type="number"
           inputmode="decimal"
@@ -35,9 +45,10 @@ function update(event: Event) {
           :min="min"
           :max="max"
           :step="step"
-          @input="update"
+          @input="lazy || update($event)"
+          @change="lazy && update($event)"
         />
-        <span v-if="unit" class="number-field__unit">{{ unit }}</span>
+        <span v-if="unit" :id="unitId" class="number-field__unit" aria-hidden="true">{{ unit }}</span>
       </span>
     </template>
   </FormField>

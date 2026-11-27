@@ -63,7 +63,7 @@ async function pasteFromClipboard() {
   <FormField :label="label" :hint="hint" :error="error" :hide-label="hideLabel" inline>
     <template #default="{ control }">
       <span class="color-field" @paste="handlePaste">
-        <input v-bind="control" v-model="model" class="color-field__input" type="color" />
+        <input v-bind="control" v-model="model" class="color-field__input" type="color" :aria-label="label" />
         <output class="color-field__value" :for="control.id">{{ model }}</output>
         <span class="color-field__actions">
           <IconButton

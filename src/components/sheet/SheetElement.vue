@@ -1,7 +1,9 @@
 <script lang="ts" setup>
-import { computed } from "vue";
+import { computed, useTemplateRef } from "vue";
+import { useI18n } from "vue-i18n";
 
 import ElementErrorBadge from "@/components/sheet/ElementErrorBadge.vue";
+import ElementOverflowBadge from "@/components/sheet/ElementOverflowBadge.vue";
 import CheckboxElement from "@/components/sheet/elements/CheckboxElement.vue";
 import LabelElement from "@/components/sheet/elements/LabelElement.vue";
 import NumberElement from "@/components/sheet/elements/NumberElement.vue";
@@ -9,7 +11,10 @@ import RadioGroupElement from "@/components/sheet/elements/RadioGroupElement.vue
 import SelectElement from "@/components/sheet/elements/SelectElement.vue";
 import TextareaElement from "@/components/sheet/elements/TextareaElement.vue";
 import TextElement from "@/components/sheet/elements/TextElement.vue";
-import type { SheetElement } from "@/model/elements";
+import { useContentOverflow } from "@/composables/use-content-overflow";
+import { isNamedElement, type SheetElement } from "@/model/elements";
+import { useDesignStore } from "@/stores/design-store";
+import { useDialogStore } from "@/stores/dialog-store";
 import { useEditorStore } from "@/stores/editor-store";
 import { useScriptStore } from "@/stores/script-store";
 
@@ -17,15 +22,29 @@ const props = defineProps<{
   element: SheetElement;
 }>();
 
+const { t } = useI18n();
 const editor = useEditorStore();
+const design = useDesignStore();
+const dialogs = useDialogStore();
 const script = useScriptStore();
 
+const root = useTemplateRef("root");
+
+const isDesign = computed(() => editor.mode === "design");
+const isSelected = computed(() => isDesign.value && design.isSelected(props.element.id));
 const errors = computed(() => script.errorsOf(props.element.id));
+const overflowing = useContentOverflow(root, isDesign);
+
+const accessibleName = computed(() => {
+  const type = t(`elements.types.${props.element.type}`);
+  return isNamedElement(props.element) && props.element.name !== "" ? `${type} ${props.element.name}` : type;
+});
 
 const style = computed(() => {
   const { element } = props;
+  const rect = design.rectOf(element);
   return {
-    gridArea: `${element.y + 1} / ${element.x + 1} / span ${element.h} / span ${element.w}`,
+    gridArea: `${rect.y + 1} / ${rect.x + 1} / span ${rect.h} / span ${rect.w}`,
     zIndex: element.z,
     ...("style" in element
       ? {
@@ -36,11 +55,36 @@ const style = computed(() => {
       : {}),
   };
 });
+
+function selectOnKeyboardFocus(event: FocusEvent) {
+  const node = event.currentTarget;
+  if (isDesign.value && node instanceof HTMLElement && event.target === node && node.matches(":focus-visible") && !design.isSelected(props.element.id)) {
+    design.select(props.element.id);
+  }
+}
+
+function configure() {
+  if (isDesign.value) {
+    dialogs.open({ kind: "element", elementId: props.element.id });
+  }
+}
 </script>
 
 <template>
-  <div class="sheet-element" :class="`sheet-element--${element.type}`" :style="style">
-    <div class="sheet-element__content" :inert="editor.mode === 'design'">
+  <div
+    ref="root"
+    class="sheet-element"
+    :class="[`sheet-element--${element.type}`, { 'sheet-element--design': isDesign, 'sheet-element--selected': isSelected }]"
+    :style="style"
+    :data-element-id="element.id"
+    :tabindex="isDesign ? 0 : undefined"
+    :role="isDesign ? 'option' : undefined"
+    :aria-selected="isDesign ? isSelected : undefined"
+    :aria-label="isDesign ? accessibleName : undefined"
+    @focus="selectOnKeyboardFocus"
+    @dblclick="configure"
+  >
+    <div class="sheet-element__content" :inert="isDesign">
       <TextElement v-if="element.type === 'text'" :element="element" />
       <LabelElement v-else-if="element.type === 'label'" :element="element" />
       <TextareaElement v-else-if="element.type === 'textarea'" :element="element" />
@@ -50,6 +94,7 @@ const style = computed(() => {
       <RadioGroupElement v-else-if="element.type === 'radio-group'" :element="element" />
     </div>
     <ElementErrorBadge v-if="errors.length > 0" :errors="errors" />
+    <ElementOverflowBadge v-if="overflowing" />
   </div>
 </template>
 
@@ -59,9 +104,48 @@ const style = computed(() => {
   min-width: 0;
   min-height: 0;
   line-height: 1.3;
+
+  // In design mode every element shows its box, so empty elements can be found and grabbed.
+  &--design {
+    outline: calc(1px / var(--sheet-zoom, 1)) dashed color-mix(in oklch, var(--sheet-ink) 30%, transparent);
+    outline-offset: 0;
+    user-select: none;
+
+    &:not(.sheet-element--selected):hover {
+      outline-color: color-mix(in oklch, var(--color-primary) 60%, transparent);
+    }
+
+    &:focus-visible {
+      outline: calc(2px / var(--sheet-zoom, 1)) solid var(--color-focus-ring);
+      outline-offset: calc(2px / var(--sheet-zoom, 1));
+    }
+  }
+
+  // Selected elements can be dragged with a finger, so they must not start native panning. The selection outline
+  // itself is drawn by SelectionFrame above all elements.
+  &--selected {
+    outline-color: transparent;
+    background: color-mix(in oklch, var(--color-primary) 6%, transparent);
+    touch-action: none;
+
+    @media (pointer: fine) {
+      cursor: move;
+    }
+  }
 }
 
 .sheet-element__content {
   height: 100%;
+}
+
+// Move the badges of a selected element away from the corner handles, so both stay visible and clickable.
+.sheet-element--selected {
+  :deep(.element-error-badge) {
+    translate: calc(100% + 6px) calc(-100% - 6px);
+  }
+
+  :deep(.element-overflow-badge) {
+    translate: calc(100% + 6px) calc(100% + 6px);
+  }
 }
 </style>

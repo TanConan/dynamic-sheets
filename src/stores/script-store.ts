@@ -7,7 +7,7 @@ import {
   evaluateExpression,
   evaluateVariables,
   failure,
-  parseExpression,
+  parseExpressionField,
   parseTemplate,
   renderTemplate,
   scriptError,
@@ -26,7 +26,7 @@ import {
 } from "@/script";
 import { useSheetStore } from "@/stores/sheet-store";
 
-export type VariableOrigin = { kind: "element"; elementId: string } | { kind: "declaration"; elementId: string; span: Span };
+export type VariableOrigin = { kind: "element"; elementId: string } | { kind: "declaration"; elementId: string; span: Span; valueSpan: Span };
 
 export interface NumberRange {
   min: number;
@@ -177,7 +177,7 @@ function parseElement(element: SheetElement, values: Values): ParsedElement {
     case "textarea":
       return { element, content: parseTemplate(storedString(values, element.id) ?? "", { allowDeclarations: true }) };
     case "number":
-      return { element, range: { min: parseExpression(element.min), max: parseExpression(element.max), step: parseExpression(element.step) } };
+      return { element, range: { min: parseExpressionField(element.min), max: parseExpressionField(element.max), step: parseExpressionField(element.step) } };
     case "select":
     case "radio-group":
       return { element, optionLabels: element.options.map((option) => parseTemplate(option.label, { allowDeclarations: false })) };
@@ -200,7 +200,7 @@ function definitionsOf({ element, content, range }: ParsedElement, values: Value
       const declarations = templateDeclarations(content).map((declaration): VariableDefinition<VariableOrigin> => ({
         name: declaration.name,
         source: { kind: "expression", expression: declaration.expression },
-        origin: { kind: "declaration", elementId: element.id, span: declaration.nameSpan },
+        origin: { kind: "declaration", elementId: element.id, span: declaration.nameSpan, valueSpan: declaration.expression.span },
       }));
       return element.name === "" ? declarations : [{ name: element.name, source: { kind: "template", template: content }, origin }, ...declarations];
     }

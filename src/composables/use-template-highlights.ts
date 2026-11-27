@@ -1,5 +1,6 @@
 import { onBeforeUnmount, type ShallowRef } from "vue";
 
+import { rangeForOffsets } from "@/components/sheet/text-range";
 import { parseTemplate, type TemplateOptions } from "@/script";
 
 export const TEMPLATE_CODE_HIGHLIGHT = "template-code";
@@ -51,26 +52,4 @@ export function useTemplateHighlights(element: Readonly<ShallowRef<HTMLElement |
   onBeforeUnmount(clear);
 
   return { update, clear };
-}
-
-function rangeForOffsets(root: Node, start: number, end: number): Range | undefined {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const range = document.createRange();
-  let offset = 0;
-  let hasStart = false;
-
-  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-    const length = node.textContent?.length ?? 0;
-    if (!hasStart && start <= offset + length) {
-      range.setStart(node, start - offset);
-      hasStart = true;
-    }
-    if (hasStart && end <= offset + length) {
-      range.setEnd(node, end - offset);
-      return range;
-    }
-    offset += length;
-  }
-
-  return undefined;
 }
