@@ -19,7 +19,6 @@ const script = useScriptStore();
 const sheetStore = useSheetStore();
 
 const input = useTemplateRef("input");
-const display = useTemplateRef("display");
 
 const { labelIds, fallbackName } = useElementLabels(() => props.element);
 const highlights = useTemplateHighlights(input, { allowDeclarations: true });
@@ -42,36 +41,20 @@ async function startEditing() {
 }
 
 function handleInput() {
-  editor.updateDraft(props.element.id, input.value?.textContent ?? "");
+  editor.updateDraft(input.value?.textContent ?? "");
   highlights.update();
+}
+
+function finishUnlessWindowLostFocus() {
+  if (document.hasFocus()) {
+    editor.finishEditing();
+  }
 }
 
 function placeCaretAtEnd(element: HTMLElement) {
   const selection = getSelection();
   selection?.selectAllChildren(element);
   selection?.collapseToEnd();
-}
-
-async function save() {
-  editor.saveEditing(props.element.id);
-  await returnFocus();
-}
-
-async function discard() {
-  editor.discardEditing(props.element.id);
-  await returnFocus();
-}
-
-async function returnFocus() {
-  await nextTick();
-  display.value?.focus({ preventScroll: true });
-}
-
-function finishIfUnchanged(event: FocusEvent) {
-  if (event.relatedTarget instanceof Element && event.relatedTarget.closest("[data-editing-actions]") !== null) {
-    return;
-  }
-  editor.finishEditingIfUnchanged(props.element.id);
 }
 
 watch(
@@ -102,13 +85,9 @@ watch(
       :aria-labelledby="labelIds.length > 0 ? labelIds.join(' ') : undefined"
       :aria-label="fallbackName || undefined"
       @input="handleInput"
-      @focus="editor.activateEditing(element.id)"
-      @blur="finishIfUnchanged"
-      @keydown.esc.prevent="discard"
-      @keydown.ctrl.enter.prevent="save"
-      @keydown.meta.enter.prevent="save"
+      @blur="finishUnlessWindowLostFocus"
     />
-    <button v-else :id="controlId(element.id)" ref="display" type="button" class="textarea-element__display" @click="startEditing">
+    <button v-else :id="controlId(element.id)" type="button" class="textarea-element__display" @click="startEditing">
       <span class="textarea-element__text">
         <RenderedText :parts="script.contentOf(element.id)" :source="source" :raw="editor.mode === 'design'" />
       </span>

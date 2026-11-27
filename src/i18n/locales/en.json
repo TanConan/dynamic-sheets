@@ -8,8 +8,7 @@
     "copied": "Copied",
     "paste": "Paste",
     "cancel": "Cancel",
-    "save": "Save",
-    "discard": "Discard"
+    "save": "Save"
   },
   "colorField": {
     "pasteFailed": "The clipboard does not contain a color"
@@ -30,8 +29,7 @@
     "page": "Page {number}",
     "decrease": "Decrease",
     "increase": "Increase",
-    "problems": "{n} problem | {n} problems",
-    "editingActions": "Text editing"
+    "problems": "{n} problem | {n} problems"
   },
   "script": {
     "errors": {

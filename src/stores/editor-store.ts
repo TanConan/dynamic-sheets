@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { computed, reactive, ref } from "vue";
+import { computed, ref, watch } from "vue";
 
 import type { SheetElement } from "@/model/elements";
 import { useSheetStore } from "@/stores/sheet-store";
@@ -16,28 +16,29 @@ const READABLE_FONT_SIZE = 16;
 const MIN_COMFORTABLE_FONT_SIZE = 12;
 const ZOOM_TOLERANCE = 0.001;
 
-interface ZoomState {
-  mode: "fit" | "manual";
-  manualZoom: number;
-}
-
 export const useEditorStore = defineStore("editor", () => {
   const sheetStore = useSheetStore();
 
   const mode = ref<EditorMode>("design");
 
-  const zoomMode = ref<ZoomState["mode"]>("fit");
-  const manualZoom = ref(1);
+  const zoom = ref(1);
   const viewportWidth = ref(0);
-  let zoomBeforeEditing: ZoomState | undefined;
+  let zoomBeforeEditing: number | undefined;
 
   const pageWidthInPixels = computed(() => sheetStore.sheet.layout.page.width * MILLIMETERS_TO_PIXELS);
-  const fitZoom = computed(() => (viewportWidth.value > 0 ? clampZoom(Math.min(1, viewportWidth.value / pageWidthInPixels.value)) : 1));
-  const zoom = computed(() => (zoomMode.value === "fit" ? fitZoom.value : manualZoom.value));
-  const isFitWidth = computed(() => zoomMode.value === "fit");
+  const widthFittingZoom = computed(() => (viewportWidth.value > 0 ? viewportWidth.value / pageWidthInPixels.value : 1));
+  const baseZoom = computed(() => Math.min(1, widthFittingZoom.value));
+  const renderedZoom = computed(() => baseZoom.value * zoom.value);
 
-  const drafts = reactive(new Map<string, string>());
-  const activeEditingId = ref<string | null>(null);
+  const editing = ref<{ elementId: string; draft: string } | null>(null);
+
+  watch(
+    () => sheetStore.sheet,
+    () => {
+      zoomBeforeEditing = undefined;
+      resetZoom();
+    },
+  );
 
   function setMode(next: EditorMode) {
     mode.value = next;
@@ -48,8 +49,7 @@ export const useEditorStore = defineStore("editor", () => {
   }
 
   function setZoom(value: number) {
-    zoomMode.value = "manual";
-    manualZoom.value = clampZoom(value);
+    zoom.value = clampZoom(value);
   }
 
   function zoomIn() {
@@ -60,66 +60,52 @@ export const useEditorStore = defineStore("editor", () => {
     setZoom(ZOOM_LEVELS.findLast((level) => level < zoom.value - ZOOM_TOLERANCE) ?? MIN_ZOOM);
   }
 
+  function resetZoom() {
+    setZoom(1);
+  }
+
   function fitWidth() {
-    zoomMode.value = "fit";
+    setZoom(widthFittingZoom.value / baseZoom.value);
   }
 
   function isEditing(elementId: string) {
-    return drafts.has(elementId);
+    return editing.value?.elementId === elementId;
   }
 
   function draftOf(elementId: string) {
-    return drafts.get(elementId) ?? storedText(elementId);
-  }
-
-  function isDirty(elementId: string) {
-    return drafts.has(elementId) && drafts.get(elementId) !== storedText(elementId);
+    return editing.value?.elementId === elementId ? editing.value.draft : storedText(elementId);
   }
 
   function startEditing(element: SheetElement) {
-    if (!drafts.has(element.id)) {
-      drafts.set(element.id, storedText(element.id));
+    if (isEditing(element.id)) {
+      return;
     }
-    activeEditingId.value = element.id;
+    finishEditing();
+    editing.value = { elementId: element.id, draft: storedText(element.id) };
     zoomToReadableSize(element);
   }
 
-  function updateDraft(elementId: string, text: string) {
-    drafts.set(elementId, text);
+  function updateDraft(text: string) {
+    if (editing.value !== null) {
+      editing.value.draft = text;
+    }
   }
 
-  function saveEditing(elementId: string) {
-    const draft = drafts.get(elementId);
-    if (draft !== undefined) {
+  function finishEditing() {
+    if (editing.value === null) {
+      return;
+    }
+    const { elementId, draft } = editing.value;
+    if (draft !== storedText(elementId)) {
       sheetStore.setValue(elementId, draft);
     }
-    finishEditing(elementId);
+    editing.value = null;
+    restoreZoomBeforeEditing();
   }
 
-  function discardEditing(elementId: string) {
-    finishEditing(elementId);
-  }
-
-  function finishEditingIfUnchanged(elementId: string) {
-    if (drafts.has(elementId) && !isDirty(elementId)) {
-      finishEditing(elementId);
-    }
-  }
-
-  function activateEditing(elementId: string) {
-    if (drafts.has(elementId)) {
-      activeEditingId.value = elementId;
-    }
-  }
-
-  function finishEditing(elementId: string) {
-    drafts.delete(elementId);
-    if (activeEditingId.value === elementId) {
-      activeEditingId.value = [...drafts.keys()].at(-1) ?? null;
-    }
-    if (drafts.size === 0 && zoomBeforeEditing !== undefined) {
-      zoomMode.value = zoomBeforeEditing.mode;
-      manualZoom.value = zoomBeforeEditing.manualZoom;
+  function restoreZoomBeforeEditing() {
+    if (zoomBeforeEditing !== undefined) {
+      setZoom(zoomBeforeEditing);
       zoomBeforeEditing = undefined;
     }
   }
@@ -129,15 +115,16 @@ export const useEditorStore = defineStore("editor", () => {
       return;
     }
     const fontSizeInPixels = element.style.fontSize * POINTS_TO_PIXELS;
-    if (fontSizeInPixels * zoom.value >= MIN_COMFORTABLE_FONT_SIZE) {
+    if (fontSizeInPixels * renderedZoom.value >= MIN_COMFORTABLE_FONT_SIZE) {
       return;
     }
     const elementWidthInPixels = element.w * sheetStore.sheet.layout.grid.cellSize * MILLIMETERS_TO_PIXELS;
-    const target = clampZoom(Math.min(READABLE_FONT_SIZE / fontSizeInPixels, viewportWidth.value / elementWidthInPixels));
+    const targetRenderedZoom = Math.min(READABLE_FONT_SIZE / fontSizeInPixels, viewportWidth.value / elementWidthInPixels);
+    const target = clampZoom(targetRenderedZoom / baseZoom.value);
     if (target <= zoom.value + ZOOM_TOLERANCE) {
       return;
     }
-    zoomBeforeEditing ??= { mode: zoomMode.value, manualZoom: manualZoom.value };
+    zoomBeforeEditing ??= zoom.value;
     setZoom(target);
   }
 
@@ -149,24 +136,20 @@ export const useEditorStore = defineStore("editor", () => {
   return {
     mode,
     zoom,
-    isFitWidth,
+    renderedZoom,
     viewportWidth,
     setMode,
     setViewportWidth,
     setZoom,
     zoomIn,
     zoomOut,
+    resetZoom,
     fitWidth,
-    activeEditingId,
     isEditing,
-    isDirty,
     draftOf,
     startEditing,
-    activateEditing,
     updateDraft,
-    saveEditing,
-    discardEditing,
-    finishEditingIfUnchanged,
+    finishEditing,
   };
 });
 

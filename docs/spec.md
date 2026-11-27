@@ -30,10 +30,8 @@ Who may change what:
 | Textarea | Raw text visible, **not** editable | Editable (see below) |
 | Number / Checkbox / Select / Radio group | Not interactive, configurable | Interactive |
 
-**Textarea editing in fill mode:** tapping/clicking a textarea switches it to its raw text (expressions visible) and focuses it. While edited, a **Save** / **Discard** bar appears fixed at the bottom center of the screen – it never moves, regardless of zoom or scrolling, and the caret is kept clear of it. Both end the edit and the content renders again.
+**Textarea editing in fill mode:** tapping/clicking a textarea switches it to its raw text (expressions visible and highlighted) and focuses it. Like every other input it has no extra buttons: the text is applied when the field is left (click/tap elsewhere, Tab) – the native `change` semantics – and the content renders again. Switching to another tab or app does not end the edit.
 
-- Escape discards, Ctrl/Cmd+Enter saves.
-- Leaving the field without changes ends the edit; leaving it with unsaved changes keeps the draft until Save or Discard. Several textareas can have drafts at the same time; the bar always applies to the one focused last.
 - Editing is inline on all viewports. If the text would render smaller than 12 px, the view zooms in (at most until the element fills the viewport width) and returns to the previous zoom afterwards. On touch screens the text being edited is always rendered at least 16 px.
 
 ## 3. Template and expression language
@@ -164,8 +162,8 @@ Later: image, box/frame, divider.
 - **Grid cell size** in millimeters (default 5 mm). Columns/rows are `floor(page size / cell size)`; leftover space becomes an even page margin.
 - **Pages:** `pages[]`, shown stacked vertically. Pages can be added, removed and reordered in the sheet settings.
 - **Rendering:** each page is a native CSS grid (`grid-template-columns: repeat(var(--columns), var(--cell-size))`), each element sets `grid-area`. TypeScript only converts pointer positions to cells while dragging.
-- **Zoom:** 25 %–400 %, "Fit width" is the default on small viewports. Implemented with CSS (`zoom` / container units), not transform math.
-- Ctrl+mouse wheel, trackpad pinch and two-finger pinch on touch screens zoom the sheet (continuously, around the pointer or the fingers) instead of the browser. Browser pinch and double-tap zoom are disabled app-wide (`touch-action: pan-x pan-y`), so there is only one zoom and fixed UI never drifts out of view. Ctrl/Cmd + `+` / `-` step through the zoom levels, Ctrl/Cmd + `0` returns to "Fit width".
+- **Zoom:** 25 %–400 %, relative to the base size: 100 % is the page at actual size (CSS millimeters, i.e. 96 dpi – browsers do not expose the physical pixel density and screen calibration was deliberately left out), or fitted to the viewport width when the viewport is narrower than the page (phones). Every sheet opens at 100 %. "Fit width" in the zoom menu enlarges the page to the viewport width on wide screens. Implemented with CSS (`zoom` / container units), not transform math.
+- Ctrl+mouse wheel, trackpad pinch and two-finger pinch on touch screens zoom the sheet (continuously, around the pointer or the fingers) instead of the browser. Browser pinch and double-tap zoom are disabled app-wide (`touch-action: pan-x pan-y`), so there is only one zoom and fixed UI never drifts out of view. Ctrl/Cmd + `+` / `-` step through the zoom levels, Ctrl/Cmd + `0` returns to 100 %.
 - Grid lines are not shown permanently. Design mode is marked by a construction-tape frame (yellow/black stripes) around every page instead.
 - Labels are vertically centered in their box, all other text starts at the top.
 - Fill mode focus order follows position (top-left to bottom-right).

@@ -37,7 +37,7 @@ Dynamic Sheets is a client-only Vue 3 web app for building and filling in dynami
 - **CSS `zoom` on the sheet:** UI that is rendered inside the zoomed sheet but should keep its normal size (popovers, badges) uses `zoom: calc(1 / var(--sheet-zoom, 1))`.
 - **Focus rings:** do not put `overflow` on wrappers of interactive controls – it clips the focus outline. Only the elements with scrollable text have `overflow: auto`.
 - **Anchor positioning:** `position-try-fallbacks` with explicit inset values treats an option as fitting even when it is off-screen, and Chrome sticks to the last successful option. For UI that must always be visible, prefer simple fixed positioning.
-- **Zoom:** there is exactly one zoom (the sheet zoom). Browser pinch/double-tap zoom is disabled via `touch-action: pan-x pan-y`; Ctrl+wheel, pinch and Ctrl +/-/0 are handled in `use-zoom-gestures.ts`.
+- **Zoom:** there is exactly one zoom (the sheet zoom). Browser pinch/double-tap zoom is disabled via `touch-action: pan-x pan-y`; Ctrl+wheel, pinch and Ctrl +/-/0 are handled in `use-zoom-gestures.ts`. `editor.zoom` is the displayed zoom relative to the base size (100 % = page fitted to narrow viewports); CSS uses `editor.renderedZoom` (`--sheet-zoom`).
 
 ## Dependencies
 

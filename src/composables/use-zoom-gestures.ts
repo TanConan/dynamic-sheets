@@ -32,14 +32,14 @@ export function useZoomGestures(viewport: Readonly<ShallowRef<HTMLElement | null
       return;
     }
 
-    const current: PendingZoom = { anchor, target, pageBefore: page.getBoundingClientRect(), renderedZoom: editor.zoom };
+    const current: PendingZoom = { anchor, target, pageBefore: page.getBoundingClientRect(), renderedZoom: editor.renderedZoom };
     pending = current;
     apply();
     await nextTick();
     pending = undefined;
 
     const pageAfter = page.getBoundingClientRect();
-    const ratio = editor.zoom / current.renderedZoom;
+    const ratio = editor.renderedZoom / current.renderedZoom;
     viewport.value?.scrollBy(
       pageAfter.left + (current.anchor.x - current.pageBefore.left) * ratio - current.target.x,
       pageAfter.top + (current.anchor.y - current.pageBefore.top) * ratio - current.target.y,
@@ -73,7 +73,7 @@ export function useZoomGestures(viewport: Readonly<ShallowRef<HTMLElement | null
       "+": editor.zoomIn,
       "=": editor.zoomIn,
       "-": editor.zoomOut,
-      "0": editor.fitWidth,
+      "0": editor.resetZoom,
     };
     const action = actions[event.key];
     if (action !== undefined) {

@@ -2,7 +2,6 @@
 import { useElementSize } from "@vueuse/core";
 import { computed, useTemplateRef, watch } from "vue";
 
-import EditingActions from "@/components/sheet/EditingActions.vue";
 import SheetPage from "@/components/sheet/SheetPage.vue";
 import { useZoomGestures } from "@/composables/use-zoom-gestures";
 import { useEditorStore } from "@/stores/editor-store";
@@ -25,7 +24,7 @@ const sheetStyle = computed(() => {
     "--page-width": `${page.width}mm`,
     "--page-height": `${page.height}mm`,
     "--cell-size": `${grid.cellSize}mm`,
-    "--sheet-zoom": editor.zoom,
+    "--sheet-zoom": editor.renderedZoom,
     "--sheet-primary": palette.primary.light,
     "--sheet-accent": palette.accent.light,
     "--sheet-paper": palette.paper.light,
@@ -37,10 +36,9 @@ const sheetStyle = computed(() => {
 
 <template>
   <main ref="viewport" class="sheet-view" :class="`sheet-view--${editor.mode}`" :style="sheetStyle">
-    <div ref="pages" class="sheet-view__pages" :style="{ zoom: editor.zoom }">
+    <div ref="pages" class="sheet-view__pages" :style="{ zoom: editor.renderedZoom }">
       <SheetPage v-for="(page, index) in sheetStore.pages" :key="page.id" :page="page" :number="index + 1" />
     </div>
-    <EditingActions />
   </main>
 </template>
 
@@ -53,11 +51,6 @@ const sheetStyle = computed(() => {
   @include respond-to(sm) {
     padding: var(--space-xl) var(--space-lg);
   }
-}
-
-// Keeps the caret of an edited textarea clear of the Save/Discard bar when the browser scrolls it into view.
-.sheet-view:has(:deep(.textarea-element__input)) {
-  scroll-padding-bottom: calc(var(--control-height) + 2 * var(--space-sm) + var(--space-md));
 }
 
 .sheet-view__pages {
