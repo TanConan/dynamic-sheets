@@ -22,6 +22,7 @@
   --color-surface: light-dark(var(--color-neutral-0), var(--color-neutral-900));
   --color-surface-hover: light-dark(var(--color-neutral-100), var(--color-neutral-800));
   --color-border: light-dark(var(--color-neutral-200), var(--color-neutral-700));
+  --color-border-strong: light-dark(var(--color-neutral-300), var(--color-neutral-600));
   --color-text: light-dark(var(--color-neutral-800), var(--color-neutral-100));
   --color-text-muted: light-dark(var(--color-neutral-500), var(--color-neutral-400));
 
@@ -31,6 +32,9 @@
   --color-on-primary: light-dark(var(--color-neutral-0), var(--color-neutral-950));
 
   --color-danger: light-dark(#dc2626, #f87171);
+  --color-danger-hover: light-dark(#b91c1c, #fca5a5);
+  --color-danger-subtle: color-mix(in oklch, var(--color-danger) 12%, transparent);
+  --color-on-danger: light-dark(var(--color-neutral-0), var(--color-neutral-950));
   --color-warning: light-dark(#d97706, #fbbf24);
   --color-success: light-dark(#16a34a, #4ade80);
 
@@ -61,6 +65,10 @@
   --line-height-base: 1.5;
   --line-height-tight: 1.2;
 
+  // Controls – touch friendly by default, denser with a precise pointer
+  --control-height: 2.75rem;
+  --control-height-sm: 2.25rem;
+
   // Icons
   --icon-size-sm: 1rem;
   --icon-size-md: 1.25rem;
@@ -82,4 +90,11 @@
   --duration-fast: 150ms;
   --duration-base: 250ms;
   --easing-standard: ease;
+}
+
+@media (pointer: fine) {
+  :root {
+    --control-height: 2.25rem;
+    --control-height-sm: 1.75rem;
+  }
 }

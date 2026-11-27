@@ -1,0 +1,171 @@
+<script lang="ts" setup>
+import { onMounted, useId, useTemplateRef, watch } from "vue";
+import { useI18n } from "vue-i18n";
+
+import IconButton from "@/components/ui/IconButton.vue";
+import IconX from "~icons/lucide/x";
+
+withDefaults(
+  defineProps<{
+    title: string;
+    size?: "sm" | "md" | "lg";
+  }>(),
+  { size: "md" },
+);
+
+const open = defineModel<boolean>("open", { required: true });
+
+const { t } = useI18n();
+const titleId = useId();
+const dialog = useTemplateRef("dialog");
+
+function syncOpenState(isOpen: boolean) {
+  const element = dialog.value;
+  if (element === null) {
+    return;
+  }
+  if (isOpen && !element.open) {
+    element.showModal();
+  } else if (!isOpen && element.open) {
+    element.close();
+  }
+}
+
+watch(open, syncOpenState);
+onMounted(() => syncOpenState(open.value));
+</script>
+
+<template>
+  <dialog ref="dialog" class="app-dialog" :class="`app-dialog--${size}`" closedby="any" :aria-labelledby="titleId" @close="open = false">
+    <header class="app-dialog__header">
+      <h2 :id="titleId" class="app-dialog__title">{{ title }}</h2>
+      <form method="dialog">
+        <IconButton :icon="IconX" :label="t('common.close')" type="submit" />
+      </form>
+    </header>
+
+    <div class="app-dialog__body">
+      <slot />
+    </div>
+
+    <footer v-if="$slots.footer" class="app-dialog__footer">
+      <slot name="footer" />
+    </footer>
+  </dialog>
+</template>
+
+<style lang="scss" scoped>
+// Mobile first: a bottom sheet that slides up. From `sm` on: a centered dialog that fades and scales in.
+.app-dialog {
+  --dialog-width: 32rem;
+
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 90dvh;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-lg);
+  flex-direction: column;
+  translate: 0 100%;
+  transition:
+    translate var(--duration-base) var(--easing-standard),
+    opacity var(--duration-base) var(--easing-standard),
+    scale var(--duration-base) var(--easing-standard),
+    display var(--duration-base) allow-discrete,
+    overlay var(--duration-base) allow-discrete;
+
+  &[open] {
+    display: flex;
+    translate: 0 0;
+
+    @starting-style {
+      translate: 0 100%;
+    }
+  }
+
+  &::backdrop {
+    background: transparent;
+    transition:
+      background-color var(--duration-base) var(--easing-standard),
+      display var(--duration-base) allow-discrete,
+      overlay var(--duration-base) allow-discrete;
+  }
+
+  &[open]::backdrop {
+    background: var(--color-backdrop);
+
+    @starting-style {
+      background: transparent;
+    }
+  }
+
+  &--sm {
+    --dialog-width: 24rem;
+  }
+
+  &--lg {
+    --dialog-width: 48rem;
+  }
+
+  @include respond-to(sm) {
+    inset: 0;
+    width: calc(100% - 2 * var(--space-xl));
+    max-width: var(--dialog-width);
+    max-height: calc(100dvh - 2 * var(--space-xl));
+    margin: auto;
+    border-radius: var(--radius-lg);
+    translate: none;
+    opacity: 0;
+    scale: 0.96;
+
+    &[open] {
+      translate: none;
+      opacity: 1;
+      scale: 1;
+
+      @starting-style {
+        opacity: 0;
+        scale: 0.96;
+      }
+    }
+  }
+}
+
+.app-dialog__header {
+  @include flex(row, space-between, center, var(--space-sm));
+  flex-shrink: 0;
+  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-lg);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.app-dialog__title {
+  @include truncate;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.app-dialog__body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-lg);
+}
+
+.app-dialog__footer {
+  @include flex(row, flex-end, center, var(--space-sm));
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  padding: var(--space-sm) var(--space-lg) calc(var(--space-sm) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-border);
+
+  @include respond-to(sm) {
+    padding-bottom: var(--space-sm);
+  }
+}
+</style>

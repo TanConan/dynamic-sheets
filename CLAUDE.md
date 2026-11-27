@@ -19,7 +19,7 @@ Dynamic Sheets is a client-only Vue 3 web app for building and filling in dynami
 - Logic lives in **Pinia setup stores** (`src/stores/*-store.ts`, exported as `useXStore`). Components stay thin and mostly bind store state and actions.
 - Pure logic without Vue (the script language) lives in `src/script`.
 - Types are inferred from **zod** schemas in `src/model` – one source of truth.
-- Every user-visible string goes through **vue-i18n** (`src/i18n/locales/en.json`), never hard-coded in templates.
+- Every user-visible string goes through **vue-i18n** (`src/i18n/locales/en.json`), never hard-coded in templates. Careful: `{`, `}`, `@`, `$` and `|` are message syntax in vue-i18n – template-language examples like `${x}` must not appear literally in messages.
 - Icons via `unplugin-icons`: `import IconPlus from "~icons/lucide/plus"` (brand icons from `logos`).
 
 ## Styling

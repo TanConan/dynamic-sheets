@@ -7,7 +7,11 @@ import vueDevTools from "vite-plugin-vue-devtools";
 
 export default defineConfig({
   base: "/dynamic-sheets/",
-  plugins: [vue(), vueDevTools(), Icons({ compiler: "vue3" })],
+  plugins: [
+    vue({ template: { compilerOptions: { isCustomElement: (tag) => tag === "selectedcontent" } } }),
+    vueDevTools(),
+    Icons({ compiler: "vue3" }),
+  ],
   define: {
     __VUE_I18N_FULL_INSTALL__: true,
     __VUE_I18N_LEGACY_API__: false,

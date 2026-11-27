@@ -1,0 +1,102 @@
+<script lang="ts" setup>
+import type { Component } from "vue";
+
+import type { ButtonVariant } from "@/components/ui/types";
+
+withDefaults(
+  defineProps<{
+    icon: Component;
+    label: string;
+    variant?: ButtonVariant;
+    size?: "sm" | "md";
+    pressed?: boolean;
+    type?: "button" | "submit" | "reset";
+  }>(),
+  { variant: "ghost", size: "md", pressed: undefined, type: "button" },
+);
+</script>
+
+<template>
+  <button
+    :type="type"
+    class="icon-button"
+    :class="[`icon-button--${variant}`, `icon-button--${size}`]"
+    :aria-label="label"
+    :title="label"
+    :aria-pressed="pressed"
+  >
+    <component :is="icon" class="icon-button__icon" aria-hidden="true" />
+  </button>
+</template>
+
+<style lang="scss" scoped>
+.icon-button {
+  @include flex(row, center, center);
+  flex-shrink: 0;
+  aspect-ratio: 1;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  transition:
+    background-color var(--duration-fast) var(--easing-standard),
+    color var(--duration-fast) var(--easing-standard);
+
+  &--md {
+    width: var(--control-height);
+  }
+
+  &--sm {
+    width: var(--control-height-sm);
+  }
+
+  &:hover:not(:disabled) {
+    color: var(--color-text);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  &--ghost:hover:not(:disabled) {
+    background: var(--color-surface-hover);
+  }
+
+  &--secondary {
+    background: var(--color-surface);
+    border-color: var(--color-border-strong);
+
+    &:hover:not(:disabled) {
+      background: var(--color-surface-hover);
+    }
+  }
+
+  &--primary {
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+
+    &:hover:not(:disabled) {
+      background: var(--color-primary-hover);
+      color: var(--color-on-primary);
+    }
+  }
+
+  &--danger {
+    color: var(--color-danger);
+
+    &:hover:not(:disabled) {
+      background: var(--color-danger-subtle);
+      color: var(--color-danger);
+    }
+  }
+
+  &[aria-pressed="true"] {
+    background: var(--color-primary-subtle);
+    color: var(--color-primary);
+  }
+}
+
+.icon-button__icon {
+  @include icon-size;
+}
+</style>

@@ -40,3 +40,91 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+@mixin control {
+  min-height: var(--control-height);
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  transition: border-color var(--duration-fast) var(--easing-standard);
+
+  &:hover:not(:disabled) {
+    border-color: var(--color-text-muted);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -1px;
+    border-color: var(--color-focus-ring);
+  }
+
+  &[aria-invalid="true"] {
+    border-color: var(--color-danger);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+// Shared look of popover based menus, including the open/close animation.
+@mixin popover-surface {
+  margin: 0;
+  inset: auto;
+  min-width: 12rem;
+  max-width: min(20rem, calc(100vw - 2 * var(--space-md)));
+  padding: var(--space-2xs);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  scale: 0.97;
+  transition:
+    opacity var(--duration-fast) var(--easing-standard),
+    scale var(--duration-fast) var(--easing-standard),
+    display var(--duration-fast) allow-discrete,
+    overlay var(--duration-fast) allow-discrete;
+
+  &:popover-open {
+    opacity: 1;
+    scale: 1;
+
+    @starting-style {
+      opacity: 0;
+      scale: 0.97;
+    }
+  }
+}
+
+@mixin menu-item-button {
+  @include flex(row, flex-start, center, var(--space-sm));
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  text-align: start;
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    background: var(--color-surface-hover);
+    outline: none;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+@mixin icon-size($size: var(--icon-size-md)) {
+  flex-shrink: 0;
+  width: $size;
+  height: $size;
+}
