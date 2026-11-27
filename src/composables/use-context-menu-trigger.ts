@@ -12,19 +12,21 @@ export interface ContextMenuRequest extends Position {
 
 export function useContextMenuTrigger(target: MaybeRefOrGetter<HTMLElement | null | undefined>, open: (request: ContextMenuRequest) => void) {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let start: Position | undefined;
+  let press: (Position & { pointerId: number }) | undefined;
   let openedByLongPress = false;
+  const touches = new Set<number>();
+  let multiTouch = false;
 
   const cancelLongPress = () => {
     clearTimeout(timer);
     timer = undefined;
-    start = undefined;
+    press = undefined;
   };
 
   useEventListener(target, "contextmenu", (event: MouseEvent) => {
     event.preventDefault();
     cancelLongPress();
-    if (openedByLongPress) {
+    if (openedByLongPress || multiTouch) {
       openedByLongPress = false;
       return;
     }
@@ -36,8 +38,16 @@ export function useContextMenuTrigger(target: MaybeRefOrGetter<HTMLElement | nul
     if (event.pointerType !== "touch") {
       return;
     }
+    touches.add(event.pointerId);
+    cancelLongPress();
+    if (touches.size > 1) {
+      multiTouch = true;
+    }
+    if (multiTouch) {
+      return;
+    }
     const position = { x: event.clientX, y: event.clientY };
-    start = position;
+    press = { ...position, pointerId: event.pointerId };
     timer = setTimeout(() => {
       openedByLongPress = true;
       cancelLongPress();
@@ -46,10 +56,16 @@ export function useContextMenuTrigger(target: MaybeRefOrGetter<HTMLElement | nul
   });
 
   useEventListener(target, "pointermove", (event: PointerEvent) => {
-    if (start !== undefined && Math.hypot(event.clientX - start.x, event.clientY - start.y) > MOVE_TOLERANCE) {
+    if (press !== undefined && event.pointerId === press.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > MOVE_TOLERANCE) {
       cancelLongPress();
     }
   });
 
-  useEventListener(target, ["pointerup", "pointercancel"], cancelLongPress);
+  useEventListener(window, ["pointerup", "pointercancel"], (event: PointerEvent) => {
+    touches.delete(event.pointerId);
+    cancelLongPress();
+    if (touches.size === 0) {
+      multiTouch = false;
+    }
+  });
 }
