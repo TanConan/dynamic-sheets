@@ -13,6 +13,8 @@ body {
 // each scroll container starts a new touch-action scope.
 * {
   touch-action: pan-x pan-y;
+  // Mobile browsers flash a highlight on every tap; the app has its own hover, pressed and focus styles.
+  -webkit-tap-highlight-color: transparent;
 }
 
 html:has(dialog:modal) {

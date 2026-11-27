@@ -150,8 +150,11 @@ onMounted(() => syncOpenState(open.value));
   font-weight: var(--font-weight-semibold);
 }
 
+// `flex: 1` (a 0% basis) would collapse the body to zero height in Safari, because the dialog has no definite
+// height. An auto basis sizes it to its content; `min-height: 0` lets it shrink and scroll within max-height.
 .app-dialog__body {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--space-lg);

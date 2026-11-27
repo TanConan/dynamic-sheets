@@ -16,10 +16,35 @@ const { addInView } = useAddElement();
 <template>
   <PopoverMenu>
     <template #trigger="{ trigger }">
-      <AppButton v-bind="trigger" variant="primary" :icon="IconPlus">{{ t("toolbar.add") }}</AppButton>
+      <AppButton v-bind="trigger" class="add-element-menu__button" variant="primary" :icon="IconPlus">
+        <span class="add-element-menu__text">{{ t("toolbar.add") }}</span>
+      </AppButton>
     </template>
     <MenuItem v-for="type in elementTypes" :key="type" :icon="elementIcons[type]" @select="addInView(type)">
       {{ t(`elements.types.${type}`) }}
     </MenuItem>
   </PopoverMenu>
 </template>
+
+<style lang="scss" scoped>
+// Phones only show the plus icon, so the mode switch and the actions fit into one row.
+.add-element-menu__button {
+  padding-inline: var(--space-sm);
+
+  @include respond-to(xs) {
+    padding-inline: var(--space-md);
+  }
+}
+
+.add-element-menu__text {
+  @include visually-hidden;
+
+  @include respond-to(xs) {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+}
+</style>
