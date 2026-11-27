@@ -29,6 +29,16 @@ Dynamic Sheets is a client-only Vue 3 web app for building and filling in dynami
 - The build targets current Chromium (`build.cssTarget` in `vite.config.ts`) so Lightning CSS does not downlevel native features like `light-dark()`. Keep it that way.
 - SCSS is only used for compile-time things: breakpoints (`_variables.scss`), mixins (`_mixins.scss`) and nesting. Both are injected into every SFC automatically.
 
+## Gotchas (learned the hard way)
+
+- **Popovers:** never give a popover a `display` value in its base rule – an author `display` overrides the UA rule that hides closed popovers, leaving an invisible element that swallows clicks. Set `display` only inside `&:popover-open`.
+- **Dialog/popover exit transitions:** during the closing transition (`allow-discrete`) only the base rule applies – layout properties like `flex-direction` belong in the base rule, not in `[open]`.
+- **Customizable select:** `<button><selectedcontent>` inside `<select>` must live in its own component (`SelectButton.vue`), because Vue's template nesting check does not know the new content model. `selectedcontent` is registered as custom element in `vite.config.ts`.
+- **CSS `zoom` on the sheet:** UI that is rendered inside the zoomed sheet but should keep its normal size (popovers, badges) uses `zoom: calc(1 / var(--sheet-zoom, 1))`.
+- **Focus rings:** do not put `overflow` on wrappers of interactive controls – it clips the focus outline. Only the elements with scrollable text have `overflow: auto`.
+- **Anchor positioning:** `position-try-fallbacks` with explicit inset values treats an option as fitting even when it is off-screen, and Chrome sticks to the last successful option. For UI that must always be visible, prefer simple fixed positioning.
+- **Zoom:** there is exactly one zoom (the sheet zoom). Browser pinch/double-tap zoom is disabled via `touch-action: pan-x pan-y`; Ctrl+wheel, pinch and Ctrl +/-/0 are handled in `use-zoom-gestures.ts`.
+
 ## Dependencies
 
 Installed libraries are listed in the spec (section 10.3). Do not add new dependencies without asking the user first and explaining why.
@@ -40,7 +50,7 @@ Vitest, colocated as `*.test.ts`. Focus on `src/script`, `src/model` (migrations
 ## Commands
 
 ```sh
-pnpm dev          # dev server
+pnpm dev          # dev server; /dynamic-sheets/?demo loads a demo sheet (dev only)
 pnpm test         # run tests once
 pnpm test:watch   # tests in watch mode
 pnpm type-check   # vue-tsc

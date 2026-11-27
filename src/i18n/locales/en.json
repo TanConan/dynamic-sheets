@@ -8,10 +8,30 @@
     "copied": "Copied",
     "paste": "Paste",
     "cancel": "Cancel",
-    "save": "Save"
+    "save": "Save",
+    "discard": "Discard"
   },
   "colorField": {
     "pasteFailed": "The clipboard does not contain a color"
+  },
+  "toolbar": {
+    "sheetName": "Sheet name",
+    "untitled": "Untitled sheet",
+    "mode": "Mode",
+    "design": "Design",
+    "fill": "Fill",
+    "zoom": "Zoom",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomLevel": "Zoom level {zoom}",
+    "fitWidth": "Fit width"
+  },
+  "sheet": {
+    "page": "Page {number}",
+    "decrease": "Decrease",
+    "increase": "Increase",
+    "problems": "{n} problem | {n} problems",
+    "editingActions": "Text editing"
   },
   "script": {
     "errors": {
@@ -46,46 +66,5 @@
       "unsupportedVersion": "The file was created with a newer version of Dynamic Sheets (format version {version})",
       "invalidSheet": "The file is damaged or incomplete"
     }
-  },
-  "showcase": {
-    "title": "Component showcase",
-    "buttons": "Buttons",
-    "primary": "Primary",
-    "secondary": "Secondary",
-    "ghost": "Ghost",
-    "danger": "Danger",
-    "add": "Add",
-    "undo": "Undo",
-    "redo": "Redo",
-    "delete": "Delete",
-    "mode": "Mode",
-    "design": "Design",
-    "fill": "Fill",
-    "menus": "Menus",
-    "openMenu": "Open menu",
-    "duplicate": "Duplicate",
-    "bringToFront": "Bring to front",
-    "sendToBack": "Send to back",
-    "arrange": "Arrange",
-    "contextArea": "Right-click or long-press here",
-    "lastAction": "Last action: {action}",
-    "noAction": "none",
-    "dialogs": "Dialogs",
-    "openDialog": "Open dialog",
-    "dialogTitle": "Configure element",
-    "general": "General",
-    "name": "Variable name",
-    "nameHint": "Other elements can use this value in their expressions",
-    "nameError": "Only letters, digits and underscores",
-    "content": "Content",
-    "fontSize": "Font size",
-    "alignment": "Alignment",
-    "start": "Start",
-    "center": "Center",
-    "end": "End",
-    "color": "Color",
-    "bold": "Bold",
-    "visible": "Visible in fill mode",
-    "visibleHint": "Hidden elements are only shown while designing"
   }
 }

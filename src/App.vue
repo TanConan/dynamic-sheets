@@ -1,7 +1,27 @@
 <script lang="ts" setup>
-import ComponentShowcase from "@/showcase/ComponentShowcase.vue";
+import SheetView from "@/components/sheet/SheetView.vue";
+import EditorToolbar from "@/components/toolbar/EditorToolbar.vue";
+import { createDemoSheet } from "@/model/demo-sheet";
+import { useEditorStore } from "@/stores/editor-store";
+import { useSheetStore } from "@/stores/sheet-store";
+
+if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
+  useSheetStore().load(createDemoSheet());
+  useEditorStore().setMode("fill");
+}
 </script>
 
 <template>
-  <ComponentShowcase />
+  <div class="app">
+    <EditorToolbar />
+    <SheetView />
+  </div>
 </template>
+
+<style lang="scss" scoped>
+.app {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+}
+</style>

@@ -1,0 +1,95 @@
+<script lang="ts" setup>
+import { computed } from "vue";
+import { useI18n } from "vue-i18n";
+
+import ZoomControl from "@/components/toolbar/ZoomControl.vue";
+import SegmentedControl from "@/components/ui/SegmentedControl.vue";
+import type { ChoiceOption } from "@/components/ui/types";
+import { useEditorStore, type EditorMode } from "@/stores/editor-store";
+import { useSheetStore } from "@/stores/sheet-store";
+import IconPencilRuler from "~icons/lucide/pencil-ruler";
+import IconUserPen from "~icons/lucide/user-pen";
+
+const { t } = useI18n();
+const editor = useEditorStore();
+const sheetStore = useSheetStore();
+
+const mode = computed({
+  get: () => editor.mode,
+  set: (next: EditorMode) => editor.setMode(next),
+});
+
+const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
+  { value: "design", label: t("toolbar.design"), icon: IconPencilRuler },
+  { value: "fill", label: t("toolbar.fill"), icon: IconUserPen },
+]);
+</script>
+
+<template>
+  <header class="editor-toolbar">
+    <input
+      class="editor-toolbar__name"
+      type="text"
+      :value="sheetStore.sheet.name"
+      :placeholder="t('toolbar.untitled')"
+      :aria-label="t('toolbar.sheetName')"
+      @input="sheetStore.rename(($event.target as HTMLInputElement).value)"
+    />
+    <SegmentedControl v-model="mode" class="editor-toolbar__mode" :label="t('toolbar.mode')" :options="modeOptions" />
+    <ZoomControl class="editor-toolbar__zoom" />
+  </header>
+</template>
+
+<style lang="scss" scoped>
+.editor-toolbar {
+  display: grid;
+  grid-template-areas:
+    "name zoom"
+    "mode mode";
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+
+  @include respond-to(sm) {
+    grid-template-areas: "name mode zoom";
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    padding-inline: var(--space-md);
+  }
+}
+
+.editor-toolbar__name {
+  @include truncate;
+  grid-area: name;
+  min-width: 0;
+  max-width: 20rem;
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-xs);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-weight: var(--font-weight-semibold);
+  field-sizing: content;
+
+  &::placeholder {
+    color: var(--color-text-muted);
+    font-weight: var(--font-weight-regular);
+  }
+
+  &:hover {
+    border-color: var(--color-border);
+  }
+}
+
+.editor-toolbar__mode {
+  grid-area: mode;
+  justify-self: center;
+}
+
+.editor-toolbar__zoom {
+  grid-area: zoom;
+  justify-self: end;
+}
+</style>

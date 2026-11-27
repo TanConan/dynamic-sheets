@@ -1,0 +1,27 @@
+<script lang="ts" setup>
+import RenderedText from "@/components/sheet/RenderedText.vue";
+import type { ElementOfType } from "@/model/elements";
+import { useEditorStore } from "@/stores/editor-store";
+import { useScriptStore } from "@/stores/script-store";
+
+defineProps<{
+  element: ElementOfType<"text">;
+}>();
+
+const editor = useEditorStore();
+const script = useScriptStore();
+</script>
+
+<template>
+  <p class="text-element">
+    <RenderedText :parts="script.contentOf(element.id)" :source="element.content" :raw="editor.mode === 'design'" />
+  </p>
+</template>
+
+<style lang="scss" scoped>
+.text-element {
+  height: 100%;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+</style>

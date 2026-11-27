@@ -30,7 +30,11 @@ Who may change what:
 | Textarea | Raw text visible, **not** editable | Editable (see below) |
 | Number / Checkbox / Select / Radio group | Not interactive, configurable | Interactive |
 
-**Textarea editing in fill mode:** tapping/clicking a textarea switches it to its raw text (expressions visible) and focuses it. While edited, **Save** and **Discard** buttons appear next to it. Both end the edit, blur the field, and the content renders again. Editing is inline on all viewports; on focus the view zooms to the element where sensible.
+**Textarea editing in fill mode:** tapping/clicking a textarea switches it to its raw text (expressions visible) and focuses it. While edited, a **Save** / **Discard** bar appears fixed at the bottom center of the screen – it never moves, regardless of zoom or scrolling, and the caret is kept clear of it. Both end the edit and the content renders again.
+
+- Escape discards, Ctrl/Cmd+Enter saves.
+- Leaving the field without changes ends the edit; leaving it with unsaved changes keeps the draft until Save or Discard. Several textareas can have drafts at the same time; the bar always applies to the one focused last.
+- Editing is inline on all viewports. If the text would render smaller than 12 px, the view zooms in (at most until the element fills the viewport width) and returns to the previous zoom afterwards. On touch screens the text being edited is always rendered at least 16 px.
 
 ## 3. Template and expression language
 
@@ -103,6 +107,7 @@ Errors are data, not text: each has a `code`, typed `params` and an optional `sp
 
 - **Design mode:** the faulty template part is marked red; the message is shown in a tooltip/popover.
 - **Fill mode:** a subtle `?` is rendered instead of the value.
+- In both modes every element with errors shows a red **error badge** with the number of problems in its top-right corner. Tapping/clicking it opens a popover with all messages – this is how errors are read on touch devices, where hover tooltips do not exist.
 - An error in one variable propagates as an error to all variables depending on it.
 - The **Variables dialog** lists all variables with source, current value and errors.
 
@@ -160,7 +165,9 @@ Later: image, box/frame, divider.
 - **Pages:** `pages[]`, shown stacked vertically. Pages can be added, removed and reordered in the sheet settings.
 - **Rendering:** each page is a native CSS grid (`grid-template-columns: repeat(var(--columns), var(--cell-size))`), each element sets `grid-area`. TypeScript only converts pointer positions to cells while dragging.
 - **Zoom:** 25 %–400 %, "Fit width" is the default on small viewports. Implemented with CSS (`zoom` / container units), not transform math.
-- In design mode grid lines are visible (CSS background); in fill mode they are hidden.
+- Ctrl+mouse wheel, trackpad pinch and two-finger pinch on touch screens zoom the sheet (continuously, around the pointer or the fingers) instead of the browser. Browser pinch and double-tap zoom are disabled app-wide (`touch-action: pan-x pan-y`), so there is only one zoom and fixed UI never drifts out of view. Ctrl/Cmd + `+` / `-` step through the zoom levels, Ctrl/Cmd + `0` returns to "Fit width".
+- Grid lines are not shown permanently. Design mode is marked by a construction-tape frame (yellow/black stripes) around every page instead.
+- Labels are vertically centered in their box, all other text starts at the top.
 - Fill mode focus order follows position (top-left to bottom-right).
 - Default new sheet: A4, 5 mm grid, one page, default palette.
 
@@ -180,6 +187,7 @@ The **Add** button opens a popover with the element types. The new element is pl
 
 - Click/tap selects; Shift/Ctrl+click adds to the selection; on desktop, dragging on empty space draws a selection rectangle.
 - Dragging a **selected** element moves it, handles at corners/edges resize it – always snapped to the grid. Arrow keys move by one cell.
+- While moving or resizing, the grid becomes visible only in a circle around the pointer and fades out towards the edge (radial-gradient mask). It disappears when the drag ends.
 - Mobile: swiping on empty space or on an unselected element scrolls natively; only selected elements can be dragged.
 - Double click/tap on text, label edits the raw text inline.
 
@@ -311,19 +319,19 @@ All user-visible text goes through `vue-i18n` keys. Locale files live in `src/i1
 
 ## 11. Roadmap
 
-| Phase | Scope |
-|---|---|
-| 0 | Foundation: cleanup, dependencies, structure, tokens, i18n, docs |
-| 1 | Script language with tests |
-| 2 | Model (zod v1, migrations) and `sheet` / `script` stores |
-| 3 | UI component library |
-| 4 | Rendering and fill mode |
-| 5 | Design mode |
-| 6 | History and clipboard |
-| 7 | Local persistence (draft, browser, disk, recent, autosave) |
-| 8 | Theming |
-| 9 | Google Drive |
-| 10 | PWA |
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | Foundation: cleanup, dependencies, structure, tokens, i18n, docs | done |
+| 1 | Script language with tests | done |
+| 2 | Model (zod v1, migrations) and `sheet` / `script` stores | done |
+| 3 | UI component library | done |
+| 4 | Rendering and fill mode | done |
+| 5 | Design mode, including the sheet settings dialog where the user sets page size and the **grid cell size** (default 5 mm, freely adjustable) | open |
+| 6 | History and clipboard | open |
+| 7 | Local persistence (draft, browser, disk, recent, autosave) | open |
+| 8 | Theming | open |
+| 9 | Google Drive | open |
+| 10 | PWA | open |
 
 The **MVP is complete after phase 10**.
 
