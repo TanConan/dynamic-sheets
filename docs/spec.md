@@ -220,14 +220,14 @@ Opened by right click or long press (~500 ms). Built with `popover` and CSS anch
 All configuration happens in modal `<dialog>`s (styled as a bottom sheet on small viewports): element configuration, sheet settings (page size, grid, pages, palette), variables overview, open/save, app settings.
 
 - On small viewports the bottom sheet grows with its content up to the bottom edge of the app header (CSS anchor positioning on the toolbar), never above it. Only the body scrolls; header and footer stay put. On open the dialog itself is focused, not its first button.
-- Like the inputs on the sheet, dialogs have no Save/Cancel: every change applies immediately (undo is the safety net), "Done" or a click outside closes them.
+- **Done applies, closing discards:** changes in the element configuration and the sheet settings are shown on the sheet right away (live preview, including errors), but only "Done" keeps them. Closing the dialog any other way (X, Escape, click outside) with changes asks "Discard changes?" – "Discard" restores the sheet as it was when the dialog opened, "Keep editing" returns to the dialog. Without changes the dialog simply closes. For a newly added element the dialog remembers the sheet from before the element was added, so discarding removes it again. "Delete" in the element dialog is applied immediately. The variables overview is read-only and closes without asking.
 - **Element configuration:** problems of the element, content and "label for" (text, label), variable name with validation (input elements, optional for textareas), min/max/step expressions (number), appearance (checkbox), options with key and label template, reorder and remove (select, radio group), orientation (radio group), text style, position and size in cells. "Delete" removes the element.
 - **Sheet settings:** size preset (A4, A5, US Letter, custom) and orientation, width/height in mm, grid cell size in mm, pages (reorder, add, remove – removing a page with elements asks first), palette colors. Page size and cell size apply when the field is left, so intermediate values while typing never squeeze the layout.
 - **Variables:** every variable with name, current value or error, and source. A button scrolls to its element: in design mode it selects it; in fill mode the element lights up briefly, and a variable declared inside a textarea opens the textarea's editor with the caret right after the declared value (`@{name = value|}`). The variable of a named textarea itself only lights up, like every other element.
 
 ### 6.6 Undo/redo
 
-One timeline for everything – layout changes and value changes alike, independent of the current mode. Undoing never switches the mode (in fill mode one may see an element move back). Snapshot based, ~100 steps. Ctrl+Z / Ctrl+Shift+Z and toolbar buttons.
+One timeline for everything – a dialog session that ends with "Done" is a single step – layout changes and value changes alike, independent of the current mode. Undoing never switches the mode (in fill mode one may see an element move back). Snapshot based, ~100 steps. Ctrl+Z / Ctrl+Shift+Z and toolbar buttons.
 
 ### 6.7 Clipboard and shortcuts
 

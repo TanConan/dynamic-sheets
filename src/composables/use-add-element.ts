@@ -10,18 +10,20 @@ export function useAddElement() {
   const dialogs = useDialogStore();
   const sheetStore = useSheetStore();
 
-  function configure(element: SheetElement | undefined) {
+  function configure(element: SheetElement | undefined, before: string) {
     if (element !== undefined) {
-      dialogs.open({ kind: "element", elementId: element.id });
+      dialogs.open({ kind: "element", elementId: element.id }, before);
     }
   }
 
   function addInView(type: ElementType) {
-    configure(design.addElementInAreas(type, visiblePageAreas(sheetStore.grid.columns, sheetStore.grid.rows)));
+    const before = sheetStore.snapshot();
+    configure(design.addElementInAreas(type, visiblePageAreas(sheetStore.grid.columns, sheetStore.grid.rows)), before);
   }
 
   function addAt(type: ElementType, pageId: string, position: Position) {
-    configure(design.addElement(type, pageId, position));
+    const before = sheetStore.snapshot();
+    configure(design.addElement(type, pageId, position), before);
   }
 
   return { addInView, addAt };

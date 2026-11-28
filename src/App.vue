@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import DiscardChangesDialog from "@/components/dialogs/DiscardChangesDialog.vue";
 import ElementDialog from "@/components/dialogs/ElementDialog.vue";
 import SheetSettingsDialog from "@/components/dialogs/SheetSettingsDialog.vue";
 import VariablesDialog from "@/components/dialogs/VariablesDialog.vue";
@@ -21,6 +22,7 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
     <ElementDialog />
     <SheetSettingsDialog />
     <VariablesDialog />
+    <DiscardChangesDialog />
   </div>
 </template>
 

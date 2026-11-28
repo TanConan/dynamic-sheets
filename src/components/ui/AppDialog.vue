@@ -1,17 +1,22 @@
 <script lang="ts" setup>
-import { onMounted, useId, useTemplateRef, watch } from "vue";
+import { nextTick, onMounted, useId, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import IconButton from "@/components/ui/IconButton.vue";
 import IconX from "~icons/lucide/x";
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     title: string;
     size?: "sm" | "md" | "lg";
+    guarded?: boolean;
   }>(),
-  { size: "md" },
+  { size: "md", guarded: false },
 );
+
+const emit = defineEmits<{
+  closeRequest: [];
+}>();
 
 const open = defineModel<boolean>("open", { required: true });
 
@@ -32,15 +37,37 @@ function syncOpenState(isOpen: boolean) {
   }
 }
 
+function handleCancel(event: Event) {
+  if (props.guarded) {
+    event.preventDefault();
+    emit("closeRequest");
+  }
+}
+
+function handleClose() {
+  open.value = false;
+  void nextTick(() => syncOpenState(open.value));
+}
+
 watch(open, syncOpenState);
 onMounted(() => syncOpenState(open.value));
 </script>
 
 <template>
-  <dialog ref="dialog" class="app-dialog" :class="`app-dialog--${size}`" closedby="any" tabindex="-1" :aria-labelledby="titleId" @close="open = false">
+  <dialog
+    ref="dialog"
+    class="app-dialog"
+    :class="`app-dialog--${size}`"
+    closedby="any"
+    tabindex="-1"
+    :aria-labelledby="titleId"
+    @cancel="handleCancel"
+    @close="handleClose"
+  >
     <header class="app-dialog__header">
       <h2 :id="titleId" class="app-dialog__title">{{ title }}</h2>
-      <form method="dialog">
+      <IconButton v-if="guarded" :icon="IconX" :label="t('common.close')" @click="emit('closeRequest')" />
+      <form v-else method="dialog">
         <IconButton :icon="IconX" :label="t('common.close')" type="submit" />
       </form>
     </header>

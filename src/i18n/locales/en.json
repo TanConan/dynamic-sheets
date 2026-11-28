@@ -193,5 +193,11 @@
       "boolean": "Boolean",
       "option": "Option"
     }
+  },
+  "discardDialog": {
+    "title": "Discard changes?",
+    "message": "Your changes in this dialog have not been applied. Discard them or keep editing?",
+    "discard": "Discard",
+    "keepEditing": "Keep editing"
   }
 }

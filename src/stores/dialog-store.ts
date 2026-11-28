@@ -7,17 +7,52 @@ export type DialogRequest = { kind: "element"; elementId: string } | { kind: "sh
 
 export type DialogKind = DialogRequest["kind"];
 
+const EDITING_DIALOGS: readonly DialogKind[] = ["element", "sheet-settings"];
+
 export const useDialogStore = defineStore("dialog", () => {
   const sheetStore = useSheetStore();
 
   const current = ref<DialogRequest | null>(null);
+  const confirmingDiscard = ref(false);
+  let saved: string | undefined;
 
-  function open(request: DialogRequest) {
+  function open(request: DialogRequest, before: string = sheetStore.snapshot()) {
     current.value = request;
+    confirmingDiscard.value = false;
+    saved = EDITING_DIALOGS.includes(request.kind) ? before : undefined;
   }
 
   function close() {
     current.value = null;
+    confirmingDiscard.value = false;
+    saved = undefined;
+  }
+
+  function hasChanges() {
+    return saved !== undefined && sheetStore.snapshot() !== saved;
+  }
+
+  function done() {
+    close();
+  }
+
+  function requestClose() {
+    if (hasChanges()) {
+      confirmingDiscard.value = true;
+    } else {
+      close();
+    }
+  }
+
+  function discardChanges() {
+    if (saved !== undefined) {
+      sheetStore.restore(saved);
+    }
+    close();
+  }
+
+  function keepEditing() {
+    confirmingDiscard.value = false;
   }
 
   function isOpen(kind: DialogKind) {
@@ -33,5 +68,5 @@ export const useDialogStore = defineStore("dialog", () => {
     },
   );
 
-  return { current, open, close, isOpen };
+  return { current, confirmingDiscard, open, close, done, requestClose, discardChanges, keepEditing, hasChanges, isOpen };
 });

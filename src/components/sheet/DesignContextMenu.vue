@@ -11,6 +11,7 @@ import { elementTypes, isNamedElement, type ElementType } from "@/model/elements
 import type { Position } from "@/model/layout";
 import { useDesignStore } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
+import { useSheetStore } from "@/stores/sheet-store";
 import IconBringToFront from "~icons/lucide/bring-to-front";
 import IconCopy from "~icons/lucide/copy";
 import IconFileCog from "~icons/lucide/file-cog";
@@ -29,6 +30,7 @@ const props = defineProps<{
 const { t } = useI18n();
 const design = useDesignStore();
 const dialogs = useDialogStore();
+const sheetStore = useSheetStore();
 const { addAt, addInView } = useAddElement();
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -47,9 +49,10 @@ function addLabel() {
   if (labelTarget.value === undefined) {
     return;
   }
+  const before = sheetStore.snapshot();
   const label = design.addLabelFor(labelTarget.value.id);
   if (label !== undefined) {
-    dialogs.open({ kind: "element", elementId: label.id });
+    dialogs.open({ kind: "element", elementId: label.id }, before);
   }
 }
 

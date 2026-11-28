@@ -48,7 +48,7 @@ const open = computed({
   get: () => dialogs.isOpen("element"),
   set: (value: boolean) => {
     if (!value) {
-      dialogs.close();
+      dialogs.requestClose();
     }
   },
 });
@@ -83,7 +83,7 @@ function remove() {
 </script>
 
 <template>
-  <AppDialog v-model:open="open" :title="title">
+  <AppDialog v-model:open="open" guarded @close-request="dialogs.requestClose" :title="title">
     <div v-if="element" class="element-dialog">
       <ElementProblems :element-id="element.id" />
 
@@ -113,7 +113,7 @@ function remove() {
 
     <template #footer>
       <AppButton class="element-dialog__delete" variant="ghost" :icon="IconTrash" @click="remove">{{ t("design.delete") }}</AppButton>
-      <AppButton variant="primary" @click="open = false">{{ t("common.done") }}</AppButton>
+      <AppButton variant="primary" @click="dialogs.done">{{ t("common.done") }}</AppButton>
     </template>
   </AppDialog>
 </template>

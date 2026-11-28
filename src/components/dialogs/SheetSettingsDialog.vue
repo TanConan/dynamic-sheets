@@ -47,7 +47,7 @@ const open = computed({
   get: () => dialogs.isOpen("sheet-settings"),
   set: (value: boolean) => {
     if (!value) {
-      dialogs.close();
+      dialogs.requestClose();
     }
   },
 });
@@ -114,7 +114,7 @@ function clamp(value: number, min: number, max: number) {
 </script>
 
 <template>
-  <AppDialog v-model:open="open" :title="t('sheetSettings.title')">
+  <AppDialog v-model:open="open" guarded @close-request="dialogs.requestClose" :title="t('sheetSettings.title')">
     <div class="sheet-settings">
       <FieldGroup :legend="t('sheetSettings.page')" :columns="2">
         <SelectField v-model="sizeChoice" :label="t('sheetSettings.size')" :options="sizeOptions" />
@@ -187,7 +187,7 @@ function clamp(value: number, min: number, max: number) {
     </div>
 
     <template #footer>
-      <AppButton variant="primary" @click="open = false">{{ t("common.done") }}</AppButton>
+      <AppButton variant="primary" @click="dialogs.done">{{ t("common.done") }}</AppButton>
     </template>
   </AppDialog>
 </template>

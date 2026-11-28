@@ -50,6 +50,14 @@ export const useSheetStore = defineStore("sheet", () => {
     return serializeSheet(sheet.value);
   }
 
+  function snapshot() {
+    return JSON.stringify(sheet.value);
+  }
+
+  function restore(saved: string) {
+    Object.assign(sheet.value, JSON.parse(saved) as Sheet);
+  }
+
   function rename(name: string) {
     sheet.value.name = name;
   }
@@ -272,6 +280,8 @@ export const useSheetStore = defineStore("sheet", () => {
     load,
     reset,
     serialize,
+    snapshot,
+    restore,
     rename,
     setPageSize,
     setCellSize,
