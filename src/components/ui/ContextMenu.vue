@@ -23,9 +23,13 @@ async function openAt(position: Position) {
 }
 
 function close() {
-  if (menu.value?.matches(":popover-open")) {
-    menu.value.hidePopover();
+  if (!menu.value?.matches(":popover-open")) {
+    return;
   }
+  for (const submenu of menu.value.querySelectorAll<HTMLElement>(":popover-open")) {
+    submenu.hidePopover();
+  }
+  menu.value.hidePopover();
 }
 
 function closeOnOutsidePointer(event: PointerEvent) {

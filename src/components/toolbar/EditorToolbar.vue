@@ -42,12 +42,14 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
       @input="sheetStore.rename(($event.target as HTMLInputElement).value)"
     />
     <SegmentedControl v-model="mode" class="editor-toolbar__mode" :label="t('toolbar.mode')" :options="modeOptions" />
-    <div class="editor-toolbar__actions">
-      <AddElementMenu v-if="editor.mode === 'design'" />
-      <IconButton :icon="IconVariable" :label="t('toolbar.variables')" @click="dialogs.open({ kind: 'variables' })" />
-      <IconButton :icon="IconFileCog" :label="t('toolbar.sheetSettings')" @click="dialogs.open({ kind: 'sheet-settings' })" />
+    <div class="editor-toolbar__end">
+      <div class="editor-toolbar__actions">
+        <AddElementMenu v-if="editor.mode === 'design'" />
+        <IconButton :icon="IconVariable" :label="t('toolbar.variables')" @click="dialogs.open({ kind: 'variables' })" />
+        <IconButton :icon="IconFileCog" :label="t('toolbar.sheetSettings')" @click="dialogs.open({ kind: 'sheet-settings' })" />
+      </div>
+      <ZoomControl class="editor-toolbar__zoom" />
     </div>
-    <ZoomControl class="editor-toolbar__zoom" />
   </header>
 </template>
 
@@ -66,9 +68,11 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
 
+  // One row on wide screens: both side columns share the remaining width equally, so the mode switch sits in the
+  // middle of the screen.
   @include respond-to(md) {
-    grid-template-areas: "name mode actions zoom";
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+    grid-template-areas: "name mode end";
+    grid-template-columns: 1fr auto 1fr;
     padding-inline: var(--space-md);
   }
 }
@@ -102,6 +106,16 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
 
   @include respond-to(md) {
     justify-self: center;
+  }
+}
+
+// Narrow screens place actions and zoom in separate grid cells; wide screens group them at the end of the row.
+.editor-toolbar__end {
+  display: contents;
+
+  @include respond-to(md) {
+    @include flex(row, flex-end, center, var(--space-sm));
+    grid-area: end;
   }
 }
 

@@ -3,7 +3,7 @@ import type { ShallowRef } from "vue";
 
 const ITEM_SELECTOR = ":scope > li > [role='menuitem']:not(:disabled)";
 
-export function useMenuKeyboard(menu: Readonly<ShallowRef<HTMLElement | null>>) {
+export function useMenuKeyboard(menu: Readonly<ShallowRef<HTMLElement | null>>, focusOnOpen: () => boolean = () => true) {
   const items = () => [...(menu.value?.querySelectorAll<HTMLElement>(ITEM_SELECTOR) ?? [])];
 
   const focusItem = (index: number) => {
@@ -12,7 +12,7 @@ export function useMenuKeyboard(menu: Readonly<ShallowRef<HTMLElement | null>>) 
   };
 
   useEventListener(menu, "toggle", (event: ToggleEvent) => {
-    if (event.target === menu.value && event.newState === "open") {
+    if (event.target === menu.value && event.newState === "open" && focusOnOpen()) {
       focusItem(0);
     }
   });
