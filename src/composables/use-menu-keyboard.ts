@@ -1,7 +1,7 @@
 import { useEventListener } from "@vueuse/core";
 import type { ShallowRef } from "vue";
 
-const ITEM_SELECTOR = ":scope > li > [role='menuitem']:not(:disabled)";
+const ITEM_SELECTOR = ":scope > li > [role='menuitem']:not(:disabled), :scope > li > [role='group'] > li > [role='menuitem']:not(:disabled)";
 
 export function useMenuKeyboard(menu: Readonly<ShallowRef<HTMLElement | null>>, focusOnOpen: () => boolean = () => true) {
   const items = () => [...(menu.value?.querySelectorAll<HTMLElement>(ITEM_SELECTOR) ?? [])];

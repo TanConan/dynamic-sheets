@@ -38,6 +38,10 @@
       "checkbox": "Checkbox",
       "select": "Dropdown",
       "radio-group": "Radio group"
+    },
+    "groups": {
+      "static": "Static",
+      "fillable": "Fillable"
     }
   },
   "design": {

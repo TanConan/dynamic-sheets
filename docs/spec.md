@@ -235,6 +235,7 @@ Opened by right click or long press (~500 ms). Built with `popover` and CSS anch
 
 - On an element (right click selects it first): Configure…, Add label (input elements), Duplicate, Bring to front, Send to back, Delete. Actions apply to the whole selection where it makes sense; Configure… needs a single element.
 - On empty space: Add element ▸ (placed at the clicked cell), Paste (phase 6), Sheet settings…
+- Add element menus (toolbar and context menu) group the types under headings: **Static** (text, label – content is fixed and only edited in design mode) and **Fillable** (textarea and the input elements – their values are filled in).
 - **Duplicate** copies the layout, not the filled-in values, one cell down and right; variable names get a `_2` (`_3`, …) suffix and labels duplicated together with their target point to the copy.
 - **Add label** places a label left of the element (or above it when there is no room), pre-filled with the variable name, selects it and opens its configuration dialog.
 

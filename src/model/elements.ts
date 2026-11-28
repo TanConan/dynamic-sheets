@@ -96,6 +96,11 @@ export type InputElement = ElementOfType<"number" | "checkbox" | "select" | "rad
 
 export const elementTypes = ["text", "label", "textarea", "number", "checkbox", "select", "radio-group"] as const satisfies readonly ElementType[];
 
+export const elementTypeGroups = [
+  { kind: "static", types: ["text", "label"] },
+  { kind: "fillable", types: ["textarea", "number", "checkbox", "select", "radio-group"] },
+] as const satisfies readonly { kind: string; types: readonly ElementType[] }[];
+
 export const defaultElementSizes: Record<ElementType, { w: number; h: number }> = {
   text: { w: 8, h: 2 },
   label: { w: 6, h: 2 },

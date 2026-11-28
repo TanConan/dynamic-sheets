@@ -3,11 +3,12 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { elementIcons } from "@/components/sheet/element-icons";
+import MenuGroup from "@/components/ui/MenuGroup.vue";
 import MenuItem from "@/components/ui/MenuItem.vue";
 import MenuSeparator from "@/components/ui/MenuSeparator.vue";
 import MenuSubmenu from "@/components/ui/MenuSubmenu.vue";
 import { useAddElement } from "@/composables/use-add-element";
-import { elementTypes, isNamedElement, type ElementType } from "@/model/elements";
+import { elementTypeGroups, isNamedElement, type ElementType } from "@/model/elements";
 import type { Position } from "@/model/layout";
 import { useDesignStore } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
@@ -79,9 +80,11 @@ function addElement(type: ElementType) {
   </template>
   <template v-else>
     <MenuSubmenu :icon="IconPlus" :label="t('design.addElement')">
-      <MenuItem v-for="type in elementTypes" :key="type" :icon="elementIcons[type]" @select="addElement(type)">
-        {{ t(`elements.types.${type}`) }}
-      </MenuItem>
+      <MenuGroup v-for="group in elementTypeGroups" :key="group.kind" :label="t(`elements.groups.${group.kind}`)">
+        <MenuItem v-for="type in group.types" :key="type" :icon="elementIcons[type]" @select="addElement(type)">
+          {{ t(`elements.types.${type}`) }}
+        </MenuItem>
+      </MenuGroup>
     </MenuSubmenu>
     <MenuSeparator />
     <MenuItem :icon="IconFileCog" @select="dialogs.open({ kind: 'sheet-settings' })">{{ t("design.sheetSettings") }}</MenuItem>
