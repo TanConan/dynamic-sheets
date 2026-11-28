@@ -105,11 +105,15 @@ const sheetStyle = computed(() => {
   }
 }
 
+// The sheet has its own zoom, so the browser must not resize its text on top of it. Without this, Safari's desktop
+// mode on iPad boosts small text and cancels out the zoom: text keeps the same size at every zoom level.
 .sheet-view__pages {
   @include flex(column, flex-start, safe center, 12mm);
   width: fit-content;
   min-width: 100%;
   margin-inline: auto;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
 }
 
 .sheet-view__band {
