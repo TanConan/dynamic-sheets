@@ -56,9 +56,9 @@ function step(direction: 1 | -1) {
 
 <template>
   <div class="number-element">
-    <output v-if="range === undefined || !range.ok" class="number-element__invalid" :title="range && !range.ok ? errorMessage(range.error) : undefined">
-      {{ formatValue(value) }}<span class="number-element__error">?</span>
-    </output>
+    <span v-if="range === undefined || !range.ok" class="number-element__control" :title="range && !range.ok ? errorMessage(range.error) : undefined">
+      <output class="number-element__value">{{ formatValue(value) }}</output>
+    </span>
 
     <span v-else class="number-element__control">
       <button
@@ -117,13 +117,11 @@ function step(direction: 1 | -1) {
   container-type: size;
 }
 
-.number-element__invalid {
-  @include flex(row, center, center, 0.5mm);
-  height: 100%;
-}
-
-.number-element__error {
-  color: var(--color-danger);
+// Without a valid range there is nothing to choose from; the value is still shown (the error badge reports the range).
+.number-element__value {
+  @include flex(row, center, center);
+  flex: 1;
+  min-width: 0;
 }
 
 // One frame around the optional buttons and the value; the focus ring is drawn on the frame.

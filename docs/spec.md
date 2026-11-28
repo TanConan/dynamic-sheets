@@ -150,7 +150,7 @@ Elements may overlap. Content that does not fit scrolls inside the element; in d
 - **Number** renders a native `<select>` listing every value of the range; its picker has a maximum height and scrolls. Optional −/+ buttons (`stepButtons`, off by default) sit left and right of the value as an extra; they are hidden when the element is too narrow for them. Only absurdly large ranges (more than 1000 values) fall back to `<input type="number">` to keep the page responsive.
 - **Checkbox** is a native `<input type="checkbox">` styled via `appearance: none`.
 - `name` is required for number, checkbox, select and radio group, optional for textarea. New input elements get a unique default name (`number_1`, `checkbox_1`, `select_1`, `choice_1`, …) so they work right away.
-- `min`/`max`/`step` are expressions evaluated with all variables (e.g. `strength * 2`), so ranges can depend on other inputs. Like in templates they may also be written as `${strength * 2}`. They must evaluate to numbers, `max >= min` and `step > 0`; otherwise the element has an error.
+- `min`/`max`/`step` are expressions evaluated with all variables (e.g. `strength * 2`), so ranges can depend on other inputs. Like in templates they may also be written as `${strength * 2}`. They must evaluate to numbers, `max >= min` and `step > 0`; otherwise the element has an error (shown by its error badge) and displays its current value without dropdown and buttons – the value itself is not marked with `?`.
 
 ### 4.3 Values and defaults
 
