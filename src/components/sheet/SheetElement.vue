@@ -13,6 +13,7 @@ import TextareaElement from "@/components/sheet/elements/TextareaElement.vue";
 import TextElement from "@/components/sheet/elements/TextElement.vue";
 import { useContentOverflow } from "@/composables/use-content-overflow";
 import { isNamedElement, type SheetElement } from "@/model/elements";
+import { gridAreaOf } from "@/model/layout";
 import { useDesignStore } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
 import { useEditorStore } from "@/stores/editor-store";
@@ -44,7 +45,7 @@ const style = computed(() => {
   const { element } = props;
   const rect = design.rectOf(element);
   return {
-    gridArea: `${rect.y + 1} / ${rect.x + 1} / span ${rect.h} / span ${rect.w}`,
+    gridArea: gridAreaOf(rect),
     zIndex: element.z,
     ...("style" in element
       ? {

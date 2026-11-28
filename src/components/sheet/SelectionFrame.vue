@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 
 import { elementIcons } from "@/components/sheet/element-icons";
 import { isNamedElement, type SheetElement } from "@/model/elements";
-import { resizeHandles, type Rect } from "@/model/layout";
+import { gridAreaOf, resizeHandles, type Rect } from "@/model/layout";
 
 const props = defineProps<{
   element: SheetElement;
@@ -17,7 +17,7 @@ const { t } = useI18n();
 
 const name = computed(() => (isNamedElement(props.element) ? props.element.name : ""));
 
-const gridArea = computed(() => `${props.rect.y + 1} / ${props.rect.x + 1} / span ${props.rect.h} / span ${props.rect.w}`);
+const gridArea = computed(() => gridAreaOf(props.rect));
 </script>
 
 <template>

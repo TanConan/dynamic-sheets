@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 
 import SelectionFrame from "@/components/sheet/SelectionFrame.vue";
 import SheetElement from "@/components/sheet/SheetElement.vue";
-import type { Position } from "@/model/layout";
+import { gridAreaOf, type Position } from "@/model/layout";
 import type { Page } from "@/model/sheet";
 import { useDesignStore } from "@/stores/design-store";
 import { useEditorStore } from "@/stores/editor-store";
@@ -26,6 +26,18 @@ const showsName = computed(() => props.page.showName && props.page.name !== "");
 
 const elementsInReadingOrder = computed(() => props.page.elements.toSorted((a, b) => a.y - b.y || a.x - b.x));
 const selectedElements = computed(() => (editor.mode === "design" ? props.page.elements.filter((element) => design.isSelected(element.id)) : []));
+const linkedElements = computed(() => {
+  if (editor.mode !== "design") {
+    return [];
+  }
+  const selected = sheetStore.elements.filter((element) => design.isSelected(element.id));
+  const selectedIds = new Set(selected.map((element) => element.id));
+  const targetIds = new Set(selected.flatMap((element) => (element.type === "label" && element.for !== null ? [element.for] : [])));
+  return props.page.elements.filter(
+    (element) =>
+      !selectedIds.has(element.id) && (targetIds.has(element.id) || (element.type === "label" && element.for !== null && selectedIds.has(element.for))),
+  );
+});
 const resizable = computed(() => design.singleSelection !== undefined && design.gesture?.kind !== "move");
 const spotlight = computed(() => (design.gesture?.pageId === props.page.id ? design.gesture.pointer : undefined));
 const lastSpotlight = shallowRef<Position>();
@@ -56,6 +68,13 @@ const gridStyle = computed(() => ({
         :aria-label="editor.mode === 'design' ? page.name || fallbackName : undefined"
       >
         <SheetElement v-for="element in elementsInReadingOrder" :key="element.id" :element="element" />
+        <div
+          v-for="element in linkedElements"
+          :key="`linked-${element.id}`"
+          class="sheet-page__linked"
+          :style="{ gridArea: gridAreaOf(design.rectOf(element)) }"
+          aria-hidden="true"
+        />
         <SelectionFrame
           v-for="element in selectedElements"
           :key="`selection-${element.id}`"
@@ -83,6 +102,15 @@ const gridStyle = computed(() => ({
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   zoom: calc(1 / var(--sheet-zoom, 1));
+}
+
+// A selected label lightly marks the element it belongs to, and a selected element its labels. The mark sits below the
+// selection frames but above all elements.
+.sheet-page__linked {
+  z-index: 2147483645;
+  outline: calc(1.5px / var(--sheet-zoom, 1)) dashed color-mix(in oklch, var(--color-primary) 70%, transparent);
+  background: color-mix(in oklch, var(--color-primary) 8%, transparent);
+  pointer-events: none;
 }
 
 .sheet-page__paper {

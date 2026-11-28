@@ -23,6 +23,10 @@ export type ResizeHandle = (typeof resizeHandles)[number];
 
 const EPSILON = 1e-9;
 
+export function gridAreaOf(rect: Rect) {
+  return `${rect.y + 1} / ${rect.x + 1} / span ${rect.h} / span ${rect.w}`;
+}
+
 export function gridSize(page: PageSize, grid: Grid): GridSize {
   return {
     columns: Math.max(1, Math.floor(page.width / grid.cellSize + EPSILON)),
