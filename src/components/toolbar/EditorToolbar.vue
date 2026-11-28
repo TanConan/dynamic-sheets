@@ -52,7 +52,9 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
 </template>
 
 <style lang="scss" scoped>
+// Anchor for the bottom sheets of AppDialog: they never extend above the toolbar.
 .editor-toolbar {
+  anchor-name: --app-header;
   display: grid;
   grid-template-areas:
     "name zoom"

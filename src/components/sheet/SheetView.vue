@@ -103,10 +103,6 @@ const sheetStyle = computed(() => {
   @include respond-to(sm) {
     padding: var(--space-xl) var(--space-lg);
   }
-
-  &--design {
-    user-select: none;
-  }
 }
 
 .sheet-view__pages {

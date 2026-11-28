@@ -109,7 +109,6 @@ function configure() {
   &--design {
     outline: calc(1px / var(--sheet-zoom, 1)) dashed color-mix(in oklch, var(--sheet-ink) 30%, transparent);
     outline-offset: 0;
-    user-select: none;
 
     &:not(.sheet-element--selected):hover {
       outline-color: color-mix(in oklch, var(--color-primary) 60%, transparent);

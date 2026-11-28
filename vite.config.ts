@@ -19,7 +19,7 @@ export default defineConfig({
   },
   build: {
     target: "esnext",
-    cssTarget: "chrome135",
+    cssTarget: ["chrome135", "safari26"],
   },
   resolve: {
     alias: {

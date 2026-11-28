@@ -26,6 +26,7 @@ function syncOpenState(isOpen: boolean) {
   }
   if (isOpen && !element.open) {
     element.showModal();
+    element.focus();
   } else if (!isOpen && element.open) {
     element.close();
   }
@@ -36,7 +37,7 @@ onMounted(() => syncOpenState(open.value));
 </script>
 
 <template>
-  <dialog ref="dialog" class="app-dialog" :class="`app-dialog--${size}`" closedby="any" :aria-labelledby="titleId" @close="open = false">
+  <dialog ref="dialog" class="app-dialog" :class="`app-dialog--${size}`" closedby="any" tabindex="-1" :aria-labelledby="titleId" @close="open = false">
     <header class="app-dialog__header">
       <h2 :id="titleId" class="app-dialog__title">{{ title }}</h2>
       <form method="dialog">
@@ -55,16 +56,25 @@ onMounted(() => syncOpenState(open.value));
 </template>
 
 <style lang="scss" scoped>
-// Mobile first: a bottom sheet that slides up. From `sm` on: a centered dialog that fades and scales in.
+// Mobile first: a bottom sheet that slides up. It lives in the area below the app header (anchor `--app-header`)
+// and sits at its bottom, so at most it reaches up to the header. From `sm` on: a centered dialog that fades and
+// scales in.
+// The dialog itself never scrolls (the UA makes modal dialogs scrollable); only its body does. The dialog itself gets
+// the initial focus, so opening it does not highlight the close button.
 .app-dialog {
   --dialog-width: 32rem;
 
   position: fixed;
   inset: auto 0 0;
+  position-anchor: --app-header;
+  position-area: bottom span-all;
+  align-self: end;
   width: 100%;
   max-width: 100%;
-  max-height: 90dvh;
+  max-height: 100%;
   margin: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
   padding: 0;
   border: none;
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
@@ -79,6 +89,10 @@ onMounted(() => syncOpenState(open.value));
     scale var(--duration-base) var(--easing-standard),
     display var(--duration-base) allow-discrete,
     overlay var(--duration-base) allow-discrete;
+
+  &:focus {
+    outline: none;
+  }
 
   &[open] {
     display: flex;
@@ -114,6 +128,8 @@ onMounted(() => syncOpenState(open.value));
   }
 
   @include respond-to(sm) {
+    position-area: none;
+    align-self: auto;
     inset: 0;
     width: calc(100% - 2 * var(--space-xl));
     max-width: var(--dialog-width);
@@ -135,6 +151,12 @@ onMounted(() => syncOpenState(open.value));
       }
     }
   }
+}
+
+// Header and footer do not start any pan gesture, so dragging them never moves the sheet or the page.
+.app-dialog__header,
+.app-dialog__footer {
+  touch-action: none;
 }
 
 .app-dialog__header {

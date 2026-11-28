@@ -26,7 +26,7 @@ Dynamic Sheets is a client-only Vue 3 web app for building and filling in dynami
 
 - SCSS with scoped styles and BEM class names (`block__element--modifier`).
 - All colors, spacing, radii, shadows, font sizes and durations are CSS custom properties from `src/assets/styles/_tokens.scss`. Never hard-code colors.
-- The build targets current Chromium (`build.cssTarget` in `vite.config.ts`) so Lightning CSS does not downlevel native features like `light-dark()`. Keep it that way.
+- The build targets current Chromium and Safari 26 (`build.cssTarget` in `vite.config.ts`), so Lightning CSS does not downlevel native features like `light-dark()` but keeps the `-webkit-` prefixes Safari still needs (e.g. `-webkit-user-select`). Do not drop Safari from the targets – the minifier would strip those prefixes.
 - SCSS is only used for compile-time things: breakpoints (`_variables.scss`), mixins (`_mixins.scss`) and nesting. Both are injected into every SFC automatically.
 
 ## Gotchas (learned the hard way)
@@ -44,7 +44,7 @@ Dynamic Sheets is a client-only Vue 3 web app for building and filling in dynami
 - **Multiple root nodes:** a component with more than one root loses the parent's scoped styles and attribute fallthrough. Keep reusable pieces single-root and render extras (like a suggestion list) in the parent.
 - **`useEventListener` with a reactive target** re-registers synchronously when the target changes. If the event itself ends the target's life (e.g. `blur` finishing the textarea editor), the listener can be removed before it runs. For "focus left" / "pointer pressed" logic listen on `document` and compare `event.target`.
 - **Safari and `flex: 1`:** in a column flex container without a definite height (e.g. a dialog with only `max-height`), `flex: 1` (0% basis) collapses the item to zero height in Safari. Use `flex: 1 1 auto` plus `min-height: 0` for a scrolling body.
-- **Zoom:** there is exactly one zoom (the sheet zoom). Browser pinch/double-tap zoom is disabled via `touch-action: pan-x pan-y`; Ctrl+wheel, pinch and Ctrl +/-/0 are handled in `use-zoom-gestures.ts`. `editor.zoom` is the displayed zoom relative to the base size (100 % = page fitted to narrow viewports); CSS uses `editor.renderedZoom` (`--sheet-zoom`).
+- **Zoom:** there is exactly one zoom (the sheet zoom). Browser pinch/double-tap zoom is disabled via `touch-action: pan-x pan-y`, and `maximum-scale=1` in the viewport meta stops iOS from zooming into focused fields with text smaller than 16 px (it could not be zoomed out again); Ctrl+wheel, pinch and Ctrl +/-/0 are handled in `use-zoom-gestures.ts`. `editor.zoom` is the displayed zoom relative to the base size (100 % = page fitted to narrow viewports); CSS uses `editor.renderedZoom` (`--sheet-zoom`).
 
 ## Dependencies
 
