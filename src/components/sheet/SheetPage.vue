@@ -1,9 +1,10 @@
 <script lang="ts" setup>
-import { computed, useId } from "vue";
+import { computed, shallowRef, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import SelectionFrame from "@/components/sheet/SelectionFrame.vue";
 import SheetElement from "@/components/sheet/SheetElement.vue";
+import type { Position } from "@/model/layout";
 import type { Page } from "@/model/sheet";
 import { useDesignStore } from "@/stores/design-store";
 import { useEditorStore } from "@/stores/editor-store";
@@ -27,11 +28,17 @@ const elementsInReadingOrder = computed(() => props.page.elements.toSorted((a, b
 const selectedElements = computed(() => (editor.mode === "design" ? props.page.elements.filter((element) => design.isSelected(element.id)) : []));
 const resizable = computed(() => design.singleSelection !== undefined && design.gesture?.kind !== "move");
 const spotlight = computed(() => (design.gesture?.pageId === props.page.id ? design.gesture.pointer : undefined));
+const lastSpotlight = shallowRef<Position>();
+watch(spotlight, (position) => {
+  if (position !== undefined) {
+    lastSpotlight.value = position;
+  }
+});
 
 const gridStyle = computed(() => ({
   "--columns": sheetStore.grid.columns,
   "--rows": sheetStore.grid.rows,
-  ...(spotlight.value === undefined ? {} : { "--spotlight-x": spotlight.value.x, "--spotlight-y": spotlight.value.y }),
+  ...(lastSpotlight.value === undefined ? {} : { "--spotlight-x": lastSpotlight.value.x, "--spotlight-y": lastSpotlight.value.y }),
 }));
 </script>
 
