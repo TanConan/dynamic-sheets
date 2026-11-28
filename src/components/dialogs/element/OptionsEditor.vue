@@ -7,6 +7,7 @@ import AppButton from "@/components/ui/AppButton.vue";
 import IconButton from "@/components/ui/IconButton.vue";
 import TextField from "@/components/ui/TextField.vue";
 import type { ElementOfType, Option } from "@/model/elements";
+import { useFieldErrors } from "@/composables/use-field-errors";
 import { uniqueName } from "@/model/names";
 import { useSheetStore } from "@/stores/sheet-store";
 import IconArrowDown from "~icons/lucide/arrow-down";
@@ -22,6 +23,7 @@ const { t } = useI18n();
 const sheetStore = useSheetStore();
 
 const options = computed(() => props.element.options);
+const { errors, message } = useFieldErrors(() => props.element.id);
 
 function update(next: Option[]) {
   sheetStore.updateElement(props.element.id, { options: next });
@@ -78,6 +80,7 @@ function keyError(index: number) {
           class="options-editor__label"
           :model-value="option.label"
           :label="t('elementDialog.optionLabel')"
+          :error="message(errors.optionLabels[index])"
           mode="template"
           @update:model-value="change(index, { label: $event })"
         />

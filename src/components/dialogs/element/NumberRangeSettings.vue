@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import CheckboxField from "@/components/ui/CheckboxField.vue";
 import ScriptField from "@/components/dialogs/element/ScriptField.vue";
 import { useElementProperty } from "@/composables/use-element-property";
+import { useFieldErrors } from "@/composables/use-field-errors";
 import type { ElementOfType } from "@/model/elements";
 
 const props = defineProps<{
@@ -16,13 +17,14 @@ const min = useElementProperty(() => props.element, "min");
 const max = useElementProperty(() => props.element, "max");
 const step = useElementProperty(() => props.element, "step");
 const stepButtons = useElementProperty(() => props.element, "stepButtons");
+const { errors, message } = useFieldErrors(() => props.element.id);
 </script>
 
 <template>
   <div class="number-range-settings">
-    <ScriptField v-model="min" :label="t('elementDialog.min')" mode="expression" />
-    <ScriptField v-model="max" :label="t('elementDialog.max')" mode="expression" />
-    <ScriptField v-model="step" :label="t('elementDialog.step')" mode="expression" />
+    <ScriptField v-model="min" :label="t('elementDialog.min')" :error="message(errors.min)" mode="expression" />
+    <ScriptField v-model="max" :label="t('elementDialog.max')" :error="message(errors.max)" mode="expression" />
+    <ScriptField v-model="step" :label="t('elementDialog.step')" :error="message(errors.step)" mode="expression" />
   </div>
   <p class="number-range-settings__hint">{{ t("elementDialog.rangeHint", { plain: "quantity * 2", wrapped: "${quantity * 2}" }) }}</p>
   <CheckboxField v-model="stepButtons" :label="t('elementDialog.stepButtons')" variant="switch" />

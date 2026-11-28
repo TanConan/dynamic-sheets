@@ -105,6 +105,7 @@ Errors are data, not text: each has a `code`, typed `params` and an optional `sp
 
 - **Design mode:** the faulty template part is marked red; the message is shown in a tooltip/popover.
 - **Fill mode:** a subtle `?` is rendered instead of the value.
+- **Configuration dialog:** the problems of the element are listed at the top, and every field that causes one is marked as invalid with the message below it (text, option labels, minimum, maximum, step). A range error belongs to the field that breaks it: "maximum below minimum" to the maximum, "step not positive" to the step.
 - In both modes every element with errors shows a red **error badge** with the number of problems in its top-right corner. Tapping/clicking it opens a popover with all messages – this is how errors are read on touch devices, where hover tooltips do not exist.
 - An error in one variable propagates as an error to all variables depending on it.
 - The **Variables dialog** lists all variables with source, current value and errors.

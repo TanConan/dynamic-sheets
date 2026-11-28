@@ -7,6 +7,7 @@ import {
   evaluateExpression,
   evaluateVariables,
   failure,
+  formatValue,
   parseExpressionField,
   parseTemplate,
   renderTemplate,
@@ -27,6 +28,18 @@ import {
 import { useSheetStore } from "@/stores/sheet-store";
 
 export type VariableOrigin = { kind: "element"; elementId: string } | { kind: "declaration"; elementId: string; span: Span; valueSpan: Span };
+
+export type RangeField = "min" | "max" | "step";
+
+export interface ElementFieldErrors {
+  content: ScriptError[];
+  optionLabels: ScriptError[][];
+  min: ScriptError[];
+  max: ScriptError[];
+  step: ScriptError[];
+}
+
+type RangeFieldResults = Record<RangeField, Result<number>>;
 
 export interface NumberRange {
   min: number;
@@ -83,15 +96,17 @@ export const useScriptStore = defineStore("script", () => {
     return rendered;
   });
 
-  const numberRanges = computed(() => {
-    const ranges = new Map<string, Result<NumberRange>>();
+  const numberRangeFields = computed(() => {
+    const fields = new Map<string, RangeFieldResults>();
     for (const { element, range } of parsedElements.value) {
       if (range !== undefined) {
-        ranges.set(element.id, evaluateRange(range, evaluation.value));
+        fields.set(element.id, evaluateRangeFields(range, evaluation.value));
       }
     }
-    return ranges;
+    return fields;
   });
+
+  const numberRanges = computed(() => new Map([...numberRangeFields.value].map(([elementId, fields]) => [elementId, combineRange(fields)])));
 
   const inputValues = computed(() => {
     const inputs = new Map<string, Value>();
@@ -118,10 +133,9 @@ export const useScriptStore = defineStore("script", () => {
     for (const [elementId, labels] of renderedOptionLabels.value) {
       partErrors(labels.flat()).forEach((error) => add(elementId, error));
     }
-    for (const [elementId, range] of numberRanges.value) {
-      if (!range.ok) {
-        add(elementId, range.error);
-      }
+    for (const [elementId, fields] of numberRangeFields.value) {
+      const fieldErrors = rangeFieldErrors(fields);
+      [...fieldErrors.min, ...fieldErrors.max, ...fieldErrors.step].forEach((error) => add(elementId, error));
     }
     for (const variable of variables.value) {
       if (!variable.result.ok) {
@@ -153,6 +167,15 @@ export const useScriptStore = defineStore("script", () => {
     return elementErrors.value.get(elementId) ?? [];
   }
 
+  function fieldErrorsOf(elementId: string): ElementFieldErrors {
+    const fields = numberRangeFields.value.get(elementId);
+    return {
+      content: partErrors(contentOf(elementId)),
+      optionLabels: optionLabelsOf(elementId).map(partErrors),
+      ...(fields === undefined ? { min: [], max: [], step: [] } : rangeFieldErrors(fields)),
+    };
+  }
+
   return {
     evaluation,
     variables,
@@ -166,6 +189,7 @@ export const useScriptStore = defineStore("script", () => {
     rangeOf,
     valueOf,
     errorsOf,
+    fieldErrorsOf,
   };
 });
 
@@ -248,23 +272,33 @@ function selectedKey(element: ElementOfType<"select" | "radio-group">, values: V
   return isOption && stored !== undefined ? stored : (element.options[0]?.key ?? "");
 }
 
-function evaluateRange(range: NumberRangeExpressions, scope: Scope): Result<NumberRange> {
-  const min = evaluateNumber(range.min, scope);
+function evaluateRangeFields(range: NumberRangeExpressions, scope: Scope): RangeFieldResults {
+  return { min: evaluateNumber(range.min, scope), max: evaluateNumber(range.max, scope), step: evaluateNumber(range.step, scope) };
+}
+
+function rangeFieldErrors(fields: RangeFieldResults): Record<RangeField, ScriptError[]> {
+  const { min, max, step } = fields;
+  return {
+    min: min.ok ? [] : [min.error],
+    max: !max.ok ? [max.error] : min.ok && max.value < min.value ? [scriptError("maxBelowMin", { min: formatValue(min.value) })] : [],
+    step: !step.ok ? [step.error] : step.value <= 0 ? [scriptError("stepNotPositive", {})] : [],
+  };
+}
+
+function combineRange(fields: RangeFieldResults): Result<NumberRange> {
+  const { min, max, step } = fields;
   if (!min.ok) {
     return min;
   }
-  const max = evaluateNumber(range.max, scope);
   if (!max.ok) {
     return max;
   }
-  const step = evaluateNumber(range.step, scope);
   if (!step.ok) {
     return step;
   }
-  if (max.value < min.value || step.value <= 0) {
-    return failure(scriptError("invalidRange", {}));
-  }
-  return success({ min: min.value, max: max.value, step: step.value });
+  const errors = rangeFieldErrors(fields);
+  const [relationError] = [...errors.max, ...errors.step];
+  return relationError === undefined ? success({ min: min.value, max: max.value, step: step.value }) : failure(relationError);
 }
 
 function evaluateNumber(parsed: Result<Expression>, scope: Scope): Result<number> {

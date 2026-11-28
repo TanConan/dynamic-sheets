@@ -6,6 +6,7 @@ import ScriptField from "@/components/dialogs/element/ScriptField.vue";
 import SelectField from "@/components/ui/SelectField.vue";
 import type { ChoiceOption } from "@/components/ui/types";
 import { useElementProperty } from "@/composables/use-element-property";
+import { useFieldErrors } from "@/composables/use-field-errors";
 import { isNamedElement, type ElementOfType } from "@/model/elements";
 import { useSheetStore } from "@/stores/sheet-store";
 
@@ -17,6 +18,7 @@ const { t } = useI18n();
 const sheetStore = useSheetStore();
 
 const content = useElementProperty(() => props.element, "content");
+const { errors, message } = useFieldErrors(() => props.element.id);
 
 const labelTarget = computed({
   get: () => (props.element.type === "label" ? (props.element.for ?? "") : ""),
@@ -33,6 +35,13 @@ const targetOptions = computed<ChoiceOption<string>[]>(() => [
 </script>
 
 <template>
-  <ScriptField v-model="content" :label="t('elementDialog.text')" :hint="t('elementDialog.textHint', { example: '${price * 2}' })" mode="template" multiline />
+  <ScriptField
+    v-model="content"
+    :label="t('elementDialog.text')"
+    :hint="t('elementDialog.textHint', { example: '${price * 2}' })"
+    :error="message(errors.content)"
+    mode="template"
+    multiline
+  />
   <SelectField v-if="element.type === 'label'" v-model="labelTarget" :label="t('elementDialog.labelFor')" :options="targetOptions" />
 </template>

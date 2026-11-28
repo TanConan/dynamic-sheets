@@ -18,7 +18,8 @@ export interface ScriptErrorParams {
   typeMismatch: { operator: string; expected: ValueType; actual: ValueType };
   invalidArgumentType: { name: string; expected: ValueType; actual: ValueType };
   expectedNumber: { actual: ValueType };
-  invalidRange: NoParams;
+  maxBelowMin: { min: string };
+  stepNotPositive: NoParams;
   divisionByZero: NoParams;
   invalidNumber: NoParams;
   invalidName: { name: string };

@@ -81,7 +81,7 @@ describe("script store", () => {
     const inverted = add("number", { name: "inverted", min: "10", max: "1" });
     const textual = add("number", { name: "textual", max: '"many"' });
 
-    expect(script.rangeOf(inverted.id)).toMatchObject({ ok: false, error: { code: "invalidRange" } });
+    expect(script.rangeOf(inverted.id)).toMatchObject({ ok: false, error: { code: "maxBelowMin", params: { min: "10" } } });
     expect(script.rangeOf(textual.id)).toMatchObject({ ok: false, error: { code: "expectedNumber", params: { actual: "string" } } });
   });
 
@@ -125,5 +125,29 @@ describe("script store", () => {
 
     expect(script.variables.map((variable) => [variable.name, variable.definitions[0]?.origin.kind])).toEqual([["items", "declaration"]]);
     expect(script.variables[0]?.definitions[0]?.origin).toMatchObject({ kind: "declaration", span: { start: 2, end: 7 }, valueSpan: { start: 10, end: 11 } });
+  });
+
+  it("reports errors per field of an element", () => {
+    const { sheet, script, add } = setup();
+    const amount = add("number", { name: "amount", min: "unknown", max: "5", step: "0" });
+    const total = add("text");
+    const choice = add("select", { name: "choice" });
+    sheet.updateElement(total.id, { content: "Sum: ${amount +}" });
+    sheet.updateElement(choice.id, {
+      options: [
+        { key: "a", label: "A" },
+        { key: "b", label: "${missing}" },
+      ],
+    });
+
+    expect(script.fieldErrorsOf(amount.id)).toMatchObject({
+      min: [{ code: "unknownVariable" }],
+      max: [],
+      step: [{ code: "stepNotPositive" }],
+    });
+    sheet.updateElement(amount.id, { min: "10", step: "1" });
+    expect(script.fieldErrorsOf(amount.id)).toMatchObject({ min: [], max: [{ code: "maxBelowMin" }], step: [] });
+    expect(script.fieldErrorsOf(total.id).content.map((error) => error.code)).toEqual(["unexpectedEnd"]);
+    expect(script.fieldErrorsOf(choice.id).optionLabels.map((errors) => errors.map((error) => error.code))).toEqual([[], ["unknownVariable"]]);
   });
 });
