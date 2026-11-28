@@ -109,6 +109,7 @@ Errors are data, not text: each has a `code`, typed `params` and an optional `sp
 - In both modes every element with errors shows a red **error badge** with the number of problems in its top-right corner. Tapping/clicking it opens a popover with all messages – this is how errors are read on touch devices, where hover tooltips do not exist.
 - An error in one variable propagates as an error to all variables depending on it.
 - The **Variables dialog** lists all variables with source, current value and errors.
+- **Script field markers:** dialog fields that take script show what they expect at the start of the input. `${}` marks text with embedded expressions (text of text and label elements, option labels): only `${…}` parts are calculated. `ƒx` marks fields that are an expression as a whole (min/max/step of numbers). Tapping or clicking the marker opens a small popover with an explanation, an example and the expected type of the result (`string` for text, `number` for min/max/step); the same text is the field's accessible description.
 
 ### 3.9 Autocomplete
 

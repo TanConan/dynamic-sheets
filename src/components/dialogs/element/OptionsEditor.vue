@@ -82,6 +82,7 @@ function keyError(index: number) {
           :label="t('elementDialog.optionLabel')"
           :error="message(errors.optionLabels[index])"
           mode="template"
+          type="string"
           @update:model-value="change(index, { label: $event })"
         />
         <div class="options-editor__actions">

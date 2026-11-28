@@ -41,6 +41,7 @@ const targetOptions = computed<ChoiceOption<string>[]>(() => [
     :hint="t('elementDialog.textHint', { example: '${price * 2}' })"
     :error="message(errors.content)"
     mode="template"
+    type="string"
     multiline
   />
   <SelectField v-if="element.type === 'label'" v-model="labelTarget" :label="t('elementDialog.labelFor')" :options="targetOptions" />

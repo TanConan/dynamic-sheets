@@ -22,9 +22,9 @@ const { errors, message } = useFieldErrors(() => props.element.id);
 
 <template>
   <div class="number-range-settings">
-    <ScriptField v-model="min" :label="t('elementDialog.min')" :error="message(errors.min)" mode="expression" />
-    <ScriptField v-model="max" :label="t('elementDialog.max')" :error="message(errors.max)" mode="expression" />
-    <ScriptField v-model="step" :label="t('elementDialog.step')" :error="message(errors.step)" mode="expression" />
+    <ScriptField v-model="min" :label="t('elementDialog.min')" :error="message(errors.min)" mode="expression" type="number" />
+    <ScriptField v-model="max" :label="t('elementDialog.max')" :error="message(errors.max)" mode="expression" type="number" />
+    <ScriptField v-model="step" :label="t('elementDialog.step')" :error="message(errors.step)" mode="expression" type="number" />
   </div>
   <p class="number-range-settings__hint">{{ t("elementDialog.rangeHint", { plain: "quantity * 2", wrapped: "${quantity * 2}" }) }}</p>
   <CheckboxField v-model="stepButtons" :label="t('elementDialog.stepButtons')" variant="switch" />

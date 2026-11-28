@@ -183,6 +183,20 @@
       "invalidSheet": "The file is damaged or incomplete"
     }
   },
+  "scriptField": {
+    "template": {
+      "title": "Text with expressions",
+      "description": "Only the parts in {braces} are calculated, everything else is plain text."
+    },
+    "expression": {
+      "title": "Expression",
+      "description": "The whole field is calculated."
+    }
+  },
+  "fieldMarker": {
+    "example": "Example",
+    "type": "Expected type"
+  },
   "completion": {
     "label": "Suggestions",
     "kinds": {

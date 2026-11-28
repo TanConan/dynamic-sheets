@@ -14,6 +14,7 @@ const emit = defineEmits<{
 }>();
 
 const id = useId();
+const labelId = `${id}-label`;
 const hintId = `${id}-hint`;
 const errorId = `${id}-error`;
 
@@ -35,8 +36,8 @@ function handleClick(event: MouseEvent) {
 <template>
   <div class="form-field">
     <label :for="id" class="form-field__area" :class="{ 'form-field__area--inline': inline }" @click="handleClick">
-      <span class="form-field__label" :class="{ 'form-field__label--hidden': hideLabel }">{{ label }}</span>
-      <slot :control="control" />
+      <span :id="labelId" class="form-field__label" :class="{ 'form-field__label--hidden': hideLabel }">{{ label }}</span>
+      <slot :control="control" :label-id="labelId" />
     </label>
     <slot name="after" />
     <p v-if="hint" :id="hintId" class="form-field__hint">{{ hint }}</p>
