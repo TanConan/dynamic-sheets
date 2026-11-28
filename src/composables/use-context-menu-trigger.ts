@@ -3,7 +3,7 @@ import type { MaybeRefOrGetter } from "vue";
 
 import type { Position } from "@/model/layout";
 
-const LONG_PRESS_DELAY = 500;
+export const LONG_PRESS_DELAY = 500;
 const MOVE_TOLERANCE = 10;
 
 export interface ContextMenuRequest extends Position {

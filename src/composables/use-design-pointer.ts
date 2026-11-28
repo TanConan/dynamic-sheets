@@ -2,12 +2,14 @@ import { useEventListener } from "@vueuse/core";
 import { ref, type ShallowRef } from "vue";
 
 import { elementNodeOf, pageGridOf, pointerCell } from "@/components/sheet/sheet-dom";
+import { LONG_PRESS_DELAY } from "@/composables/use-context-menu-trigger";
 import type { Position, ResizeHandle } from "@/model/layout";
 import { useDesignStore } from "@/stores/design-store";
 import { useEditorStore } from "@/stores/editor-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
 const DRAG_THRESHOLD = 4;
+const TAP_TOLERANCE = 10;
 const IGNORED_TARGETS = "button, [popover]";
 
 type Press =
@@ -29,7 +31,7 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
 
   const band = ref<SelectionBand | null>(null);
   let press: Press | undefined;
-  let pressEndedWithTap = false;
+  let tap: { pointerId: number; target: Element; start: Position; time: number } | undefined;
   const activePointers = new Set<number>();
 
   const isAdditive = (event: PointerEvent) => event.shiftKey || event.ctrlKey || event.metaKey;
@@ -39,8 +41,12 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
     viewport.value?.setPointerCapture(event.pointerId);
   }
 
+  function startTap(event: PointerEvent, target: Element) {
+    tap = { pointerId: event.pointerId, target, start: clientPoint(event), time: event.timeStamp };
+  }
+
   function handlePointerDown(event: PointerEvent) {
-    pressEndedWithTap = false;
+    tap = undefined;
     activePointers.add(event.pointerId);
     if (activePointers.size > 1) {
       handlePointerCancel();
@@ -61,7 +67,7 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
     const pageId = grid?.dataset.pageId;
 
     if (node === null || grid === null || elementId === undefined || pageId === undefined) {
-      startBand(event);
+      startBand(event, event.target);
       return;
     }
 
@@ -73,6 +79,7 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
     const wasSelected = design.isSelected(elementId);
     if (!wasSelected) {
       if (event.pointerType === "touch") {
+        startTap(event, event.target);
         return;
       }
       design.select(elementId);
@@ -93,7 +100,10 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
     capture(event);
   }
 
-  function startBand(event: PointerEvent) {
+  function startBand(event: PointerEvent, target: Element) {
+    if (event.pointerType === "touch") {
+      startTap(event, target);
+    }
     if (event.pointerType !== "mouse") {
       return;
     }
@@ -102,6 +112,9 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
   }
 
   function handlePointerMove(event: PointerEvent) {
+    if (tap !== undefined && event.pointerId === tap.pointerId && Math.hypot(event.clientX - tap.start.x, event.clientY - tap.start.y) > TAP_TOLERANCE) {
+      tap = undefined;
+    }
     if (press === undefined) {
       return;
     }
@@ -142,7 +155,6 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
     if (finished === undefined) {
       return;
     }
-    pressEndedWithTap = true;
     if (finished.kind === "band") {
       if (!finished.moved) {
         design.setSelection(finished.base);
@@ -159,23 +171,19 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
   }
 
   function handlePointerCancel() {
+    tap = undefined;
     press = undefined;
     band.value = null;
     design.cancelGesture();
   }
 
-  function handleTap(event: MouseEvent) {
-    if (pressEndedWithTap) {
-      pressEndedWithTap = false;
+  function finishTap(event: PointerEvent) {
+    const finished = tap;
+    tap = undefined;
+    if (finished === undefined || event.pointerId !== finished.pointerId || event.timeStamp - finished.time >= LONG_PRESS_DELAY || editor.mode !== "design") {
       return;
     }
-    if (editor.mode !== "design" || !(event instanceof PointerEvent) || event.pointerType !== "touch" || !(event.target instanceof Element)) {
-      return;
-    }
-    if (event.target.closest(IGNORED_TARGETS) !== null) {
-      return;
-    }
-    const elementId = elementNodeOf(event.target)?.dataset.elementId;
+    const elementId = elementNodeOf(finished.target)?.dataset.elementId;
     if (elementId === undefined) {
       design.clearSelection();
     } else if (!design.isSelected(elementId)) {
@@ -195,7 +203,10 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
 
   useEventListener(viewport, "pointerdown", handlePointerDown);
   useEventListener(viewport, "pointermove", handlePointerMove);
-  useEventListener(viewport, "pointerup", handlePointerUp);
+  useEventListener(viewport, "pointerup", (event: PointerEvent) => {
+    finishTap(event);
+    handlePointerUp();
+  });
   useEventListener(viewport, "pointercancel", handlePointerCancel);
   useEventListener(window, ["pointerup", "pointercancel"], (event: PointerEvent) => activePointers.delete(event.pointerId));
   useEventListener(viewport, "lostpointercapture", (event: PointerEvent) => {
@@ -203,7 +214,6 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
       handlePointerUp();
     }
   });
-  useEventListener(viewport, "click", handleTap);
 
   return { band };
 }

@@ -49,13 +49,15 @@ const gridArea = computed(() => `${props.rect.y + 1} / ${props.rect.x + 1} / spa
 }
 
 // The caption names the selected element. It sits above the top-left corner, clear of the corner handle, and keeps
-// its size on screen at every zoom level.
+// its size on screen at every zoom level. Its width depends only on its content (not on the element's width); only a
+// very long name is truncated.
 .selection-frame__caption {
   @include flex(row, flex-start, center, var(--space-2xs));
   position: absolute;
   top: 0;
   left: 0;
-  max-width: 20rem;
+  width: max-content;
+  max-width: min(20rem, 60vw);
   padding: 1px var(--space-xs);
   border-radius: var(--radius-sm);
   background: var(--color-primary);
@@ -73,6 +75,7 @@ const gridArea = computed(() => `${props.rect.y + 1} / ${props.rect.x + 1} / spa
 
 .selection-frame__icon {
   @include icon-size(0.75rem);
+  flex-shrink: 0;
 }
 
 .selection-frame__name {
