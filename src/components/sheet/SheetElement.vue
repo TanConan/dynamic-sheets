@@ -65,7 +65,9 @@ function selectOnKeyboardFocus(event: FocusEvent) {
 }
 
 function configure() {
-  if (isDesign.value) {
+  const current = dialogs.current;
+  const alreadyOpen = current?.kind === "element" && current.elementId === props.element.id;
+  if (isDesign.value && !alreadyOpen) {
     dialogs.open({ kind: "element", elementId: props.element.id });
   }
 }

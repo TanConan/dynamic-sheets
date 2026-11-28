@@ -6,44 +6,59 @@ import { useEditorStore } from "@/stores/editor-store";
 
 const WHEEL_ZOOM_SPEED = 0.002;
 const LINE_HEIGHT_IN_PIXELS = 16;
+const WHEEL_GESTURE_GAP = 250;
 
 export function useZoomGestures(viewport: Readonly<ShallowRef<HTMLElement | null>>, content: Readonly<ShallowRef<HTMLElement | null>>) {
   const editor = useEditorStore();
 
-  interface PendingZoom {
-    anchor: Position;
-    target: Position;
-    pageBefore: DOMRect;
-    renderedZoom: number;
+  interface ZoomAnchor {
+    page: HTMLElement;
+    fraction: Position;
   }
 
-  let pending: PendingZoom | undefined;
-  let pinch: { distance: number; zoom: number; midpoint: Position } | undefined;
+  let correction: { anchor: ZoomAnchor; screen: Position } | undefined;
+  let wheelAnchor: { anchor: ZoomAnchor; screen: Position; time: number } | undefined;
+  let pinch: { distance: number; zoom: number; anchor: ZoomAnchor | undefined } | undefined;
 
-  async function zoomAround(apply: () => void, anchor: Position, target: Position = anchor) {
-    const page = content.value?.querySelector("[data-page-id]");
-    if (viewport.value === null || !(page instanceof HTMLElement)) {
-      return;
+  function anchorAt(screen: Position): ZoomAnchor | undefined {
+    const pages = [...(content.value?.querySelectorAll<HTMLElement>("[data-page-id]") ?? [])];
+    let nearest: { page: HTMLElement; rect: DOMRect; distance: number } | undefined;
+    for (const page of pages) {
+      const rect = page.getBoundingClientRect();
+      const distance = Math.hypot(Math.max(rect.left - screen.x, 0, screen.x - rect.right), Math.max(rect.top - screen.y, 0, screen.y - rect.bottom));
+      if (nearest === undefined || distance < nearest.distance) {
+        nearest = { page, rect, distance };
+      }
     }
+    if (nearest === undefined || nearest.rect.width === 0 || nearest.rect.height === 0) {
+      return undefined;
+    }
+    const { page, rect } = nearest;
+    return { page, fraction: { x: (screen.x - rect.left) / rect.width, y: (screen.y - rect.top) / rect.height } };
+  }
 
-    if (pending !== undefined) {
-      pending.target = target;
+  function zoomKeeping(anchor: ZoomAnchor | undefined, screen: Position, apply: () => void) {
+    if (anchor === undefined) {
       apply();
       return;
     }
-
-    const current: PendingZoom = { anchor, target, pageBefore: page.getBoundingClientRect(), renderedZoom: editor.renderedZoom };
-    pending = current;
+    const scheduled = correction !== undefined;
+    correction = { anchor, screen };
     apply();
-    await nextTick();
-    pending = undefined;
+    if (!scheduled) {
+      void nextTick(keepAnchorInPlace);
+    }
+  }
 
-    const pageAfter = page.getBoundingClientRect();
-    const ratio = editor.renderedZoom / current.renderedZoom;
-    viewport.value?.scrollBy(
-      pageAfter.left + (current.anchor.x - current.pageBefore.left) * ratio - current.target.x,
-      pageAfter.top + (current.anchor.y - current.pageBefore.top) * ratio - current.target.y,
-    );
+  function keepAnchorInPlace() {
+    const current = correction;
+    correction = undefined;
+    if (current === undefined || viewport.value === null || !current.anchor.page.isConnected) {
+      return;
+    }
+    const { anchor, screen } = current;
+    const rect = anchor.page.getBoundingClientRect();
+    viewport.value.scrollBy(rect.left + anchor.fraction.x * rect.width - screen.x, rect.top + anchor.fraction.y * rect.height - screen.y);
   }
 
   function viewportCenter(): Position {
@@ -60,7 +75,15 @@ export function useZoomGestures(viewport: Readonly<ShallowRef<HTMLElement | null
       }
       event.preventDefault();
       const delta = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * LINE_HEIGHT_IN_PIXELS : event.deltaY;
-      void zoomAround(() => editor.setZoom(editor.zoom * Math.exp(-delta * WHEEL_ZOOM_SPEED)), { x: event.clientX, y: event.clientY });
+      const screen = { x: event.clientX, y: event.clientY };
+      const continues =
+        wheelAnchor !== undefined &&
+        wheelAnchor.screen.x === screen.x &&
+        wheelAnchor.screen.y === screen.y &&
+        event.timeStamp - wheelAnchor.time < WHEEL_GESTURE_GAP;
+      const anchor = continues ? wheelAnchor?.anchor : anchorAt(screen);
+      wheelAnchor = anchor === undefined ? undefined : { anchor, screen, time: event.timeStamp };
+      zoomKeeping(anchor, screen, () => editor.setZoom(editor.zoom * Math.exp(-delta * WHEEL_ZOOM_SPEED)));
     },
     { passive: false },
   );
@@ -78,7 +101,8 @@ export function useZoomGestures(viewport: Readonly<ShallowRef<HTMLElement | null
     const action = actions[event.key];
     if (action !== undefined) {
       event.preventDefault();
-      void zoomAround(action, viewportCenter());
+      const center = viewportCenter();
+      zoomKeeping(anchorAt(center), center, action);
     }
   });
 
@@ -87,7 +111,8 @@ export function useZoomGestures(viewport: Readonly<ShallowRef<HTMLElement | null
     "touchstart",
     (event: TouchEvent) => {
       const geometry = event.touches.length === 2 && !isModalOpen() ? touchGeometry(event.touches) : undefined;
-      pinch = geometry === undefined || geometry.distance === 0 ? undefined : { ...geometry, zoom: editor.zoom };
+      pinch =
+        geometry === undefined || geometry.distance === 0 ? undefined : { distance: geometry.distance, zoom: editor.zoom, anchor: anchorAt(geometry.midpoint) };
     },
     { passive: true },
   );
@@ -104,9 +129,7 @@ export function useZoomGestures(viewport: Readonly<ShallowRef<HTMLElement | null
       if (event.cancelable) {
         event.preventDefault();
       }
-      const previousMidpoint = start.midpoint;
-      start.midpoint = geometry.midpoint;
-      void zoomAround(() => editor.setZoom((start.zoom * geometry.distance) / start.distance), previousMidpoint, geometry.midpoint);
+      zoomKeeping(start.anchor, geometry.midpoint, () => editor.setZoom((start.zoom * geometry.distance) / start.distance));
     },
     { passive: false },
   );

@@ -5,11 +5,14 @@ import { elementNodeOf, pageGridOf, pointerCell } from "@/components/sheet/sheet
 import { LONG_PRESS_DELAY } from "@/composables/use-context-menu-trigger";
 import type { Position, ResizeHandle } from "@/model/layout";
 import { useDesignStore } from "@/stores/design-store";
+import { useDialogStore } from "@/stores/dialog-store";
 import { useEditorStore } from "@/stores/editor-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
 const DRAG_THRESHOLD = 4;
 const TAP_TOLERANCE = 10;
+const DOUBLE_TAP_DELAY = 350;
+const DOUBLE_TAP_DISTANCE = 30;
 const IGNORED_TARGETS = "button, [popover]";
 
 type Press =
@@ -28,10 +31,12 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
   const editor = useEditorStore();
   const design = useDesignStore();
   const sheetStore = useSheetStore();
+  const dialogs = useDialogStore();
 
   const band = ref<SelectionBand | null>(null);
   let press: Press | undefined;
   let tap: { pointerId: number; target: Element; start: Position; time: number } | undefined;
+  let lastTap: { elementId: string; point: Position; time: number } | undefined;
   const activePointers = new Set<number>();
 
   const isAdditive = (event: PointerEvent) => event.shiftKey || event.ctrlKey || event.metaKey;
@@ -148,26 +153,27 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
     );
   }
 
-  function handlePointerUp() {
+  function handlePointerUp(): string | undefined {
     const finished = press;
     press = undefined;
     band.value = null;
     if (finished === undefined) {
-      return;
+      return undefined;
     }
     if (finished.kind === "band") {
       if (!finished.moved) {
         design.setSelection(finished.base);
       }
-      return;
+      return undefined;
     }
     if (finished.kind === "element" && !finished.dragging) {
       if (finished.collapseOnClick) {
         design.select(finished.elementId);
       }
-      return;
+      return finished.elementId;
     }
     design.finishGesture();
+    return undefined;
   }
 
   function handlePointerCancel() {
@@ -177,11 +183,11 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
     design.cancelGesture();
   }
 
-  function finishTap(event: PointerEvent) {
+  function finishTap(event: PointerEvent): string | undefined {
     const finished = tap;
     tap = undefined;
     if (finished === undefined || event.pointerId !== finished.pointerId || event.timeStamp - finished.time >= LONG_PRESS_DELAY || editor.mode !== "design") {
-      return;
+      return undefined;
     }
     const elementId = elementNodeOf(finished.target)?.dataset.elementId;
     if (elementId === undefined) {
@@ -189,6 +195,27 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
     } else if (!design.isSelected(elementId)) {
       design.select(elementId);
     }
+    return elementId;
+  }
+
+  function detectDoubleTap(event: PointerEvent, elementId: string | undefined) {
+    const point = clientPoint(event);
+    const previous = lastTap;
+    lastTap = elementId === undefined ? undefined : { elementId, point, time: event.timeStamp };
+    if (
+      previous === undefined ||
+      previous.elementId !== elementId ||
+      event.timeStamp - previous.time > DOUBLE_TAP_DELAY ||
+      Math.hypot(point.x - previous.point.x, point.y - previous.point.y) > DOUBLE_TAP_DISTANCE
+    ) {
+      return;
+    }
+    lastTap = undefined;
+    setTimeout(() => {
+      if (dialogs.current === undefined) {
+        dialogs.open({ kind: "element", elementId: previous.elementId });
+      }
+    });
   }
 
   function updateBand(start: Position, point: Position, base: readonly string[]) {
@@ -204,8 +231,11 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
   useEventListener(viewport, "pointerdown", handlePointerDown);
   useEventListener(viewport, "pointermove", handlePointerMove);
   useEventListener(viewport, "pointerup", (event: PointerEvent) => {
-    finishTap(event);
-    handlePointerUp();
+    const tapped = finishTap(event);
+    const pressed = handlePointerUp();
+    if (event.pointerType === "touch") {
+      detectDoubleTap(event, tapped ?? pressed);
+    }
   });
   useEventListener(viewport, "pointercancel", handlePointerCancel);
   useEventListener(window, ["pointerup", "pointercancel"], (event: PointerEvent) => activePointers.delete(event.pointerId));
