@@ -99,4 +99,39 @@ describe("parseDeclaration", () => {
     const result = parseDeclaration("items 3");
     expect(!result.ok && result.error.code).toBe("invalidDeclaration");
   });
+
+  it("has no options without a semicolon", () => {
+    const result = parseDeclaration("items = 3");
+    expect(result.ok && result.value.options).toBeUndefined();
+  });
+
+  it("parses options after a semicolon as names with optional expressions", () => {
+    const result = parseDeclaration('amount = 3; min: 0, max: limit * 2, buttons, "two words": "x",');
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(print(result.value.expression)).toBe("3");
+      expect(result.value.options?.map((option) => [option.name, option.value === undefined ? undefined : print(option.value)])).toEqual([
+        ["min", "0"],
+        ["max", "(limit * 2)"],
+        ["buttons", undefined],
+        ["two words", '"x"'],
+      ]);
+      expect(result.value.options?.[0]?.nameSpan).toEqual({ start: 12, end: 15 });
+    }
+  });
+
+  it("accepts an empty option list", () => {
+    const result = parseDeclaration("amount = 3;");
+    expect(result.ok && result.value.options).toEqual([]);
+  });
+
+  it("parses conditional option values up to the next comma", () => {
+    const result = parseDeclaration("amount = 3; max: big ? 10 : 5, step: 1");
+    expect(result.ok && result.value.options?.map((option) => option.name)).toEqual(["max", "step"]);
+  });
+
+  it("rejects options that are no names", () => {
+    const result = parseDeclaration("amount = 3; 5");
+    expect(!result.ok && result.error.code).toBe("unexpectedToken");
+  });
 });

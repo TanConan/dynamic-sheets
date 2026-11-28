@@ -17,10 +17,18 @@ export type Expression =
   | { kind: "conditional"; condition: Expression; consequent: Expression; alternate: Expression; span: Span }
   | { kind: "call"; name: string; arguments: Expression[]; span: Span };
 
+export interface DeclarationOption {
+  name: string;
+  nameSpan: Span;
+  value?: Expression;
+  span: Span;
+}
+
 export interface Declaration {
   name: string;
   nameSpan: Span;
   expression: Expression;
+  options?: DeclarationOption[];
 }
 
 export function collectIdentifiers(expression: Expression): string[] {

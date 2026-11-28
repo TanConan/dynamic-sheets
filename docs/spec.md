@@ -40,6 +40,7 @@ Who may change what:
 
 - `${expression}` – evaluates the expression and renders its value.
 - `@{name = expression}` – declares the variable `name` and renders its value. Allowed **only in textareas** (their content is part of the values). Static text, labels and option labels may use `${}` but not `@{}`.
+- `@{name = value; option, option: expression, …}` – a declaration with a fixed value can become an **inline control** (see 3.10).
 - `\${` and `\@{` render the literal characters.
 
 Example (inventory textarea): `Daggers: @{daggers = 3}` renders `Daggers: 3`. To change the amount, the user edits the text to `@{daggers = 2}`. There is no "default value" concept for declarations – the text *is* the value.
@@ -120,7 +121,27 @@ Available in every field that takes script: the textarea editor in fill mode, th
 - **Inside `${…}`** (and after the `=` of `@{name = …}`): all variables with their current value, the built-in functions (inserted as `name()` with the caret between the parentheses) and `true`/`false`. After `==` or `!=` following a select or radio group variable, its option keys are offered as strings (`"express"`).
 - **In plain text**, Ctrl+Space lists the braces and the variables; a variable is inserted wrapped as `${name}`, replacing the word before the caret.
 - Matches are case-insensitive, names starting with the typed text first. Arrow keys choose, Enter or Tab accepts, Escape closes the list (without closing a dialog).
+- **Inline controls** (textareas only): after `@` the list also offers ready-made declarations – `@{… = true}` (checkbox), `@{… = 0; min: 0, max: 10}` (number) and `@{… = "a"; a, b}` (selection) – inserted with the caret where the name goes. After the `;` of a number declaration it lists the options not used yet (`min:`, `max:`, `step:`, `buttons`); after an option's `:` the usual expression suggestions apply. Ctrl+Space right after a fixed number or text value offers `; …` to start the option list. Inside the value of a selection (`@{size = "|"; s, m, l}`) its keys are offered, and the keys of inline selections are offered after `==`/`!=` like those of select elements.
 - The logic is pure TypeScript (`src/script/completion.ts`); the list is a `CompletionList` popover in the top layer.
+
+### 3.10 Inline controls
+
+A declaration inside a textarea can render as a small control in fill mode, so a value can be changed without editing the text. Operating the control rewrites the value in the textarea text – the text stays the single source of truth.
+
+| Declaration | Rendered in fill mode |
+|---|---|
+| `@{gift = true}` / `@{gift = false}` | checkbox |
+| `@{gift = other}` – any other expression with a boolean result | disabled checkbox showing the result (derived, not editable) |
+| `@{amount = 3; min: 0, max: 100, step: 2, buttons}` | number: tapping the number lists all values from `min` to `max` in `step`s; `buttons` adds −/+ |
+| `@{shipping = "standard"; standard: "Standard (5 EUR)", express: "Express"}` | selection of the keys, showing their labels |
+| `@{amount = 3}`, `@{name = "Bob"}`, other expressions | plain value (as before) |
+
+- **Syntax:** options follow a `;` inside the braces: `@{name = value; entry, entry, …}`. Each entry is `name` or `name: expression`; a name is an identifier or a string in double quotes. A trailing comma is allowed. The value's type decides the control: a number value takes number options, a text value takes selection entries. Positional arguments or options after the closing brace are not supported – `@{x = 3} (approx.)` stays plain text.
+- **Fixed value:** options require a literal value (`3`, `-3`, `"a"`). A checkbox needs no options; `true`/`false` always render as a checkbox.
+- **Number options:** `min`, `max`, `step` (expressions with a number result, like the fields of a number element) and `buttons` (shown −/+ buttons; `buttons` alone means `buttons: true`). Missing options use the number element's defaults: `min: 0`, `max: 20`, `step: 1`, no buttons. `@{amount = 3;}` with an empty list is a number control with all defaults. The −/+ buttons step within the range.
+- **Selection entries:** `key: label` – the label is an expression whose rendered value is shown (`"Express (" + fee + " EUR)"`); `key` alone uses the key as label. The variable's value is the selected **key** (a string), like for select elements.
+- **Errors** (syntax, reported like other template errors): options without a fixed value, options for a checkbox, unknown number option, an option listed twice, `min`/`max`/`step` without a value. **Evaluation errors:** `min`/`max`/`step` not numbers, maximum below minimum, step not positive, `buttons` not boolean, a selection value that is none of its keys. On an evaluation error the value is still declared and rendered as plain text; the error shows in the element's error badge.
+- In design mode and in the textarea editor the declaration is shown as text.
 
 ## 4. Elements
 
@@ -311,7 +332,7 @@ src/
     sheet/       page and element renderers
     dialogs/     feature dialogs
     toolbar/
-  script/        lexer, parser, evaluator, dependency graph – pure TypeScript, no Vue
+  script/        lexer, parser, evaluator, dependency graph, inline controls, completion – pure TypeScript, no Vue
   model/         zod schemas, inferred types, defaults, migrations
   persistence/   storage providers
   stores/

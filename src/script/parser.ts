@@ -1,4 +1,4 @@
-import type { BinaryOperator, Declaration, Expression, Span } from "@/script/ast";
+import type { BinaryOperator, Declaration, DeclarationOption, Expression, Span } from "@/script/ast";
 import { capture, raise, type Result } from "@/script/errors";
 import { tokenize, type Operator, type Token } from "@/script/lexer";
 
@@ -50,7 +50,35 @@ class Parser {
     if (name.kind !== "identifier" || equals.kind !== "operator" || equals.text !== "=") {
       raise("invalidDeclaration", {}, span);
     }
-    return { name: name.text, nameSpan: name.span, expression: this.parseExpression() };
+    const expression = this.parseExpression();
+    if (!this.consumeOperator(";")) {
+      return { name: name.text, nameSpan: name.span, expression };
+    }
+    return { name: name.text, nameSpan: name.span, expression, options: this.parseOptions() };
+  }
+
+  private parseOptions(): DeclarationOption[] {
+    const options: DeclarationOption[] = [];
+    while (this.peek().kind !== "end") {
+      options.push(this.parseOption());
+      if (!this.consumeOperator(",")) {
+        break;
+      }
+    }
+    return options;
+  }
+
+  private parseOption(): DeclarationOption {
+    const token = this.next();
+    if (token.kind !== "identifier" && token.kind !== "string") {
+      return token.kind === "end" ? raise("unexpectedEnd", {}, token.span) : raise("unexpectedToken", { token: token.text }, token.span);
+    }
+    const name = token.kind === "string" ? token.value : token.text;
+    if (!this.consumeOperator(":")) {
+      return { name, nameSpan: token.span, span: token.span };
+    }
+    const value = this.parseExpression();
+    return { name, nameSpan: token.span, value, span: joinSpans(token.span, value.span) };
   }
 
   parseExpression(minBindingPower = 0): Expression {

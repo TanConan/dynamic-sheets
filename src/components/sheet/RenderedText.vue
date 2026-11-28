@@ -1,8 +1,9 @@
 <script lang="ts" setup>
 import { computed } from "vue";
 
+import InlineControl from "@/components/sheet/InlineControl.vue";
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
-import type { RenderedPart } from "@/script";
+import type { InlineControl as Control, RenderedPart, Span, Value } from "@/script";
 
 const props = defineProps<{
   parts: readonly RenderedPart[];
@@ -10,11 +11,11 @@ const props = defineProps<{
   raw?: boolean;
 }>();
 
-interface Segment {
-  kind: "text" | "code" | "error";
-  text: string;
-  title?: string;
-}
+type Segment = { kind: "text" | "code" | "error"; text: string; title?: string } | { kind: "control"; control: Control };
+
+const emit = defineEmits<{
+  controlChange: [span: Span, value: Value];
+}>();
 
 const errorMessage = useScriptErrorMessage();
 
@@ -25,7 +26,10 @@ const segments = computed(() =>
       case "text":
         return { kind: "text", text: props.raw ? source : part.text };
       case "value":
-        return props.raw ? { kind: "code", text: source } : { kind: "text", text: part.text };
+        if (props.raw) {
+          return { kind: "code", text: source };
+        }
+        return part.control === undefined ? { kind: "text", text: part.text } : { kind: "control", control: part.control };
       case "error":
         return { kind: "error", text: props.raw ? source : "?", title: errorMessage(part.error) };
     }
@@ -36,6 +40,7 @@ const segments = computed(() =>
 <template>
   <template v-for="(segment, index) in segments" :key="index">
     <template v-if="segment.kind === 'text'">{{ segment.text }}</template>
+    <InlineControl v-else-if="segment.kind === 'control'" :control="segment.control" @change="(span, value) => emit('controlChange', span, value)" />
     <span v-else :class="[`rendered-text__${segment.kind}`, { 'rendered-text__error--raw': raw && segment.kind === 'error' }]" :title="segment.title">{{
       segment.text
     }}</span>

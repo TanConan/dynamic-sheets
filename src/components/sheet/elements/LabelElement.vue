@@ -16,14 +16,20 @@ const editor = useEditorStore();
 const script = useScriptStore();
 const sheetStore = useSheetStore();
 
-const labelFor = computed(() => {
-  const target = props.element.for === null ? undefined : sheetStore.findElement(props.element.for);
-  return target !== undefined && isLabelable(target) ? controlId(target.id) : undefined;
-});
+const target = computed(() => (props.element.for === null ? undefined : sheetStore.findElement(props.element.for)));
+const labelFor = computed(() =>
+  target.value !== undefined && isLabelable(target.value) && target.value.type !== "textarea" ? controlId(target.value.id) : undefined,
+);
+
+function editTargetTextarea() {
+  if (editor.mode === "fill" && target.value?.type === "textarea") {
+    editor.startEditing(target.value);
+  }
+}
 </script>
 
 <template>
-  <label :id="labelId(element.id)" class="label-element" :for="labelFor" data-scroll-container>
+  <label :id="labelId(element.id)" class="label-element" :for="labelFor" data-scroll-container @click="editTargetTextarea">
     <RenderedText :parts="script.contentOf(element.id)" :source="element.content" :raw="editor.mode === 'design'" />
   </label>
 </template>

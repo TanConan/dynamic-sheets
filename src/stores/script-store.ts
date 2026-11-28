@@ -4,32 +4,31 @@ import { computed } from "vue";
 import type { ElementOfType, SheetElement } from "@/model/elements";
 import type { Sheet } from "@/model/sheet";
 import {
-  evaluateExpression,
+  declarationChoiceKeys,
   evaluateVariables,
-  failure,
-  formatValue,
   parseExpressionField,
   parseTemplate,
   renderTemplate,
-  scriptError,
-  success,
   templateDeclarations,
-  typeOf,
-  type Expression,
   type RenderedPart,
   type Result,
-  type Scope,
   type ScriptError,
   type Span,
   type Template,
   type Value,
   type VariableDefinition,
 } from "@/script";
+import {
+  combineRange,
+  evaluateRangeFields,
+  rangeFieldErrors,
+  type NumberRange,
+  type RangeFieldExpressions,
+  type RangeFieldResults,
+} from "@/script/number-range";
 import { useSheetStore } from "@/stores/sheet-store";
 
 export type VariableOrigin = { kind: "element"; elementId: string } | { kind: "declaration"; elementId: string; span: Span; valueSpan: Span };
-
-export type RangeField = "min" | "max" | "step";
 
 export interface ElementFieldErrors {
   content: ScriptError[];
@@ -39,25 +38,11 @@ export interface ElementFieldErrors {
   step: ScriptError[];
 }
 
-type RangeFieldResults = Record<RangeField, Result<number>>;
-
-export interface NumberRange {
-  min: number;
-  max: number;
-  step: number;
-}
-
-interface NumberRangeExpressions {
-  min: Result<Expression>;
-  max: Result<Expression>;
-  step: Result<Expression>;
-}
-
 interface ParsedElement {
   element: SheetElement;
   content?: Template;
   optionLabels?: Template[];
-  range?: NumberRangeExpressions;
+  range?: RangeFieldExpressions;
 }
 
 type Values = Sheet["values"];
@@ -70,6 +55,19 @@ export const useScriptStore = defineStore("script", () => {
   const definitions = computed(() => parsedElements.value.flatMap((parsed) => definitionsOf(parsed, sheetStore.values)));
 
   const evaluation = computed(() => evaluateVariables(definitions.value));
+
+  const declaredChoiceKeys = computed(() => {
+    const keys = new Map<string, string[]>();
+    for (const { content } of parsedElements.value) {
+      for (const declaration of content === undefined ? [] : templateDeclarations(content)) {
+        const choiceKeys = declarationChoiceKeys(declaration);
+        if (choiceKeys !== undefined) {
+          keys.set(declaration.name, choiceKeys);
+        }
+      }
+    }
+    return keys;
+  });
 
   const variables = computed(() => [...evaluation.value.variables.values()]);
 
@@ -147,6 +145,10 @@ export const useScriptStore = defineStore("script", () => {
     return new Map([...errors].map(([elementId, elementErrorMap]) => [elementId, [...elementErrorMap.values()]]));
   });
 
+  function choiceKeysOf(name: string): readonly string[] {
+    return declaredChoiceKeys.value.get(name) ?? [];
+  }
+
   function contentOf(elementId: string): RenderedPart[] {
     return renderedContent.value.get(elementId) ?? [];
   }
@@ -185,6 +187,7 @@ export const useScriptStore = defineStore("script", () => {
     inputValues,
     elementErrors,
     contentOf,
+    choiceKeysOf,
     optionLabelsOf,
     rangeOf,
     valueOf,
@@ -272,49 +275,6 @@ function selectedKey(element: ElementOfType<"select" | "radio-group">, values: V
   return isOption && stored !== undefined ? stored : (element.options[0]?.key ?? "");
 }
 
-function evaluateRangeFields(range: NumberRangeExpressions, scope: Scope): RangeFieldResults {
-  return { min: evaluateNumber(range.min, scope), max: evaluateNumber(range.max, scope), step: evaluateNumber(range.step, scope) };
-}
-
-function rangeFieldErrors(fields: RangeFieldResults): Record<RangeField, ScriptError[]> {
-  const { min, max, step } = fields;
-  return {
-    min: min.ok ? [] : [min.error],
-    max: !max.ok ? [max.error] : min.ok && max.value < min.value ? [scriptError("maxBelowMin", { min: formatValue(min.value) })] : [],
-    step: !step.ok ? [step.error] : step.value <= 0 ? [scriptError("stepNotPositive", {})] : [],
-  };
-}
-
-function combineRange(fields: RangeFieldResults): Result<NumberRange> {
-  const { min, max, step } = fields;
-  if (!min.ok) {
-    return min;
-  }
-  if (!max.ok) {
-    return max;
-  }
-  if (!step.ok) {
-    return step;
-  }
-  const errors = rangeFieldErrors(fields);
-  const [relationError] = [...errors.max, ...errors.step];
-  return relationError === undefined ? success({ min: min.value, max: max.value, step: step.value }) : failure(relationError);
-}
-
-function evaluateNumber(parsed: Result<Expression>, scope: Scope): Result<number> {
-  if (!parsed.ok) {
-    return parsed;
-  }
-  const result = evaluateExpression(parsed.value, scope);
-  if (!result.ok) {
-    return result;
-  }
-  if (typeof result.value !== "number") {
-    return failure(scriptError("expectedNumber", { actual: typeOf(result.value) }, parsed.value.span));
-  }
-  return success(result.value);
-}
-
 function storedString(values: Values, elementId: string) {
   const value = values[elementId];
   return typeof value === "string" ? value : undefined;
@@ -331,7 +291,7 @@ function storedBoolean(values: Values, elementId: string) {
 }
 
 function partErrors(parts: readonly RenderedPart[]) {
-  return parts.flatMap((part) => (part.kind === "error" ? [part.error] : []));
+  return parts.flatMap((part) => (part.kind === "error" ? [part.error] : part.kind === "value" ? (part.errors ?? []) : []));
 }
 
 function errorKey(error: ScriptError) {

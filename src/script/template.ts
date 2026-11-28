@@ -1,4 +1,5 @@
 import { collectIdentifiers, type Declaration, type Expression, type Span } from "@/script/ast";
+import { renderDeclarationControl, validateDeclarationOptions, type InlineControl } from "@/script/controls";
 import { failure, scriptError, success, type Result, type ScriptError } from "@/script/errors";
 import { evaluateExpression, type Scope } from "@/script/evaluator";
 import { parseDeclaration, parseExpression } from "@/script/parser";
@@ -21,7 +22,7 @@ export interface TemplateOptions {
 
 export type RenderedPart =
   | { kind: "text"; text: string; span: Span }
-  | { kind: "value"; text: string; value: Value; span: Span }
+  | { kind: "value"; text: string; value: Value; span: Span; control?: InlineControl; errors?: ScriptError[] }
   | { kind: "error"; source: string; error: ScriptError; span: Span };
 
 export type TagSigil = "$" | "@";
@@ -127,7 +128,7 @@ export function renderTemplate(template: Template, scope: Scope): RenderedPart[]
       case "expression":
         return renderResult(template, part.span, evaluateExpression(part.expression, scope));
       case "declaration":
-        return renderResult(template, part.span, lookupDeclaration(part.declaration, scope));
+        return renderDeclaration(template, part, scope);
     }
   });
 }
@@ -183,11 +184,25 @@ function parseTag(source: string, sigil: TagSigil, span: Span, options: Template
   }
 
   const result = parseDeclaration(inner, innerStart);
-  return result.ok ? { kind: "declaration", declaration: result.value, span } : invalidPart(source, span, result.error);
+  if (!result.ok) {
+    return invalidPart(source, span, result.error);
+  }
+  const optionsError = validateDeclarationOptions(result.value);
+  return optionsError === undefined ? { kind: "declaration", declaration: result.value, span } : invalidPart(source, span, optionsError);
 }
 
 function invalidPart(source: string, span: Span, error: ScriptError): TemplatePart {
   return { kind: "invalid", source: source.slice(span.start, span.end), error, span };
+}
+
+function renderDeclaration(template: Template, part: Extract<TemplatePart, { kind: "declaration" }>, scope: Scope): RenderedPart {
+  const result = lookupDeclaration(part.declaration, scope);
+  const rendered = renderResult(template, part.span, result);
+  if (rendered.kind !== "value") {
+    return rendered;
+  }
+  const { control, errors } = renderDeclarationControl(part.declaration, result, scope);
+  return { ...rendered, ...(control === undefined ? {} : { control }), ...(errors.length === 0 ? {} : { errors }) };
 }
 
 function lookupDeclaration(declaration: Declaration, scope: Scope): Result<Value> {

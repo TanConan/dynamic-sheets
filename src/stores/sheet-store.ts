@@ -16,6 +16,7 @@ import { copyName } from "@/model/names";
 import { i18n } from "@/i18n";
 import { createPage, createSheet, type Page, type PageSize, type PaletteColor, type PaletteRole, type Sheet, type SheetValue } from "@/model/sheet";
 import { serializeSheet } from "@/model/sheet-file";
+import { sourceLiteral, type Span, type Value } from "@/script";
 
 export const useSheetStore = defineStore("sheet", () => {
   const sheet = ref<Sheet>(createSheet(defaultPageName(1)));
@@ -241,6 +242,14 @@ export const useSheetStore = defineStore("sheet", () => {
     sheet.value.values[elementId] = value;
   }
 
+  function replaceInValue(elementId: string, span: Span, value: Value) {
+    const source = sheet.value.values[elementId];
+    if (typeof source !== "string" || span.end > source.length) {
+      return;
+    }
+    sheet.value.values[elementId] = source.slice(0, span.start) + sourceLiteral(value) + source.slice(span.end);
+  }
+
   function resetValues() {
     sheet.value.values = {};
   }
@@ -302,6 +311,7 @@ export const useSheetStore = defineStore("sheet", () => {
     bringToFront,
     sendToBack,
     setValue,
+    replaceInValue,
     resetValues,
   };
 });

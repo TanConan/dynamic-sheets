@@ -18,6 +18,13 @@ export interface ScriptErrorParams {
   typeMismatch: { operator: string; expected: ValueType; actual: ValueType };
   invalidArgumentType: { name: string; expected: ValueType; actual: ValueType };
   expectedNumber: { actual: ValueType };
+  expectedBoolean: { actual: ValueType };
+  optionsNeedFixedValue: NoParams;
+  checkboxWithoutOptions: NoParams;
+  unknownOption: { name: string };
+  duplicateOption: { name: string };
+  optionNeedsValue: { name: string };
+  notAnOption: { value: string };
   maxBelowMin: { min: string };
   stepNotPositive: NoParams;
   divisionByZero: NoParams;

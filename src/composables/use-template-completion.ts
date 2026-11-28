@@ -2,6 +2,7 @@ import { useEventListener } from "@vueuse/core";
 import { computed, nextTick, ref, shallowRef, useId, watch, watchEffect, type Component } from "vue";
 import { useI18n } from "vue-i18n";
 
+import { elementIcons } from "@/components/sheet/element-icons";
 import { rangeForOffsets } from "@/components/sheet/text-range";
 import type { CompletionAnchor, CompletionListItem } from "@/components/ui/CompletionList.vue";
 import { complete, type Completion, type CompletionKind, type CompletionMode, type CompletionVariable } from "@/script/completion";
@@ -11,6 +12,7 @@ import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import IconBraces from "~icons/lucide/braces";
 import IconList from "~icons/lucide/list";
+import IconSlidersHorizontal from "~icons/lucide/sliders-horizontal";
 import IconSquareFunction from "~icons/lucide/square-function";
 import IconToggleLeft from "~icons/lucide/toggle-left";
 import IconVariable from "~icons/lucide/variable";
@@ -35,6 +37,11 @@ const CLOSING_KEYS = new Set(["ArrowLeft", "ArrowRight", "Home", "End", "PageUp"
 const kindIcons: Record<CompletionKind, Component> = {
   expression: IconBraces,
   declaration: IconBraces,
+  checkbox: elementIcons.checkbox,
+  number: elementIcons.number,
+  select: elementIcons.select,
+  optionList: IconSlidersHorizontal,
+  numberOption: IconSlidersHorizontal,
   variable: IconVariable,
   function: IconSquareFunction,
   boolean: IconToggleLeft,
@@ -116,9 +123,12 @@ export function useTemplateCompletion(target: () => CompletionTarget | undefined
       .map((variable) => ({
         name: variable.name,
         detail: variable.result.ok ? formatValue(variable.result.value) : "?",
-        options: sheetStore.elements.flatMap((element) =>
-          (element.type === "select" || element.type === "radio-group") && element.name === variable.name ? element.options.map((option) => option.key) : [],
-        ),
+        options: [
+          ...sheetStore.elements.flatMap((element) =>
+            (element.type === "select" || element.type === "radio-group") && element.name === variable.name ? element.options.map((option) => option.key) : [],
+          ),
+          ...script.choiceKeysOf(variable.name),
+        ],
       })),
   );
 
@@ -191,8 +201,8 @@ export function useTemplateCompletion(target: () => CompletionTarget | undefined
     current.replace(completion.value.from, completion.value.to, item.insert, item.caret);
     applying = false;
     close();
-    if (item.kind === "expression" || item.kind === "declaration") {
-      update(item.kind === "expression");
+    if (item.kind === "expression" || item.kind === "declaration" || item.kind === "optionList") {
+      update(item.kind !== "declaration");
     }
   }
 

@@ -20,6 +20,13 @@ describe("complete", () => {
   it("offers the braces right after typing $ or @", () => {
     expect(at("Total: $|", { typed: "$" })).toEqual({ from: 7, to: 8, items: [{ kind: "expression", label: "${…}", insert: "${}", caret: 2 }] });
     expect(at("@|", { typed: "@" })?.items[0]).toMatchObject({ kind: "declaration", insert: "@{}" });
+    expect(at("@|", { typed: "@" })?.items.slice(1)).toEqual([
+      { kind: "checkbox", label: "@{… = true}", insert: "@{ = true}", caret: 2 },
+      { kind: "number", label: "@{… = 0; min: 0, max: 10}", insert: "@{ = 0; min: 0, max: 10}", caret: 2 },
+      { kind: "select", label: '@{… = "a"; a, b}', insert: '@{ = "a"; a, b}', caret: 2 },
+    ]);
+    expect(labels(at("|", { explicit: true }))?.slice(0, 5)).toEqual(["${…}", "@{…}", "@{… = true}", "@{… = 0; min: 0, max: 10}", '@{… = "a"; a, b}']);
+    expect(labels(at("|", { explicit: true, allowDeclarations: false }))?.slice(0, 2)).toEqual(["${…}", "quantity"]);
     expect(at("mail@|", { typed: "@", allowDeclarations: false })).toBeUndefined();
     expect(at("\\$|", { typed: "$" })).toBeUndefined();
   });
@@ -51,7 +58,7 @@ describe("complete", () => {
 
   it("wraps variables in braces when requested in plain text", () => {
     const completion = at("Price: |", { explicit: true });
-    expect(labels(completion)?.slice(0, 3)).toEqual(["${…}", "@{…}", "quantity"]);
+    expect(labels(completion)?.slice(0, 6)).toEqual(["${…}", "@{…}", "@{… = true}", "@{… = 0; min: 0, max: 10}", '@{… = "a"; a, b}', "quantity"]);
     const word = at("Price: unit|", { explicit: true });
     expect(word).toMatchObject({ from: 7, to: 11, items: [{ label: "unit_price", insert: "${unit_price}", caret: 13 }] });
   });
@@ -70,6 +77,41 @@ describe("complete", () => {
   it("does not suggest names for the declared name, only for its value", () => {
     expect(at("@{qu|}", { explicit: true })).toBeUndefined();
     expect(labels(at("@{total = qu|}", { typed: "u" }))).toEqual(["quantity"]);
+  });
+
+  it("lists the unused number options after the semicolon", () => {
+    expect(at("@{amount = 3;|}", { typed: ";" })).toMatchObject({
+      from: 13,
+      to: 13,
+      items: [
+        { kind: "numberOption", label: "min", insert: "min: ", caret: 5 },
+        { kind: "numberOption", label: "max" },
+        { kind: "numberOption", label: "step" },
+        { kind: "numberOption", label: "buttons", insert: "buttons", caret: 7 },
+      ],
+    });
+    expect(labels(at("@{amount = -3; min: 0, |}", { typed: " " }))).toEqual(["max", "step", "buttons"]);
+    expect(labels(at("@{amount = 3; min: 0, bu|}", { typed: "u" }))).toEqual(["buttons"]);
+    expect(at("@{amount = 3; buttons |}", { typed: " " })).toBeUndefined();
+    expect(at('@{size = "a"; |}', { typed: " " })).toBeUndefined();
+    expect(at("@{amount = other; |}", { typed: " " })).toBeUndefined();
+  });
+
+  it("suggests expressions for option values", () => {
+    expect(labels(at("@{amount = 3; max: qu|}", { typed: "u" }))).toEqual(["quantity"]);
+    expect(labels(at('@{size = "a"; a: "A" + qu|}', { typed: "u" }))).toEqual(["quantity"]);
+    expect(labels(at("@{amount = 3; max: max(1, qu|)}", { typed: "u" }))).toEqual(["quantity"]);
+  });
+
+  it("offers the option list right after a fixed value on request", () => {
+    expect(at("@{amount = 3|}", { explicit: true })).toEqual({ from: 12, to: 12, items: [{ kind: "optionList", label: "; …", insert: "; ", caret: 2 }] });
+    expect(labels(at('@{size = "m" |}', { explicit: true }))).toEqual(["; …"]);
+    expect(labels(at("@{amount = qu|}", { explicit: true }))).toContain("quantity");
+  });
+
+  it("offers the keys of a selection inside its own value", () => {
+    expect(labels(at('@{size = "|"; small, medium: "M"}', { explicit: true }))).toEqual(["small", "medium"]);
+    expect(labels(at('@{size = "me|"; small, medium: "M"}', { typed: "e" }))).toEqual(["medium"]);
   });
 
   it("treats the whole field as expression in expression mode", () => {

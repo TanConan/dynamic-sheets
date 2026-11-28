@@ -34,6 +34,15 @@ const completion = useTemplateCompletion(
 );
 
 const isEditing = computed(() => editor.mode === "fill" && editor.isEditing(props.element.id));
+const INTERACTIVE_CONTENT = "input, select, button, option";
+
+function startEditingUnlessControl(event: MouseEvent) {
+  const onControl = event.target instanceof Element && event.target.closest(INTERACTIVE_CONTENT) !== null;
+  if (editor.mode === "fill" && !onControl) {
+    editor.startEditing(props.element);
+  }
+}
+
 const source = computed(() => {
   const value = sheetStore.values[props.element.id];
   return typeof value === "string" ? value : "";
@@ -52,11 +61,28 @@ const source = computed(() => {
       :aria-labelledby="labelIds.length > 0 ? labelIds.join(' ') : undefined"
       :aria-label="fallbackName || undefined"
     />
-    <button v-else :id="controlId(element.id)" type="button" class="textarea-element__box" data-scroll-container @click="editor.startEditing(element)">
+    <div
+      v-else
+      :id="controlId(element.id)"
+      class="textarea-element__box textarea-element__box--display"
+      role="textbox"
+      aria-multiline="true"
+      :aria-labelledby="labelIds.length > 0 ? labelIds.join(' ') : undefined"
+      :aria-label="fallbackName || undefined"
+      :tabindex="editor.mode === 'fill' ? 0 : -1"
+      data-scroll-container
+      @click="startEditingUnlessControl"
+      @keydown.enter.space.self.prevent="editor.startEditing(element)"
+    >
       <span class="textarea-element__text">
-        <RenderedText :parts="script.contentOf(element.id)" :source="source" :raw="editor.mode === 'design'" />
+        <RenderedText
+          :parts="script.contentOf(element.id)"
+          :source="source"
+          :raw="editor.mode === 'design'"
+          @control-change="(span, value) => sheetStore.replaceInValue(element.id, span, value)"
+        />
       </span>
-    </button>
+    </div>
     <CompletionList
       :id="completion.listId"
       :items="completion.items.value"
@@ -87,13 +113,14 @@ const source = computed(() => {
   }
 }
 
-button.textarea-element__box {
+.textarea-element__box--display {
   @include flex(column, flex-start, stretch);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: inherit;
   cursor: text;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
 }
 
 .textarea-element__text {

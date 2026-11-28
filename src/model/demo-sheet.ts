@@ -70,7 +70,7 @@ export function createDemoSheet(): Sheet {
   add(firstPage, "label", { x: 2, y: 19, w: 11, h: 2, content: "Payment", for: payment.id, style: style(11) });
 
   const notes = add(firstPage, "textarea", { x: 2, y: 23, w: 38, h: 8, name: "notes", style: style(11) });
-  add(firstPage, "label", { x: 2, y: 22, w: 11, h: 1, content: "Notes", for: notes.id, style: style(9, "bold") });
+  add(firstPage, "label", { x: 2, y: 22, w: 20, h: 1, content: "Extras & notes", for: notes.id, style: style(9, "bold") });
 
   add(firstPage, "text", {
     x: 2,
@@ -80,9 +80,10 @@ export function createDemoSheet(): Sheet {
     content: [
       "Subtotal: ${quantity * unit_price} EUR",
       "Discount: ${member ? signed(-quantity * unit_price * 0.1) : 0} EUR",
-      'Shipping: ${shipping == "express" ? 15 : 5} EUR',
-      "Gift wrap: ${gift_wrap} EUR",
-      'Total: ${quantity * unit_price * (member ? 0.9 : 1) + (shipping == "express" ? 15 : 5) + gift_wrap} EUR',
+      'Shipping: ${free_shipping ? 0 : shipping == "express" ? 15 : 5} EUR',
+      'Gift wrap: ${gift ? ribbon + " ribbon, " + gift_wrap + " EUR" : "none"}',
+      "Candles: ${candles} × 2 EUR",
+      'Total: ${quantity * unit_price * (member ? 0.9 : 1) + (free_shipping ? 0 : shipping == "express" ? 15 : 5) + gift_wrap + candles * 2} EUR',
       'Paid by ${payment == "card" ? "card" : payment}.',
     ].join("\n"),
     style: style(12),
@@ -94,7 +95,13 @@ export function createDemoSheet(): Sheet {
 
   sheet.values[quantity.id] = 2;
   sheet.values[unitPrice.id] = 25;
-  sheet.values[notes.id] = "Please wrap as a gift: @{gift_wrap = 3} EUR extra.\nDeliver after 5 pm.";
+  sheet.values[notes.id] = [
+    "Wrap as a gift: @{gift = true} (@{gift_wrap = gift ? 3 : 0} EUR)",
+    'Ribbon: @{ribbon = "red"; red: "Red", gold: "Gold", silver: "Silver"}',
+    "Candles: @{candles = 2; min: 0, max: 10, buttons}",
+    "Free shipping from 100 EUR: @{free_shipping = quantity * unit_price >= 100}",
+    "Deliver after 5 pm.",
+  ].join("\n");
 
   return sheet;
 }
