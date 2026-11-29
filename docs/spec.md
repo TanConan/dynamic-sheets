@@ -387,3 +387,14 @@ All user-visible text goes through `vue-i18n` keys. Locale files live in `src/i1
 The **MVP is complete after phase 10**.
 
 Later: images, boxes/dividers, PDF export and printing, `?drive=` links, text formatting (markdown-lite), number formatting, more languages.
+
+### 11.1 After the MVP: images
+
+Images come in two flavors that share one mechanism: the image element only ever holds a **URL**.
+
+- **Image element:** its single source property is a URL. The sheet renders whatever the URL points to; the element never stores image data itself. Size and position work like every other element (grid cells).
+- **External images:** an `https://…` URL is loaded directly by the browser. Nothing is copied into the sheet, so the sheet file stays small.
+- **Embedded images:** inserting an image file (picking a file, pasting, drag & drop) stores the file in the sheet's new **Resources** tab and fills the element's URL with an internal URL that points there (resolved by the app's own routing, e.g. `resource:<id>`). Embedded images are part of the sheet file, so they travel with it (disk, Drive) and always work offline.
+- **Resources tab:** lists the sheet's embedded files with preview, name and size, and shows which elements use them; unused files can be removed.
+- **Offline and broken links:** when an external image cannot be loaded – offline, or the link is dead – the element shows a placeholder with an offline/unavailable warning instead. Nothing else breaks: layout, values and scripts are unaffected, and the image appears as soon as it can be loaded again.
+- **To decide later:** the exact internal URL scheme, size limits and compression for embedded files, supported formats, how the image fills its box (contain/cover), and alt text for accessibility.
