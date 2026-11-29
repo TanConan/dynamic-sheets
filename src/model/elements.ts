@@ -12,9 +12,12 @@ export const textStyleSchema = z.object({
 });
 
 export const optionSchema = z.object({
-  key: z.string(),
+  id: z.string().min(1),
+  key: z.string().min(1),
   label: z.string(),
 });
+
+const optionsSchema = z.array(optionSchema).refine((options) => new Set(options.map((option) => option.key)).size === options.length, "Duplicate option key");
 
 const baseElementSchema = z.object({
   id: z.string().min(1),
@@ -63,14 +66,14 @@ export const checkboxElementSchema = baseElementSchema.extend({
 export const selectElementSchema = baseElementSchema.extend({
   type: z.literal("select"),
   name: z.string(),
-  options: z.array(optionSchema),
+  options: optionsSchema,
   style: textStyleSchema,
 });
 
 export const radioGroupElementSchema = baseElementSchema.extend({
   type: z.literal("radio-group"),
   name: z.string(),
-  options: z.array(optionSchema),
+  options: optionsSchema,
   orientation: z.enum(["horizontal", "vertical"]),
   style: textStyleSchema,
 });
@@ -92,6 +95,8 @@ export type ElementType = SheetElement["type"];
 export type ElementOfType<Type extends ElementType> = Extract<SheetElement, { type: Type }>;
 export type NamedElement = Extract<SheetElement, { name: string }>;
 export type ElementPatch = Partial<SheetElement extends infer Element ? (Element extends SheetElement ? Omit<Element, "id" | "type"> : never) : never>;
+export type ChoiceElement = ElementOfType<"select" | "radio-group">;
+export type OptionKeyProblem = "required" | "duplicate";
 export type InputElement = ElementOfType<"number" | "checkbox" | "select" | "radio-group">;
 
 export const elementTypes = ["text", "label", "textarea", "number", "checkbox", "select", "radio-group"] as const satisfies readonly ElementType[];
@@ -128,8 +133,36 @@ export function isNamedElement(element: SheetElement): element is NamedElement {
   return "name" in element;
 }
 
+export function isNameOptional(element: NamedElement) {
+  return element.type === "textarea";
+}
+
+export function isChoiceElement(element: SheetElement): element is ChoiceElement {
+  return element.type === "select" || element.type === "radio-group";
+}
+
+export function optionKeyProblem(options: readonly Option[], optionId: string, key: string): OptionKeyProblem | undefined {
+  if (key === "") {
+    return "required";
+  }
+  return options.some((option) => option.id !== optionId && option.key === key) ? "duplicate" : undefined;
+}
+
 export function cloneElement<Element extends SheetElement>(element: Element): Element {
   return JSON.parse(JSON.stringify(element)) as Element;
+}
+
+export function copyElement<Element extends SheetElement>(element: Element): Element {
+  const copy: SheetElement = cloneElement(element);
+  copy.id = crypto.randomUUID();
+  if (isChoiceElement(copy)) {
+    copy.options = copy.options.map((option) => ({ ...option, id: crypto.randomUUID() }));
+  }
+  return copy as Element;
+}
+
+export function createOption(key: string, label: string): Option {
+  return { id: crypto.randomUUID(), key, label };
 }
 
 export function defaultTextStyle(): TextStyle {

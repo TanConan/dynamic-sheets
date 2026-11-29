@@ -11,7 +11,7 @@ const props = defineProps<{
   raw?: boolean;
 }>();
 
-type Segment = { kind: "text" | "code" | "error"; text: string; title?: string } | { kind: "control"; control: Control };
+type Segment = { start: number } & ({ kind: "text" | "code" | "error"; text: string; title?: string } | { kind: "control"; control: Control });
 
 const emit = defineEmits<{
   controlChange: [span: Span, value: Value];
@@ -21,24 +21,25 @@ const errorMessage = useScriptErrorMessage();
 
 const segments = computed(() =>
   props.parts.map((part): Segment => {
-    const source = props.source.slice(part.span.start, part.span.end);
+    const { start } = part.span;
+    const source = props.source.slice(start, part.span.end);
     switch (part.kind) {
       case "text":
-        return { kind: "text", text: props.raw ? source : part.text };
+        return { start, kind: "text", text: props.raw ? source : part.text };
       case "value":
         if (props.raw) {
-          return { kind: "code", text: source };
+          return { start, kind: "code", text: source };
         }
-        return part.control === undefined ? { kind: "text", text: part.text } : { kind: "control", control: part.control };
+        return part.control === undefined ? { start, kind: "text", text: part.text } : { start, kind: "control", control: part.control };
       case "error":
-        return { kind: "error", text: props.raw ? source : "?", title: errorMessage(part.error) };
+        return { start, kind: "error", text: props.raw ? source : "?", title: errorMessage(part.error) };
     }
   }),
 );
 </script>
 
 <template>
-  <template v-for="(segment, index) in segments" :key="index">
+  <template v-for="segment in segments" :key="segment.start">
     <template v-if="segment.kind === 'text'">{{ segment.text }}</template>
     <InlineControl v-else-if="segment.kind === 'control'" :control="segment.control" @change="(span, value) => emit('controlChange', span, value)" />
     <span v-else :class="[`rendered-text__${segment.kind}`, { 'rendered-text__error--raw': raw && segment.kind === 'error' }]" :title="segment.title">{{

@@ -1,4 +1,4 @@
-import { createElement, type ElementOfType, type ElementType } from "@/model/elements";
+import { createElement, createOption, type ElementOfType, type ElementType } from "@/model/elements";
 import { createPage, createSheet, type Sheet } from "@/model/sheet";
 
 type ElementSetup<Type extends ElementType> = { x: number; y: number; w: number; h: number } & Partial<Omit<ElementOfType<Type>, "type" | "id">>;
@@ -45,10 +45,7 @@ export function createDemoSheet(): Sheet {
     w: 14,
     h: 2,
     name: "shipping",
-    options: [
-      { key: "standard", label: "Standard (${5} EUR)" },
-      { key: "express", label: "Express (${15} EUR)" },
-    ],
+    options: [createOption("standard", "Standard (${5} EUR)"), createOption("express", "Express (${15} EUR)")],
     style: style(11),
   });
   add(firstPage, "label", { x: 2, y: 16, w: 11, h: 2, content: "Shipping", for: shipping.id, style: style(11) });
@@ -60,11 +57,7 @@ export function createDemoSheet(): Sheet {
     h: 2,
     name: "payment",
     orientation: "horizontal",
-    options: [
-      { key: "invoice", label: "Invoice" },
-      { key: "card", label: "Card" },
-      { key: "cash", label: "Cash" },
-    ],
+    options: [createOption("invoice", "Invoice"), createOption("card", "Card"), createOption("cash", "Cash")],
     style: style(11),
   });
   add(firstPage, "label", { x: 2, y: 19, w: 11, h: 2, content: "Payment", for: payment.id, style: style(11) });

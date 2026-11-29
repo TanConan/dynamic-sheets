@@ -28,7 +28,7 @@ const value = computed(() => script.valueOf(props.element.id));
     :aria-labelledby="labelIds.length > 0 ? labelIds.join(' ') : undefined"
     :aria-label="fallbackName"
   >
-    <label v-for="(option, index) in element.options" :key="option.key" class="radio-group-element__option">
+    <label v-for="(option, index) in element.options" :key="option.id" class="radio-group-element__option">
       <input
         type="radio"
         class="radio-group-element__input"

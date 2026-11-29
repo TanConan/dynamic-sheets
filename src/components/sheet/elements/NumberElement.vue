@@ -47,6 +47,12 @@ function setValue(next: number) {
   sheetStore.setValue(props.element.id, range.value?.ok ? clampToRange(next, range.value.value) : next);
 }
 
+function commitInput(event: Event) {
+  const input = event.target as HTMLInputElement;
+  setValue(input.valueAsNumber);
+  input.value = String(value.value);
+}
+
 function step(direction: 1 | -1) {
   if (range.value?.ok) {
     setValue(value.value + direction * range.value.value.step);
@@ -95,7 +101,7 @@ function step(direction: 1 | -1) {
         :max="range.value.max"
         :step="range.value.step"
         :aria-label="fallbackName"
-        @change="setValue(($event.target as HTMLInputElement).valueAsNumber)"
+        @change="commitInput"
       />
       <button
         v-if="element.stepButtons"

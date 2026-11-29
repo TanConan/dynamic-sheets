@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createElement } from "@/model/elements";
+import { createElement, createOption } from "@/model/elements";
 import { createSheet, matchPageSizePreset, type Sheet } from "@/model/sheet";
 import { migrateSheet, parseSheetFile, readSheet, serializeSheet, type Migration } from "@/model/sheet-file";
 
@@ -53,6 +53,25 @@ describe("sheet files", () => {
       throw new Error("Sample sheet is missing elements");
     }
     page.elements.push({ ...element });
+    expect(readSheet(sheet)).toMatchObject({ ok: false, error: { code: "invalidSheet" } });
+  });
+
+  it("rejects empty and duplicate option keys", () => {
+    for (const keys of [[""], ["a", "a"]]) {
+      const sheet = sampleSheet();
+      const select = createElement("select", { x: 1, y: 10 });
+      select.options = keys.map((key) => createOption(key, key));
+      sheet.layout.pages[0]?.elements.push(select);
+      expect(readSheet(sheet)).toMatchObject({ ok: false, error: { code: "invalidSheet" } });
+    }
+  });
+
+  it("rejects duplicate option ids", () => {
+    const sheet = sampleSheet();
+    const select = createElement("select", { x: 1, y: 10 });
+    const option = createOption("a", "A");
+    select.options = [option, { ...option, key: "b" }];
+    sheet.layout.pages[0]?.elements.push(select);
     expect(readSheet(sheet)).toMatchObject({ ok: false, error: { code: "invalidSheet" } });
   });
 });

@@ -3,7 +3,7 @@ import { useId } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
-import type { ScriptError } from "@/script";
+import { scriptErrorKey, type ScriptError } from "@/script";
 
 defineProps<{
   errors: readonly ScriptError[];
@@ -30,7 +30,7 @@ const anchorName = `--error-badge-${id}`;
   <div :id="id" popover class="element-error-badge__popover" :style="`position-anchor: ${anchorName}`">
     <p class="element-error-badge__title">{{ t("sheet.problems", errors.length) }}</p>
     <ul class="element-error-badge__list">
-      <li v-for="(error, index) in errors" :key="index">{{ errorMessage(error) }}</li>
+      <li v-for="error in errors" :key="scriptErrorKey(error)">{{ errorMessage(error) }}</li>
     </ul>
   </div>
 </template>

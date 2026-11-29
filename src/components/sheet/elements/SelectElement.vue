@@ -35,7 +35,7 @@ const value = computed(() => String(script.valueOf(props.element.id) ?? ""));
     @focusout="resetWhenFocusLeaves"
   >
     <SelectButton />
-    <option v-for="(option, index) in element.options" :key="option.key" :value="option.key">{{ labels[index] }}</option>
+    <option v-for="(option, index) in element.options" :key="option.id" :value="option.key">{{ labels[index] }}</option>
   </select>
 </template>
 

@@ -33,31 +33,33 @@ export interface Declaration {
 
 export function collectIdentifiers(expression: Expression): string[] {
   const identifiers = new Set<string>();
-  visitIdentifiers(expression, identifiers);
+  walkExpression(expression, (node) => {
+    if (node.kind === "identifier") {
+      identifiers.add(node.name);
+    }
+  });
   return [...identifiers];
 }
 
-function visitIdentifiers(expression: Expression, identifiers: Set<string>) {
+export function walkExpression(expression: Expression, visit: (node: Expression) => void) {
+  visit(expression);
+  for (const child of childrenOf(expression)) {
+    walkExpression(child, visit);
+  }
+}
+
+function childrenOf(expression: Expression): Expression[] {
   switch (expression.kind) {
     case "literal":
-      return;
     case "identifier":
-      identifiers.add(expression.name);
-      return;
+      return [];
     case "unary":
-      visitIdentifiers(expression.operand, identifiers);
-      return;
+      return [expression.operand];
     case "binary":
-      visitIdentifiers(expression.left, identifiers);
-      visitIdentifiers(expression.right, identifiers);
-      return;
+      return [expression.left, expression.right];
     case "conditional":
-      visitIdentifiers(expression.condition, identifiers);
-      visitIdentifiers(expression.consequent, identifiers);
-      visitIdentifiers(expression.alternate, identifiers);
-      return;
+      return [expression.condition, expression.consequent, expression.alternate];
     case "call":
-      expression.arguments.forEach((argument) => visitIdentifiers(argument, identifiers));
-      return;
+      return expression.arguments;
   }
 }

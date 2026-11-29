@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { ElementOfType, ElementType, SheetElement } from "@/model/elements";
+import { createOption, type ElementOfType, type ElementType, type SheetElement } from "@/model/elements";
 import type { RenderedPart } from "@/script";
 import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
@@ -89,10 +89,7 @@ describe("script store", () => {
     const { sheet, script, add } = setup();
     const size = add("select", {
       name: "size",
-      options: [
-        { key: "small", label: "Small" },
-        { key: "large", label: "Large (${2 * 2} kg)" },
-      ],
+      options: [createOption("small", "Small"), createOption("large", "Large (${2 * 2} kg)")],
     });
     const summary = add("text", { content: '${size == "large" ? "heavy" : "light"}' });
 
@@ -134,10 +131,7 @@ describe("script store", () => {
     const choice = add("select", { name: "choice" });
     sheet.updateElement(total.id, { content: "Sum: ${amount +}" });
     sheet.updateElement(choice.id, {
-      options: [
-        { key: "a", label: "A" },
-        { key: "b", label: "${missing}" },
-      ],
+      options: [createOption("a", "A"), createOption("b", "${missing}")],
     });
 
     expect(script.fieldErrorsOf(amount.id)).toMatchObject({

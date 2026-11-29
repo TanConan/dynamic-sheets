@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import AppButton from "@/components/ui/AppButton.vue";
@@ -7,6 +7,7 @@ import AppDialog from "@/components/ui/AppDialog.vue";
 import CheckboxField from "@/components/ui/CheckboxField.vue";
 import ChoiceField from "@/components/ui/ChoiceField.vue";
 import ColorField from "@/components/ui/ColorField.vue";
+import ConfirmDialog from "@/components/ui/ConfirmDialog.vue";
 import FieldGroup from "@/components/ui/FieldGroup.vue";
 import IconButton from "@/components/ui/IconButton.vue";
 import NumberField from "@/components/ui/NumberField.vue";
@@ -20,6 +21,7 @@ import {
   pageSizePresets,
   type PageOrientation,
   type PageSizePreset,
+  type Page,
   type PaletteRole,
 } from "@/model/sheet";
 import { useDialogStore } from "@/stores/dialog-store";
@@ -102,10 +104,30 @@ function paletteColor(role: PaletteRole) {
 
 const colors = Object.fromEntries(PALETTE_ROLES.map((role) => [role, paletteColor(role)])) as Record<PaletteRole, ReturnType<typeof paletteColor>>;
 
-function removePage(pageId: string, elementCount: number) {
-  if (elementCount === 0 || confirm(t("sheetSettings.confirmRemovePage", elementCount))) {
-    sheetStore.removePage(pageId);
+const pageToRemove = ref<Page | null>(null);
+
+const confirmingPageRemoval = computed({
+  get: () => pageToRemove.value !== null,
+  set: (value: boolean) => {
+    if (!value) {
+      pageToRemove.value = null;
+    }
+  },
+});
+
+function requestPageRemoval(sheetPage: Page) {
+  if (sheetPage.elements.length === 0) {
+    sheetStore.removePage(sheetPage.id);
+  } else {
+    pageToRemove.value = sheetPage;
   }
+}
+
+function confirmPageRemoval() {
+  if (pageToRemove.value !== null) {
+    sheetStore.removePage(pageToRemove.value.id);
+  }
+  pageToRemove.value = null;
 }
 
 function clamp(value: number, min: number, max: number) {
@@ -148,14 +170,14 @@ function clamp(value: number, min: number, max: number) {
             />
             <IconButton
               :icon="IconArrowUp"
-              :label="t('elementDialog.moveUp')"
+              :label="t('common.moveUp')"
               size="sm"
               :disabled="index === 0"
               @click="sheetStore.movePage(sheetPage.id, index - 1)"
             />
             <IconButton
               :icon="IconArrowDown"
-              :label="t('elementDialog.moveDown')"
+              :label="t('common.moveDown')"
               size="sm"
               :disabled="index === sheetStore.pages.length - 1"
               @click="sheetStore.movePage(sheetPage.id, index + 1)"
@@ -166,7 +188,7 @@ function clamp(value: number, min: number, max: number) {
               size="sm"
               variant="danger"
               :disabled="sheetStore.pages.length === 1"
-              @click="removePage(sheetPage.id, sheetPage.elements.length)"
+              @click="requestPageRemoval(sheetPage)"
             />
             <CheckboxField
               class="sheet-settings__page-visibility"
@@ -185,6 +207,15 @@ function clamp(value: number, min: number, max: number) {
         <ColorField v-for="role in PALETTE_ROLES" :key="role" v-model="colors[role].value" :label="t(`sheetSettings.palette.${role}`)" />
       </FieldGroup>
     </div>
+
+    <ConfirmDialog
+      v-model:open="confirmingPageRemoval"
+      :title="t('sheetSettings.confirmRemovePageTitle')"
+      :message="t('sheetSettings.confirmRemovePage', pageToRemove?.elements.length ?? 0)"
+      :confirm-label="t('sheetSettings.removePage')"
+      :cancel-label="t('common.cancel')"
+      @confirm="confirmPageRemoval"
+    />
 
     <template #footer>
       <AppButton variant="primary" @click="dialogs.done">{{ t("common.done") }}</AppButton>

@@ -36,6 +36,7 @@ const { addAt, addInView } = useAddElement();
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 const commandKey = isMac ? "⌘" : "Ctrl+";
+const deleteKey = computed(() => (isMac ? "⌫" : t("design.deleteKey")));
 
 const single = computed(() => design.singleSelection);
 const labelTarget = computed(() => (single.value !== undefined && isNamedElement(single.value) ? single.value : undefined));
@@ -76,7 +77,7 @@ function addElement(type: ElementType) {
     <MenuItem :icon="IconBringToFront" @select="design.bringSelectionToFront">{{ t("design.bringToFront") }}</MenuItem>
     <MenuItem :icon="IconSendToBack" @select="design.sendSelectionToBack">{{ t("design.sendToBack") }}</MenuItem>
     <MenuSeparator />
-    <MenuItem :icon="IconTrash" shortcut="Del" danger @select="design.removeSelection">{{ t("design.delete") }}</MenuItem>
+    <MenuItem :icon="IconTrash" :shortcut="deleteKey" danger @select="design.removeSelection">{{ t("design.delete") }}</MenuItem>
   </template>
   <template v-else>
     <MenuSubmenu :icon="IconPlus" :label="t('design.addElement')">

@@ -17,6 +17,10 @@ const props = defineProps<{
 
 const model = defineModel<string>({ required: true });
 
+const emit = defineEmits<{
+  commit: [];
+}>();
+
 const input = useTemplateRef<HTMLInputElement | HTMLTextAreaElement>("input");
 const markerId = useId();
 
@@ -47,6 +51,7 @@ defineExpose({ control: input });
           :aria-describedby="describedBy(control['aria-describedby'])"
           :placeholder="placeholder"
           :spellcheck="!code"
+          @change="emit('commit')"
         />
         <input
           v-else
@@ -61,6 +66,7 @@ defineExpose({ control: input });
           :placeholder="placeholder"
           :spellcheck="!code"
           :autocomplete="code ? 'off' : undefined"
+          @change="emit('commit')"
         />
       </span>
     </template>

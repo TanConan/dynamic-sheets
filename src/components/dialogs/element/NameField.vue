@@ -3,38 +3,32 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import TextField from "@/components/ui/TextField.vue";
-import { useElementProperty } from "@/composables/use-element-property";
+import { useDraft } from "@/composables/use-draft";
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
-import type { NamedElement } from "@/model/elements";
-import { isReservedName, isValidIdentifier, scriptError } from "@/script";
-import { useScriptStore } from "@/stores/script-store";
+import { isNameOptional, type NamedElement } from "@/model/elements";
+import { useDesignStore } from "@/stores/design-store";
 
 const props = defineProps<{
   element: NamedElement;
-  optional?: boolean;
 }>();
 
 const { t } = useI18n();
-const script = useScriptStore();
+const design = useDesignStore();
 const errorMessage = useScriptErrorMessage();
 
-const name = useElementProperty(() => props.element, "name");
+const { value: name, apply } = useDraft(
+  () => props.element.name,
+  (next) => design.renameVariable(props.element.id, next),
+);
+
+const optional = computed(() => isNameOptional(props.element));
 
 const error = computed(() => {
-  const value = name.value;
-  if (value === "") {
-    return props.optional ? undefined : t("elementDialog.nameRequired");
+  const problem = design.nameProblem(props.element, name.value);
+  if (problem === undefined) {
+    return undefined;
   }
-  if (!isValidIdentifier(value)) {
-    return errorMessage(scriptError("invalidName", { name: value }));
-  }
-  if (isReservedName(value)) {
-    return errorMessage(scriptError("reservedName", { name: value }));
-  }
-  if ((script.evaluation.variables.get(value)?.definitions.length ?? 0) > 1) {
-    return errorMessage(scriptError("duplicateDeclaration", { name: value }));
-  }
-  return undefined;
+  return problem === "required" ? t("elementDialog.nameRequired") : errorMessage(problem);
 });
 </script>
 
@@ -45,5 +39,6 @@ const error = computed(() => {
     :hint="optional ? t('elementDialog.optionalNameHint') : t('elementDialog.nameHint')"
     :error="error"
     code
+    @commit="apply"
   />
 </template>

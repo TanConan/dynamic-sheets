@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { createOption, type ElementOfType } from "@/model/elements";
 import { useSheetStore } from "@/stores/sheet-store";
 
 function firstPageId(store: ReturnType<typeof useSheetStore>) {
@@ -126,6 +127,22 @@ describe("sheet store", () => {
     expect(new Set(store.elements.map((element) => element.id)).size).toBe(4);
   });
 
+  it("gives duplicated options new ids", () => {
+    const store = useSheetStore();
+    const select = store.addElement(firstPageId(store), "select", { x: 0, y: 0 });
+    store.updateElement(select?.id ?? "", { options: [createOption("a", "A"), createOption("b", "B")] });
+
+    const [copyId] = store.duplicateElements([select?.id ?? ""]);
+    const original = store.findElement(select?.id ?? "");
+    const copy = store.findElement(copyId ?? "");
+    if (original?.type !== "select" || copy?.type !== "select") {
+      throw new Error("Select was not duplicated");
+    }
+
+    expect(copy.options.map((option) => option.key)).toEqual(["a", "b"]);
+    expect(copy.options.some((option) => original.options.some((candidate) => candidate.id === option.id))).toBe(false);
+  });
+
   it("adds a label left of an element, or above it when there is no room", () => {
     const store = useSheetStore();
     const pageId = firstPageId(store);
@@ -153,5 +170,50 @@ describe("sheet store", () => {
     store.setPageNameVisible(second.id, false);
     expect(store.findPage(second.id)).toMatchObject({ name: "Inventory", showName: false });
     expect(third.showName).toBe(true);
+  });
+
+  it("manages options and forgets the stored value of a removed option", () => {
+    const store = useSheetStore();
+    const select = store.addElement(firstPageId(store), "select", { x: 0, y: 0 });
+    const id = select?.id ?? "";
+    store.addOption(id, "First");
+    store.addOption(id, "Second");
+    const options = () => (store.findElement(id) as ElementOfType<"select">).options;
+    const [first, second] = options();
+    expect(options().map((option) => option.key)).toEqual(["option_1", "option_2"]);
+
+    store.moveOption(id, second?.id ?? "", 0);
+    store.setOptionLabel(id, first?.id ?? "", "Renamed");
+    expect(options().map((option) => [option.key, option.label])).toEqual([
+      ["option_2", "Second"],
+      ["option_1", "Renamed"],
+    ]);
+
+    store.setValue(id, "option_1");
+    store.setOptionKey(id, first?.id ?? "", "one");
+    expect(store.values[id]).toBe("one");
+    store.removeOption(id, first?.id ?? "");
+    expect(options().map((option) => option.key)).toEqual(["option_2"]);
+    expect(store.values).not.toHaveProperty(id);
+  });
+
+  it("renames references in every script field", () => {
+    const store = useSheetStore();
+    const pageId = firstPageId(store);
+    const label = store.addElement(pageId, "label", { x: 0, y: 0 });
+    const number = store.addElement(pageId, "number", { x: 0, y: 5 });
+    const select = store.addElement(pageId, "select", { x: 0, y: 10 });
+    const notes = store.addElement(pageId, "textarea", { x: 0, y: 15 });
+    store.updateElement(label?.id ?? "", { content: "Level ${level}" });
+    store.updateElement(number?.id ?? "", { min: "level", max: "${level * 2}", step: "1" });
+    store.updateElement(select?.id ?? "", { options: [createOption("a", "${level} A")] });
+    store.setValue(notes?.id ?? "", "@{hp = level * 8} @{rolls = 1; max: level}");
+
+    store.renameReferences({ kind: "variable", from: "level", to: "tier" });
+
+    expect(store.findElement(label?.id ?? "")).toMatchObject({ content: "Level ${tier}" });
+    expect(store.findElement(number?.id ?? "")).toMatchObject({ min: "tier", max: "${tier * 2}", step: "1" });
+    expect(store.findElement(select?.id ?? "")).toMatchObject({ options: [{ key: "a", label: "${tier} A" }] });
+    expect(store.values[notes?.id ?? ""]).toBe("@{hp = tier * 8} @{rolls = 1; max: tier}");
   });
 });

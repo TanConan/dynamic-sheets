@@ -166,13 +166,14 @@ Elements may overlap. Content that does not fit scrolls inside the element; in d
 | `textarea` | `name` (`""` = no variable) | raw content (template, `${}` and `@{}`) |
 | `number` | `name`, `min`, `max`, `step` (expression strings, defaults `0`, `20`, `1`), `stepButtons` (default `false`) | number |
 | `checkbox` | `name`, appearance (square or circle) | boolean |
-| `select` | `name`, `options: { key, label }[]` (`label` is a template) | selected key |
+| `select` | `name`, `options: { id, key, label }[]` (`label` is a template) | selected key |
 | `radio-group` | `name`, `options` (same model as `select`), orientation | selected key |
 
 - **Label** renders a real `<label for>`; clicking it focuses/toggles the target. It is positioned independently and does **not** move with its target.
 - **Number** renders a native `<select>` listing every value of the range; its picker has a maximum height and scrolls. Optional −/+ buttons (`stepButtons`, off by default) sit left and right of the value as an extra; they are hidden when the element is too narrow for them. Only absurdly large ranges (more than 1000 values) fall back to `<input type="number">` to keep the page responsive.
 - **Checkbox** is a native `<input type="checkbox">` styled via `appearance: none`.
 - `name` is required for number, checkbox, select and radio group, optional for textarea. New input elements get a unique default name (`number_1`, `checkbox_1`, `select_1`, `choice_1`, …) so they work right away.
+- Option keys are required and unique within their element; every option also has a stable `id`.
 - `min`/`max`/`step` are expressions evaluated with all variables (e.g. `strength * 2`), so ranges can depend on other inputs. Like in templates they may also be written as `${strength * 2}`. They must evaluate to numbers, `max >= min` and `step > 0`; otherwise the element has an error (shown by its error badge) and displays its current value without dropdown and buttons – the value itself is not marked with `?`.
 
 ### 4.3 Values and defaults
@@ -184,7 +185,7 @@ Elements may overlap. Content that does not fit scrolls inside the element; in d
 | Textarea | `""` |
 | Number | the evaluated `min` (`0` if `min` is invalid) |
 | Checkbox | `false` |
-| Select / radio group | the first option's key, or `""` without options; a stored key that no longer exists also falls back |
+| Select / radio group | the first option's key, or `""` without options; a stored key that no longer exists also falls back (removing an option also removes its stored value) |
 
 Number values are not clamped to their range in the data; ranges may depend on other variables, and a value outside the current range is kept as is.
 
@@ -246,6 +247,7 @@ All configuration happens in modal `<dialog>`s (styled as a bottom sheet on smal
 - On small viewports the bottom sheet grows with its content up to the bottom edge of the app header (CSS anchor positioning on the toolbar), never above it. Only the body scrolls; header and footer stay put. On open the dialog itself is focused, not its first button.
 - **Done applies, closing discards:** changes in the element configuration and the sheet settings are shown on the sheet right away (live preview, including errors), but only "Done" keeps them. Closing the dialog any other way (X, Escape, click outside) with changes asks "Discard changes?" – "Discard" restores the sheet as it was when the dialog opened, "Keep editing" returns to the dialog. Without changes the dialog simply closes. For a newly added element the dialog remembers the sheet from before the element was added, so discarding removes it again. "Delete" in the element dialog is applied immediately. The variables overview is read-only and closes without asking.
 - **Element configuration:** problems of the element, content and "label for" (text, label), variable name with validation (input elements, optional for textareas), min/max/step expressions (number), appearance (checkbox), options with key and label template, reorder and remove (select, radio group), orientation (radio group), text style, position and size in cells. "Delete" removes the element.
+- **Renaming:** variable names and option keys are applied when their field is left (or on Enter), and only when they are valid – while typing the field shows the problem, an invalid value snaps back to the stored one. A rename updates every reference: renaming a variable rewrites its identifiers in all expressions (texts, labels, option labels, min/max/step and textarea contents, including inline control options); renaming an option key updates the stored value and every `variable == "key"` / `!=` comparison with that variable. References are only rewritten while the old name has exactly one definition, so ambiguous names never steal references. Templates with syntax errors are only rewritten in their valid parts.
 - **Sheet settings:** size preset (A4, A5, US Letter, custom) and orientation, width/height in mm, grid cell size in mm, pages (reorder, add, remove – removing a page with elements asks first), palette colors. Page size and cell size apply when the field is left, so intermediate values while typing never squeeze the layout.
 - **Variables:** every variable with name, current value or error, and source. A button scrolls to its element: in design mode it selects it; in fill mode the element lights up briefly, and a variable declared inside a textarea opens the textarea's editor with the caret right after the declared value (`@{name = value|}`). The variable of a named textarea itself only lights up, like every other element.
 
@@ -284,7 +286,7 @@ Ctrl+C / Ctrl+V / Ctrl+D / Delete for elements. Copying goes through the system 
 ```
 
 - `values` is keyed by element id, so renaming a variable keeps its value.
-- All element and page ids must be unique within the file.
+- All element, page and option ids must be unique within the file.
 - Palette colors are `#rrggbb` hex values: `{ "light": "#…", "dark"?: "#…" }`.
 - Schemas, validation and inferred types are defined with **zod**. Loading runs a migration chain from the file's `version` to the current one, then validates.
 - File extension: `.sheet.json`.

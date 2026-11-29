@@ -1,14 +1,27 @@
 import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 
-import { defaultElementSizes, type ElementType, type SheetElement } from "@/model/elements";
+import {
+  defaultElementSizes,
+  isChoiceElement,
+  isNamedElement,
+  isNameOptional,
+  optionKeyProblem,
+  type ElementType,
+  type NamedElement,
+  type SheetElement,
+} from "@/model/elements";
 import { clampDelta, findFreeSpot, resizeRect, type Position, type Rect, type ResizeHandle } from "@/model/layout";
+import { isReservedName, isValidIdentifier, scriptError, type ScriptError } from "@/script";
 import { useEditorStore } from "@/stores/editor-store";
+import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
 export type Gesture =
   | { kind: "move"; pageId: string; elementIds: string[]; delta: Position; pointer: Position }
   | { kind: "resize"; pageId: string; elementId: string; handle: ResizeHandle; delta: Position; pointer: Position };
+
+export type NameProblem = "required" | ScriptError;
 
 export interface PageArea {
   pageId: string;
@@ -18,6 +31,7 @@ export interface PageArea {
 export const useDesignStore = defineStore("design", () => {
   const sheetStore = useSheetStore();
   const editor = useEditorStore();
+  const script = useScriptStore();
 
   const selectedIds = ref<string[]>([]);
   const gesture = ref<Gesture | null>(null);
@@ -166,6 +180,49 @@ export const useDesignStore = defineStore("design", () => {
     return label;
   }
 
+  function nameProblem(element: NamedElement, name: string): NameProblem | undefined {
+    if (name === "") {
+      return isNameOptional(element) ? undefined : "required";
+    }
+    if (!isValidIdentifier(name)) {
+      return scriptError("invalidName", { name });
+    }
+    if (isReservedName(name)) {
+      return scriptError("reservedName", { name });
+    }
+    return script.isNameTakenByOthers(name, element.id) ? scriptError("duplicateDeclaration", { name }) : undefined;
+  }
+
+  function renameVariable(elementId: string, name: string) {
+    const element = sheetStore.findElement(elementId);
+    if (element === undefined || !isNamedElement(element) || element.name === name || nameProblem(element, name) !== undefined) {
+      return;
+    }
+    const previous = element.name;
+    const updateReferences = previous !== "" && name !== "" && script.isUniquelyDefined(previous);
+    sheetStore.updateElement(elementId, { name });
+    if (updateReferences) {
+      sheetStore.renameReferences({ kind: "variable", from: previous, to: name });
+    }
+  }
+
+  function renameOptionKey(elementId: string, optionId: string, key: string) {
+    const element = sheetStore.findElement(elementId);
+    if (element === undefined || !isChoiceElement(element)) {
+      return;
+    }
+    const option = element.options.find((candidate) => candidate.id === optionId);
+    if (option === undefined || option.key === key || optionKeyProblem(element.options, optionId, key) !== undefined) {
+      return;
+    }
+    const previous = option.key;
+    const updateReferences = element.name !== "" && script.isUniquelyDefined(element.name);
+    sheetStore.setOptionKey(elementId, optionId, key);
+    if (updateReferences) {
+      sheetStore.renameReferences({ kind: "choice-key", variable: element.name, from: previous, to: key });
+    }
+  }
+
   return {
     selectedIds,
     selectedElements,
@@ -190,5 +247,8 @@ export const useDesignStore = defineStore("design", () => {
     addElement,
     addElementInAreas,
     addLabelFor,
+    nameProblem,
+    renameVariable,
+    renameOptionKey,
   };
 });

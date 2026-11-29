@@ -9,6 +9,7 @@ import {
   parseExpressionField,
   parseTemplate,
   renderTemplate,
+  scriptErrorKey,
   templateDeclarations,
   type RenderedPart,
   type Result,
@@ -121,7 +122,7 @@ export const useScriptStore = defineStore("script", () => {
     const errors = new Map<string, Map<string, ScriptError>>();
     const add = (elementId: string, error: ScriptError) => {
       const elementErrorMap = errors.get(elementId) ?? new Map<string, ScriptError>();
-      elementErrorMap.set(errorKey(error), error);
+      elementErrorMap.set(scriptErrorKey(error), error);
       errors.set(elementId, elementErrorMap);
     };
 
@@ -169,6 +170,18 @@ export const useScriptStore = defineStore("script", () => {
     return elementErrors.value.get(elementId) ?? [];
   }
 
+  function definitionsNamed(name: string) {
+    return evaluation.value.variables.get(name)?.definitions ?? [];
+  }
+
+  function isNameTakenByOthers(name: string, elementId: string) {
+    return definitionsNamed(name).some(({ origin }) => origin.kind !== "element" || origin.elementId !== elementId);
+  }
+
+  function isUniquelyDefined(name: string) {
+    return definitionsNamed(name).length === 1;
+  }
+
   function fieldErrorsOf(elementId: string): ElementFieldErrors {
     const fields = numberRangeFields.value.get(elementId);
     return {
@@ -193,6 +206,8 @@ export const useScriptStore = defineStore("script", () => {
     valueOf,
     errorsOf,
     fieldErrorsOf,
+    isNameTakenByOthers,
+    isUniquelyDefined,
   };
 });
 
@@ -292,8 +307,4 @@ function storedBoolean(values: Values, elementId: string) {
 
 function partErrors(parts: readonly RenderedPart[]) {
   return parts.flatMap((part) => (part.kind === "error" ? [part.error] : part.kind === "value" ? (part.errors ?? []) : []));
-}
-
-function errorKey(error: ScriptError) {
-  return JSON.stringify([error.code, error.params, error.span?.start, error.span?.end]);
 }

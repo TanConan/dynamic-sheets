@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
+import { scriptErrorKey } from "@/script";
 import { useScriptStore } from "@/stores/script-store";
 
 const props = defineProps<{
@@ -20,7 +21,7 @@ const errors = computed(() => script.errorsOf(props.elementId));
   <section v-if="errors.length > 0" class="element-problems" role="status">
     <h3 class="element-problems__title">{{ t("sheet.problems", errors.length) }}</h3>
     <ul class="element-problems__list">
-      <li v-for="(error, index) in errors" :key="index">{{ errorMessage(error) }}</li>
+      <li v-for="error in errors" :key="scriptErrorKey(error)">{{ errorMessage(error) }}</li>
     </ul>
   </section>
 </template>

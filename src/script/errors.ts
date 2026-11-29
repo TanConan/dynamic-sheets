@@ -54,6 +54,10 @@ export function scriptError<Code extends ScriptErrorCode>(code: Code, params: Sc
   return { code, params, span } as ScriptError;
 }
 
+export function scriptErrorKey(error: ScriptError) {
+  return JSON.stringify([error.code, error.params, error.span?.start, error.span?.end]);
+}
+
 export function raise<Code extends ScriptErrorCode>(code: Code, params: ScriptErrorParams[Code], span?: Span): never {
   throw new ScriptException(scriptError(code, params, span));
 }

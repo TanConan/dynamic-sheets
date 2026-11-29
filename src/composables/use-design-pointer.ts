@@ -212,7 +212,7 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
     }
     lastTap = undefined;
     setTimeout(() => {
-      if (dialogs.current === undefined) {
+      if (dialogs.current === null) {
         dialogs.open({ kind: "element", elementId: previous.elementId });
       }
     });

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { elementSchema } from "@/model/elements";
+import { elementSchema, type SheetElement } from "@/model/elements";
 
 export const SHEET_FORMAT = "dynamic-sheet";
 export const CURRENT_SHEET_VERSION = 1;
@@ -53,7 +53,7 @@ export const sheetSchema = z
   })
   .superRefine((sheet, context) => {
     const ids = new Set<string>();
-    const items = sheet.layout.pages.flatMap((page) => [page.id, ...page.elements.map((element) => element.id)]);
+    const items = sheet.layout.pages.flatMap((page) => [page.id, ...page.elements.flatMap(elementIds)]);
     for (const id of items) {
       if (ids.has(id)) {
         context.addIssue({ code: "custom", message: `Duplicate id "${id}"`, path: ["layout", "pages"] });
@@ -127,4 +127,8 @@ export function createSheet(firstPageName: string): Sheet {
     },
     values: {},
   };
+}
+
+function elementIds(element: SheetElement) {
+  return [element.id, ...("options" in element ? element.options.map((option) => option.id) : [])];
 }

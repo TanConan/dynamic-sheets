@@ -9,7 +9,9 @@
     "paste": "Paste",
     "cancel": "Cancel",
     "save": "Save",
-    "done": "Done"
+    "done": "Done",
+    "moveUp": "Move up",
+    "moveDown": "Move down"
   },
   "colorField": {
     "pasteFailed": "The clipboard does not contain a color"
@@ -53,7 +55,8 @@
     "sendToBack": "Send to back",
     "delete": "Delete",
     "sheetSettings": "Sheet settings…",
-    "overflow": "The content does not fit into the element"
+    "overflow": "The content does not fit into the element",
+    "deleteKey": "Del"
   },
   "elementDialog": {
     "content": "Content",
@@ -63,7 +66,7 @@
     "noTarget": "Nothing",
     "variable": "Variable",
     "name": "Name",
-    "nameHint": "Other elements use this name in expressions.",
+    "nameHint": "Other elements use this name in expressions. Renaming updates them.",
     "optionalNameHint": "Optional. With a name, other elements can use the rendered text.",
     "nameRequired": "A name is required",
     "min": "Minimum",
@@ -80,8 +83,6 @@
     "newOption": "Option {number}",
     "addOption": "Add option",
     "removeOption": "Remove option",
-    "moveUp": "Move up",
-    "moveDown": "Move down",
     "keyRequired": "A key is required",
     "duplicateKey": "This key is used twice",
     "orientation": "Orientation",
@@ -119,6 +120,7 @@
     "elementCount": "no elements | {n} element | {n} elements",
     "addPage": "Add page",
     "removePage": "Remove page",
+    "confirmRemovePageTitle": "Remove page?",
     "confirmRemovePage": "Remove this page and its element? | Remove this page and its {n} elements?",
     "colors": "Colors",
     "palette": {

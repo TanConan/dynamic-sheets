@@ -92,7 +92,7 @@ function remove() {
       </FieldGroup>
 
       <FieldGroup v-if="isNamedElement(element)" :legend="t('elementDialog.variable')">
-        <NameField :element="element" :optional="element.type === 'textarea'" />
+        <NameField :element="element" />
         <NumberRangeSettings v-if="element.type === 'number'" :element="element" />
         <ChoiceField v-if="element.type === 'checkbox'" v-model="appearance" :label="t('elementDialog.appearance')" :options="appearanceOptions" />
       </FieldGroup>

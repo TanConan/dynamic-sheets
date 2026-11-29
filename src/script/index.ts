@@ -6,6 +6,7 @@ export {
   type Expression,
   type Span,
   type UnaryOperator,
+  walkExpression,
 } from "@/script/ast";
 export {
   declarationChoiceKeys,
@@ -17,11 +18,12 @@ export {
   type NumberControlOption,
   type SelectChoice,
 } from "@/script/controls";
-export { failure, scriptError, success, type Result, type ScriptError, type ScriptErrorCode, type ScriptErrorParams } from "@/script/errors";
+export { failure, scriptError, scriptErrorKey, success, type Result, type ScriptError, type ScriptErrorCode, type ScriptErrorParams } from "@/script/errors";
 export { evaluateExpression, type Scope } from "@/script/evaluator";
 export { isReservedName, isValidIdentifier } from "@/script/identifiers";
 export { combineRange, evaluateNumber, evaluateRangeFields, rangeFieldErrors, type NumberRange, type RangeField } from "@/script/number-range";
 export { parseDeclaration, parseExpression } from "@/script/parser";
+export { renameInExpressionField, renameInTemplate, type Rename } from "@/script/rename";
 export {
   parseExpressionField,
   parseTemplate,
@@ -29,6 +31,7 @@ export {
   renderTemplateToString,
   templateDeclarations,
   templateDependencies,
+  templateExpressions,
   type RenderedPart,
   type Template,
   type TemplateOptions,

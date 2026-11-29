@@ -2,9 +2,11 @@ import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 
 import {
-  cloneElement,
+  copyElement,
   createElement,
+  createOption,
   defaultElementSizes,
+  isChoiceElement,
   isNamedElement,
   type ElementOfType,
   type ElementPatch,
@@ -12,11 +14,11 @@ import {
   type SheetElement,
 } from "@/model/elements";
 import { clampDelta, clampRect, gridSize, type Position, type Rect } from "@/model/layout";
-import { copyName } from "@/model/names";
+import { copyName, uniqueName } from "@/model/names";
 import { i18n } from "@/i18n";
 import { createPage, createSheet, type Page, type PageSize, type PaletteColor, type PaletteRole, type Sheet, type SheetValue } from "@/model/sheet";
 import { serializeSheet } from "@/model/sheet-file";
-import { sourceLiteral, type Span, type Value } from "@/script";
+import { renameInExpressionField, renameInTemplate, sourceLiteral, type Rename, type Span, type Value } from "@/script";
 
 export const useSheetStore = defineStore("sheet", () => {
   const sheet = ref<Sheet>(createSheet(defaultPageName(1)));
@@ -146,6 +148,93 @@ export const useSheetStore = defineStore("sheet", () => {
     }
   }
 
+  function choiceElement(elementId: string) {
+    const element = findElement(elementId);
+    return element !== undefined && isChoiceElement(element) ? element : undefined;
+  }
+
+  function addOption(elementId: string, label: string) {
+    const element = choiceElement(elementId);
+    if (element !== undefined) {
+      const key = uniqueName(
+        "option",
+        element.options.map((option) => option.key),
+      );
+      element.options.push(createOption(key, label));
+    }
+  }
+
+  function removeOption(elementId: string, optionId: string) {
+    const element = choiceElement(elementId);
+    const option = element?.options.find((candidate) => candidate.id === optionId);
+    if (element === undefined || option === undefined) {
+      return;
+    }
+    if (sheet.value.values[elementId] === option.key) {
+      delete sheet.value.values[elementId];
+    }
+    element.options = element.options.filter((candidate) => candidate.id !== optionId);
+  }
+
+  function moveOption(elementId: string, optionId: string, index: number) {
+    const element = choiceElement(elementId);
+    const option = element?.options.find((candidate) => candidate.id === optionId);
+    if (element === undefined || option === undefined) {
+      return;
+    }
+    element.options.splice(element.options.indexOf(option), 1);
+    element.options.splice(Math.min(Math.max(index, 0), element.options.length), 0, option);
+  }
+
+  function setOptionLabel(elementId: string, optionId: string, label: string) {
+    const option = choiceElement(elementId)?.options.find((candidate) => candidate.id === optionId);
+    if (option !== undefined) {
+      option.label = label;
+    }
+  }
+
+  function setOptionKey(elementId: string, optionId: string, key: string) {
+    const option = choiceElement(elementId)?.options.find((candidate) => candidate.id === optionId);
+    if (option === undefined) {
+      return;
+    }
+    if (sheet.value.values[elementId] === option.key) {
+      sheet.value.values[elementId] = key;
+    }
+    option.key = key;
+  }
+
+  function renameReferences(rename: Rename) {
+    for (const element of elements.value) {
+      switch (element.type) {
+        case "text":
+        case "label":
+          element.content = renameInTemplate(element.content, { allowDeclarations: false }, rename);
+          break;
+        case "number":
+          element.min = renameInExpressionField(element.min, rename);
+          element.max = renameInExpressionField(element.max, rename);
+          element.step = renameInExpressionField(element.step, rename);
+          break;
+        case "select":
+        case "radio-group":
+          for (const option of element.options) {
+            option.label = renameInTemplate(option.label, { allowDeclarations: false }, rename);
+          }
+          break;
+        case "textarea": {
+          const value = sheet.value.values[element.id];
+          if (typeof value === "string") {
+            sheet.value.values[element.id] = renameInTemplate(value, { allowDeclarations: true }, rename);
+          }
+          break;
+        }
+        case "checkbox":
+          break;
+      }
+    }
+  }
+
   function duplicateElements(elementIds: readonly string[]): string[] {
     const ids = new Set(elementIds);
     const copiedIds = new Map<string, string>();
@@ -157,8 +246,7 @@ export const useSheetStore = defineStore("sheet", () => {
       const offset = clampDelta(originals, { x: 1, y: 1 }, grid.value);
       let z = topZ(page);
       for (const original of originals) {
-        const copy = cloneElement(original);
-        copy.id = crypto.randomUUID();
+        const copy = copyElement(original);
         copy.x += offset.x;
         copy.y += offset.y;
         copy.z = ++z;
@@ -303,6 +391,12 @@ export const useSheetStore = defineStore("sheet", () => {
     addElement,
     replaceElement,
     updateElement,
+    addOption,
+    removeOption,
+    moveOption,
+    setOptionLabel,
+    setOptionKey,
+    renameReferences,
     duplicateElements,
     addLabelFor,
     removeElements,

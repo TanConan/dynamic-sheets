@@ -106,6 +106,19 @@ export function templateDeclarations(template: Template): Declaration[] {
   return template.parts.flatMap((part) => (part.kind === "declaration" ? [part.declaration] : []));
 }
 
+export function templateExpressions(template: Template): Expression[] {
+  return template.parts.flatMap((part) => {
+    if (part.kind === "expression") {
+      return [part.expression];
+    }
+    if (part.kind === "declaration") {
+      const { expression, options = [] } = part.declaration;
+      return [expression, ...options.flatMap((option) => (option.value === undefined ? [] : [option.value]))];
+    }
+    return [];
+  });
+}
+
 export function templateDependencies(template: Template): string[] {
   const dependencies = new Set<string>();
   for (const part of template.parts) {
