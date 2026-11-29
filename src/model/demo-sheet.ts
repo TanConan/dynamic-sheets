@@ -15,11 +15,25 @@ export function createDemoSheet(): Sheet {
     page.elements.push(element);
     return element;
   };
-  const style = (fontSize: number, fontWeight: "regular" | "bold" = "regular") => ({ fontSize, fontWeight, textAlign: "start" as const });
+  const style = (fontSize: number, fontWeight: "regular" | "bold" = "regular", textAlign: "start" | "center" | "end" = "start") => ({
+    fontSize,
+    fontWeight,
+    textAlign,
+  });
 
   add(firstPage, "text", { x: 2, y: 2, w: 38, h: 3, content: "Order form", style: style(20, "bold") });
 
-  const quantity = add(firstPage, "number", { x: 14, y: 7, w: 4, h: 2, name: "quantity", min: "1", max: "20", step: "1", style: style(11) });
+  const quantity = add(firstPage, "number", {
+    x: 14,
+    y: 7,
+    w: 4,
+    h: 2,
+    name: "quantity",
+    min: "1",
+    max: "20",
+    step: "1",
+    style: style(11, "regular", "center"),
+  });
   add(firstPage, "label", { x: 2, y: 7, w: 11, h: 2, content: "Quantity", for: quantity.id, style: style(11) });
 
   const unitPrice = add(firstPage, "number", {
@@ -32,7 +46,7 @@ export function createDemoSheet(): Sheet {
     max: "500",
     step: "5",
     stepButtons: true,
-    style: style(11),
+    style: style(11, "regular", "center"),
   });
   add(firstPage, "label", { x: 2, y: 10, w: 11, h: 2, content: "Unit price (EUR)", for: unitPrice.id, style: style(11) });
 

@@ -52,10 +52,12 @@ const value = computed(() => script.valueOf(props.element.id));
 
   &--vertical {
     flex-direction: column;
+    align-items: var(--text-align, start);
   }
 
   &--horizontal {
     flex-flow: row wrap;
+    justify-content: var(--text-align, start);
     align-items: center;
   }
 }

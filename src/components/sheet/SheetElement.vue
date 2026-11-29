@@ -52,6 +52,7 @@ const style = computed(() => {
           fontSize: `${element.style.fontSize}pt`,
           fontWeight: element.style.fontWeight === "bold" ? "bold" : "normal",
           textAlign: element.style.textAlign,
+          "--text-align": element.style.textAlign,
         }
       : {}),
   };

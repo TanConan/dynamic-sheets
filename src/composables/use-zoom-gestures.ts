@@ -1,5 +1,5 @@
 import { useEventListener } from "@vueuse/core";
-import { nextTick, type ShallowRef } from "vue";
+import { nextTick, ref, type ShallowRef } from "vue";
 
 import type { Position } from "@/model/layout";
 import { useEditorStore } from "@/stores/editor-store";
@@ -19,6 +19,9 @@ export function useZoomGestures(viewport: Readonly<ShallowRef<HTMLElement | null
   let correction: { anchor: ZoomAnchor; screen: Position } | undefined;
   let wheelAnchor: { anchor: ZoomAnchor; screen: Position; time: number } | undefined;
   let pinch: { distance: number; zoom: number; anchor: ZoomAnchor | undefined } | undefined;
+  let pendingPinch: { distance: number; midpoint: Position } | undefined;
+  let pinchFrame: number | undefined;
+  const pinching = ref(false);
 
   function anchorAt(screen: Position): ZoomAnchor | undefined {
     const pages = [...(content.value?.querySelectorAll<HTMLElement>("[data-page-id]") ?? [])];
@@ -113,6 +116,7 @@ export function useZoomGestures(viewport: Readonly<ShallowRef<HTMLElement | null
       const geometry = event.touches.length === 2 && !isModalOpen() ? touchGeometry(event.touches) : undefined;
       pinch =
         geometry === undefined || geometry.distance === 0 ? undefined : { distance: geometry.distance, zoom: editor.zoom, anchor: anchorAt(geometry.midpoint) };
+      pinching.value = pinch !== undefined;
     },
     { passive: true },
   );
@@ -121,24 +125,41 @@ export function useZoomGestures(viewport: Readonly<ShallowRef<HTMLElement | null
     window,
     "touchmove",
     (event: TouchEvent) => {
-      const start = pinch;
       const geometry = event.touches.length === 2 ? touchGeometry(event.touches) : undefined;
-      if (start === undefined || geometry === undefined) {
+      if (pinch === undefined || geometry === undefined) {
         return;
       }
       if (event.cancelable) {
         event.preventDefault();
       }
-      zoomKeeping(start.anchor, geometry.midpoint, () => editor.setZoom((start.zoom * geometry.distance) / start.distance));
+      pendingPinch = geometry;
+      pinchFrame ??= requestAnimationFrame(applyPendingPinch);
     },
     { passive: false },
   );
 
   useEventListener(window, ["touchend", "touchcancel"], (event: TouchEvent) => {
     if (event.touches.length < 2) {
+      applyPendingPinch();
       pinch = undefined;
+      pinching.value = false;
     }
   });
+
+  function applyPendingPinch() {
+    if (pinchFrame !== undefined) {
+      cancelAnimationFrame(pinchFrame);
+      pinchFrame = undefined;
+    }
+    const start = pinch;
+    const geometry = pendingPinch;
+    pendingPinch = undefined;
+    if (start !== undefined && geometry !== undefined) {
+      zoomKeeping(start.anchor, geometry.midpoint, () => editor.setZoom((start.zoom * geometry.distance) / start.distance));
+    }
+  }
+
+  return { pinching };
 }
 
 function touchGeometry(touches: TouchList) {

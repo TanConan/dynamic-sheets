@@ -50,6 +50,7 @@ const value = computed(() => String(script.valueOf(props.element.id) ?? ""));
   background: transparent;
   color: inherit;
   font: inherit;
+  text-align: inherit;
   cursor: pointer;
 
   &,
@@ -59,6 +60,10 @@ const value = computed(() => String(script.valueOf(props.element.id) ?? ""));
 
   &::picker-icon {
     color: var(--sheet-primary);
+  }
+
+  :deep(.select-button) {
+    justify-content: var(--text-align, start);
   }
 
   &::picker(select) {

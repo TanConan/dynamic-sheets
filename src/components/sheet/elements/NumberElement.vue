@@ -125,7 +125,7 @@ function step(direction: 1 | -1) {
 
 // Without a valid range there is nothing to choose from; the value is still shown (the error badge reports the range).
 .number-element__value {
-  @include flex(row, center, center);
+  @include flex(row, var(--text-align, center), center);
   flex: 1;
   min-width: 0;
 }
@@ -152,7 +152,7 @@ function step(direction: 1 | -1) {
   background: transparent;
   color: inherit;
   font: inherit;
-  text-align: center;
+  text-align: inherit;
 
   &:focus-visible {
     outline: none;
@@ -161,7 +161,7 @@ function step(direction: 1 | -1) {
 
 // All values are listed; the picker has a maximum height and scrolls.
 .number-element__select {
-  @include flex(row, center, center);
+  @include flex(row, var(--text-align, center), center);
   padding: 0 1mm;
   cursor: pointer;
 
@@ -175,7 +175,7 @@ function step(direction: 1 | -1) {
   }
 
   :deep(.select-button) {
-    justify-content: center;
+    justify-content: var(--text-align, center);
   }
 
   &::picker(select) {

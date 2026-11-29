@@ -37,6 +37,7 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
   let press: Press | undefined;
   let tap: { pointerId: number; target: Element; start: Position; time: number } | undefined;
   let lastTap: { elementId: string; point: Position; time: number } | undefined;
+  let suppressTapClick = false;
   const activePointers = new Set<number>();
 
   const isAdditive = (event: PointerEvent) => event.shiftKey || event.ctrlKey || event.metaKey;
@@ -52,6 +53,7 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
 
   function handlePointerDown(event: PointerEvent) {
     tap = undefined;
+    suppressTapClick = false;
     activePointers.add(event.pointerId);
     if (activePointers.size > 1) {
       handlePointerCancel();
@@ -211,6 +213,7 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
       return;
     }
     lastTap = undefined;
+    suppressTapClick = true;
     setTimeout(() => {
       if (dialogs.current === null) {
         dialogs.open({ kind: "element", elementId: previous.elementId });
@@ -237,6 +240,17 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
       detectDoubleTap(event, tapped ?? pressed);
     }
   });
+  useEventListener(
+    viewport,
+    "touchend",
+    (event: TouchEvent) => {
+      if (suppressTapClick && event.cancelable) {
+        event.preventDefault();
+      }
+      suppressTapClick = false;
+    },
+    { passive: false },
+  );
   useEventListener(viewport, "pointercancel", handlePointerCancel);
   useEventListener(window, ["pointerup", "pointercancel"], (event: PointerEvent) => activePointers.delete(event.pointerId));
   useEventListener(viewport, "lostpointercapture", (event: PointerEvent) => {
