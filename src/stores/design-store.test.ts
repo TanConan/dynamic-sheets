@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it } from "vitest";
 import { nextTick } from "vue";
 
-import { createOption, type ChoiceElement } from "@/model/elements";
+import { createElement, createOption, type ChoiceElement } from "@/model/elements";
 import { useDesignStore } from "@/stores/design-store";
 import { useEditorStore } from "@/stores/editor-store";
 import { useSheetStore } from "@/stores/sheet-store";
@@ -84,6 +84,35 @@ describe("design store", () => {
     design.duplicateSelection();
     expect(sheet.elements).toHaveLength(2);
     expect(design.selectedIds).toEqual([sheet.elements[1]?.id]);
+  });
+
+  it("pastes into the most visible page, at the copied position when it is in view", () => {
+    const { sheet, design, pageId } = setup();
+    const second = sheet.addPage();
+    const copied = { elements: [createElement("checkbox", { x: 20, y: 30 })], values: {} };
+    const areas = [
+      { pageId, area: { x: 0, y: 50, w: 42, h: 9 } },
+      { pageId: second.id, area: { x: 0, y: 0, w: 42, h: 40 } },
+    ];
+
+    design.paste(copied, { kind: "view", areas });
+    expect(design.selectedElements).toMatchObject([{ x: 20, y: 30 }]);
+    expect(sheet.findPageOfElement(design.selectedIds[0] ?? "")?.id).toBe(second.id);
+
+    design.paste(copied, { kind: "view", areas: [{ pageId, area: { x: 5, y: 2, w: 10, h: 10 } }] });
+    expect(design.selectedElements).toMatchObject([{ x: 5, y: 2 }]);
+
+    design.paste(copied, { kind: "cell", pageId, position: { x: 1, y: 1 } });
+    expect(design.selectedElements).toMatchObject([{ x: 1, y: 1 }]);
+  });
+
+  it("gives pasted elements names that no variable uses yet", () => {
+    const { sheet, design, pageId } = setup();
+    const textarea = sheet.addElement(pageId, "textarea", { x: 0, y: 0 });
+    sheet.setValue(textarea?.id ?? "", "@{amount = 1}");
+
+    design.paste({ elements: [{ ...createElement("number", { x: 0, y: 20 }), name: "amount" }], values: {} }, { kind: "view", areas: [] });
+    expect(design.selectedElements).toMatchObject([{ name: "amount_2" }]);
   });
 
   it("clears the selection when switching to fill mode", async () => {

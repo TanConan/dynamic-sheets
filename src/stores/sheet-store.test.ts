@@ -1,7 +1,8 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { createOption, type ElementOfType } from "@/model/elements";
+import { copiedElements } from "@/model/clipboard";
+import { cloneElement, createElement, createOption, type ElementOfType } from "@/model/elements";
 import { useSheetStore } from "@/stores/sheet-store";
 
 function firstPageId(store: ReturnType<typeof useSheetStore>) {
@@ -125,6 +126,105 @@ describe("sheet store", () => {
     expect(inputCopy).toMatchObject({ type: "number", name: "number_2", x: 11, y: 6 });
     expect(labelCopy).toMatchObject({ type: "label", for: inputCopy?.id, x: 5, y: 6 });
     expect(new Set(store.elements.map((element) => element.id)).size).toBe(4);
+
+    const [secondCopy] = store.duplicateElements([input.id]).map((id) => store.findElement(id));
+    expect(secondCopy).toMatchObject({ x: 12, y: 7 });
+  });
+
+  it("points references inside duplicated elements to the renamed copies", () => {
+    const store = useSheetStore();
+    const pageId = firstPageId(store);
+    const input = store.addElement(pageId, "number", { x: 0, y: 0 });
+    const other = store.addElement(pageId, "number", { x: 0, y: 4 });
+    const text = store.addElement(pageId, "text", { x: 10, y: 0 });
+    store.updateElement(text?.id ?? "", { content: "${number_1 * number_2}" });
+    store.updateElement(input?.id ?? "", { max: "number_2 + number_1" });
+
+    const copies = store.duplicateElements([input?.id ?? "", text?.id ?? ""]).map((id) => store.findElement(id));
+
+    expect(copies).toMatchObject([{ name: "number_3", max: "number_2 + number_3" }, { content: "${number_3 * number_2}" }]);
+    expect(store.findElement(text?.id ?? "")).toMatchObject({ content: "${number_1 * number_2}" });
+    expect(other).toBeDefined();
+  });
+
+  it("pastes elements on top with new ids, unique names and their values", () => {
+    const store = useSheetStore();
+    const pageId = firstPageId(store);
+    const input = store.addElement(pageId, "number", { x: 10, y: 5 });
+    const label = store.addLabelFor(input?.id ?? "");
+    store.setValue(input?.id ?? "", 4);
+    const copied = [label?.id, input?.id].flatMap((id) => {
+      const element = store.findElement(id ?? "");
+      return element === undefined ? [] : [cloneElement(element)];
+    });
+
+    const pasted = store.pasteElements(pageId, copiedElements(copied, store.values)).map((id) => store.findElement(id));
+
+    expect(pasted).toMatchObject([
+      { type: "number", name: "number_2", x: 11, y: 6, z: 2 },
+      { type: "label", x: 5, y: 6, z: 3 },
+    ]);
+    expect(pasted[1]).toMatchObject({ for: pasted[0]?.id, content: "number_1" });
+    expect(store.values[pasted[0]?.id ?? ""]).toBe(4);
+
+    const again = store.pasteElements(pageId, { elements: copied, values: {} }).map((id) => store.findElement(id));
+    expect(again).toMatchObject([
+      { name: "number_3", x: 12, y: 7 },
+      { x: 6, y: 7 },
+    ]);
+  });
+
+  it("pastes a group with its top-left corner at a cell and inside the grid", () => {
+    const store = useSheetStore();
+    const pageId = firstPageId(store);
+    const elements = [createElement("checkbox", { x: 4, y: 4 }), createElement("checkbox", { x: 8, y: 6 })];
+
+    expect(store.pasteElements(pageId, { elements, values: {} }, { x: 0, y: 1 }).map((id) => store.findElement(id))).toMatchObject([
+      { x: 0, y: 1 },
+      { x: 4, y: 3 },
+    ]);
+    expect(store.pasteElements(pageId, { elements, values: {} }, { x: 40, y: 0 }).map((id) => store.findElement(id))).toMatchObject([
+      { x: 37, y: 0 },
+      { x: 41, y: 2 },
+    ]);
+  });
+
+  it("keeps pasted labels pointing to existing elements and drops unknown targets", () => {
+    const store = useSheetStore();
+    const pageId = firstPageId(store);
+    const input = store.addElement(pageId, "checkbox", { x: 10, y: 0 });
+    const label = createElement("label", { x: 0, y: 0 });
+
+    const [kept, dropped] = store
+      .pasteElements(pageId, {
+        elements: [
+          { ...label, for: input?.id ?? null },
+          { ...label, id: "other", for: "missing" },
+        ],
+        values: {},
+      })
+      .map((id) => store.findElement(id));
+
+    expect(kept).toMatchObject({ for: input?.id });
+    expect(dropped).toMatchObject({ for: null });
+  });
+
+  it("duplicates values and renames the declarations of copied textareas", () => {
+    const store = useSheetStore();
+    const pageId = firstPageId(store);
+    const notes = store.addElement(pageId, "textarea", { x: 0, y: 0 });
+    const check = store.addElement(pageId, "checkbox", { x: 10, y: 0 });
+    const text = store.addElement(pageId, "text", { x: 20, y: 0 });
+    store.setValue(notes?.id ?? "", "@{damage = 3} ${damage + other}");
+    store.setValue(check?.id ?? "", true);
+    store.updateElement(text?.id ?? "", { content: "${damage}" });
+
+    const [notesCopy, checkCopy, textCopy] = store.duplicateElements([notes?.id ?? "", check?.id ?? "", text?.id ?? ""], ["damage", "other", "checkbox_1"]);
+
+    expect(store.values[notesCopy ?? ""]).toBe("@{damage_2 = 3} ${damage_2 + other}");
+    expect(store.values[checkCopy ?? ""]).toBe(true);
+    expect(store.findElement(textCopy ?? "")).toMatchObject({ content: "${damage_2}" });
+    expect(store.values[notes?.id ?? ""]).toBe("@{damage = 3} ${damage + other}");
   });
 
   it("gives duplicated options new ids", () => {

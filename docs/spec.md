@@ -215,7 +215,7 @@ Dropdowns (select and number elements, inline controls, dialog fields) are not n
 
 ### 6.1 Toolbar
 
-Sheet name, mode switch (Design/Fill), add element (design mode), undo/redo, save status, open/save, sheet settings, variables, app settings, zoom. On phones the toolbar has two rows: name and zoom on top, mode and actions below.
+Sheet name, mode switch (Design/Fill), add element (design mode), undo/redo, save status, open/save, sheet settings, variables, app settings, zoom. On phones the toolbar has two rows: name, undo/redo and zoom on top, mode and actions below. The sheet name is applied when its field is left (or on Enter), so renaming is one undo step.
 
 ### 6.2 Adding elements
 
@@ -237,10 +237,10 @@ The **Add** button opens a popover with the element types. The new element is pl
 
 Opened by right click or long press (~500 ms). Built with `popover` and CSS anchor positioning.
 
-- On an element (right click selects it first): Configure…, Add label (input elements), Duplicate, Bring to front, Send to back, Delete. Actions apply to the whole selection where it makes sense; Configure… needs a single element.
-- On empty space: Add element ▸ (placed at the clicked cell), Paste (phase 6), Sheet settings…
+- On an element (right click selects it first): Configure…, Add label (input elements), Cut, Copy, Duplicate, Bring to front, Send to back, Delete. Actions apply to the whole selection where it makes sense; Configure… needs a single element.
+- On empty space: Add element ▸ (placed at the clicked cell), Paste (placed at the clicked cell), Sheet settings…
 - Add element menus (toolbar and context menu) group the types under headings: **Static** (text, label – content is fixed and only edited in design mode) and **Fillable** (textarea and the input elements – their values are filled in).
-- **Duplicate** copies the layout, not the filled-in values, one cell down and right; variable names get a `_2` (`_3`, …) suffix and labels duplicated together with their target point to the copy.
+- **Duplicate** copies the elements together with their filled-in values (the copy looks like the original), one cell down and right – further while that spot is taken by an element of the same size, like pasting; variable names get a `_2` (`_3`, …) suffix when they are taken (by any variable, including declarations in textareas). The same goes for `@{}` declarations inside copied textareas (`@{damage = 3}` becomes `@{damage_2 = 3}`). References between the duplicated elements follow the renames (duplicating `a` and a text with `${a * 2}` gives `a_2` and `${a_2 * 2}`); references to variables that were not duplicated stay. Labels duplicated together with their target point to the copy.
 - **Add label** places a label left of the element (or above it when there is no room), pre-filled with the variable name, selects it and opens its configuration dialog.
 
 ### 6.5 Dialogs
@@ -257,11 +257,24 @@ All configuration happens in modal `<dialog>`s (styled as a bottom sheet on smal
 
 ### 6.6 Undo/redo
 
-One timeline for everything – a dialog session that ends with "Done" is a single step – layout changes and value changes alike, independent of the current mode. Undoing never switches the mode (in fill mode one may see an element move back). Snapshot based, ~100 steps. Ctrl+Z / Ctrl+Shift+Z and toolbar buttons.
+One timeline for everything – a dialog session that ends with "Done" is a single step – layout changes and value changes alike, independent of the current mode. Undoing never switches the mode (in fill mode one may see an element move back). Snapshot based, 100 steps: every user action commits a step explicitly when it is finished, so what belongs to one action is one step no matter how long it takes.
+
+- Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z and Ctrl+Y redo; the toolbar has buttons for both. Inside text fields (including the textarea editor) the shortcuts keep their native meaning for the text.
+- A step is recorded after every change: all changes made by one action form one step (a drag, a paste, a textarea edit, a toggled checkbox). While an editing dialog is open nothing is recorded; "Done" records the whole session as one step, discarding records nothing.
+- Undoing while the textarea editor is open applies the edit first, then undoes it.
+- A new change after undoing drops the steps that could be redone. Opening another sheet starts a new timeline.
 
 ### 6.7 Clipboard and shortcuts
 
-Ctrl+C / Ctrl+V / Ctrl+D / Delete for elements. Copying goes through the system clipboard as JSON, so elements can be pasted into other sheets. On paste, conflicting variable names get a `_2` (`_3`, …) suffix.
+Ctrl/Cmd+C, X, V, D and Delete for elements in design mode; the context menu offers the same actions (on phones it is the only way).
+
+- Copying writes the selected elements and their filled-in values to the system clipboard as JSON (`{ "format": "dynamic-sheet-elements", "version": 1, "elements": [...], "values": { "<elementId>": … } }`), so they can be pasted into other sheets. Cut copies and then deletes.
+- Pasting creates new elements like Duplicate does: new ids, values carried over, `_2` suffixes for taken names (element names and textarea declarations), references inside the pasted group follow the renames, labels pasted together with their target point to the copy. A label whose target is not part of the paste keeps it if that element exists in the sheet, otherwise it points to nothing. Pasted elements are placed on top and selected; text that is not a list of elements is ignored.
+- **Placement** (the group keeps its arrangement and stays inside the page):
+  - From the context menu: the group's top-left corner at the clicked cell.
+  - Ctrl+V with the mouse over a page: the group's top-left corner at the cell under the mouse.
+  - Otherwise: on the most visible page at the copied position. If elements of the same size already sit exactly there (the originals), the group moves one cell down and right until the spot is free, so pasting repeatedly cascades. If the copied position is not in view, the group goes to the top-left of the visible area.
+- Ctrl+V uses the browser's `paste` event, which needs no permission. The context menu reads the clipboard with `navigator.clipboard.readText()`; the browser may ask for permission (Chrome) or show its own paste button (Safari).
 
 ## 7. Theming
 
@@ -354,10 +367,10 @@ src/
 |---|---|---|
 | `sheet` | the document: layout, pages, elements, palette, values; mutations only; serializable | as the sheet file |
 | `script` | evaluation of the sheet: variables, values, errors, dependency graph (derived) | no |
-| `editor` | mode, zoom, inline-edit state, clipboard | no |
-| `design` | selection, move/resize gestures with preview, design actions (add, duplicate, restack, delete) | no |
+| `editor` | mode, zoom, inline-edit state, fill actions (values, sheet name) | no |
+| `design` | selection, move/resize gestures with preview, design actions (add, duplicate, paste, restack, delete) | no |
 | `dialog` | which dialog is open | no |
-| `history` | undo/redo timeline | no |
+| `history` | undo/redo timeline; the actions of `design`, `editor` and `dialog` commit its steps | no |
 | `persistence` | current location, save status, autosave, draft | draft in IndexedDB |
 | `google-auth` | token and sign-in state | no |
 | `recent` | recently opened sheets | yes |
@@ -382,7 +395,7 @@ All user-visible text goes through `vue-i18n` keys. Locale files live in `src/i1
 | 3 | UI component library | done |
 | 4 | Rendering and fill mode | done |
 | 5 | Design mode, including the sheet settings dialog where the user sets page size and the **grid cell size** (default 5 mm, freely adjustable) | done |
-| 6 | History and clipboard | open |
+| 6 | History and clipboard | done |
 | 7 | Local persistence (draft, browser, disk, recent, autosave) | open |
 | 8 | Theming | open |
 | 9 | Google Drive | open |

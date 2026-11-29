@@ -5,15 +5,15 @@ import { renderedPartsToText } from "@/components/sheet/rendered-parts";
 import { controlId } from "@/components/sheet/sheet-ids";
 import { useElementLabels } from "@/composables/use-element-labels";
 import type { ElementOfType } from "@/model/elements";
+import { useEditorStore } from "@/stores/editor-store";
 import { useScriptStore } from "@/stores/script-store";
-import { useSheetStore } from "@/stores/sheet-store";
 
 const props = defineProps<{
   element: ElementOfType<"radio-group">;
 }>();
 
+const editor = useEditorStore();
 const script = useScriptStore();
-const sheetStore = useSheetStore();
 const { labelIds, fallbackName } = useElementLabels(() => props.element);
 
 const labels = computed(() => script.optionLabelsOf(props.element.id).map(renderedPartsToText));
@@ -35,7 +35,7 @@ const value = computed(() => script.valueOf(props.element.id));
         :name="controlId(element.id)"
         :value="option.key"
         :checked="value === option.key"
-        @change="sheetStore.setValue(element.id, option.key)"
+        @change="editor.setValue(element.id, option.key)"
       />
       <span>{{ labels[index] }}</span>
     </label>

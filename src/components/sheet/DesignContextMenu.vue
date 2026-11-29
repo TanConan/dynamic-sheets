@@ -8,15 +8,19 @@ import MenuItem from "@/components/ui/MenuItem.vue";
 import MenuSeparator from "@/components/ui/MenuSeparator.vue";
 import MenuSubmenu from "@/components/ui/MenuSubmenu.vue";
 import { useAddElement } from "@/composables/use-add-element";
+import { useElementClipboard } from "@/composables/use-element-clipboard";
 import { elementTypeGroups, isNamedElement, type ElementType } from "@/model/elements";
 import type { Position } from "@/model/layout";
 import { useDesignStore } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import IconBringToFront from "~icons/lucide/bring-to-front";
+import IconClipboardPaste from "~icons/lucide/clipboard-paste";
 import IconCopy from "~icons/lucide/copy";
+import IconCopyPlus from "~icons/lucide/copy-plus";
 import IconFileCog from "~icons/lucide/file-cog";
 import IconPlus from "~icons/lucide/plus";
+import IconScissors from "~icons/lucide/scissors";
 import IconSendToBack from "~icons/lucide/send-to-back";
 import IconSlidersHorizontal from "~icons/lucide/sliders-horizontal";
 import IconTag from "~icons/lucide/tag";
@@ -33,6 +37,7 @@ const design = useDesignStore();
 const dialogs = useDialogStore();
 const sheetStore = useSheetStore();
 const { addAt, addInView } = useAddElement();
+const clipboard = useElementClipboard();
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 const commandKey = isMac ? "⌘" : "Ctrl+";
@@ -58,6 +63,15 @@ function addLabel() {
   }
 }
 
+function paste() {
+  const { target } = props;
+  void clipboard.pasteFromClipboard(
+    target.kind === "space" && target.pageId !== undefined && target.position !== undefined
+      ? { kind: "cell", pageId: target.pageId, position: target.position }
+      : undefined,
+  );
+}
+
 function addElement(type: ElementType) {
   const { target } = props;
   if (target.kind === "space" && target.pageId !== undefined && target.position !== undefined) {
@@ -73,7 +87,10 @@ function addElement(type: ElementType) {
     <MenuItem :icon="IconSlidersHorizontal" :disabled="single === undefined" shortcut="↵" @select="configure">{{ t("design.configure") }}</MenuItem>
     <MenuItem v-if="labelTarget" :icon="IconTag" @select="addLabel">{{ t("design.addLabel") }}</MenuItem>
     <MenuSeparator />
-    <MenuItem :icon="IconCopy" :shortcut="`${commandKey}D`" @select="design.duplicateSelection">{{ t("design.duplicate") }}</MenuItem>
+    <MenuItem :icon="IconScissors" :shortcut="`${commandKey}X`" @select="clipboard.cutSelection">{{ t("design.cut") }}</MenuItem>
+    <MenuItem :icon="IconCopy" :shortcut="`${commandKey}C`" @select="clipboard.copySelection">{{ t("design.copy") }}</MenuItem>
+    <MenuItem :icon="IconCopyPlus" :shortcut="`${commandKey}D`" @select="design.duplicateSelection">{{ t("design.duplicate") }}</MenuItem>
+    <MenuSeparator />
     <MenuItem :icon="IconBringToFront" @select="design.bringSelectionToFront">{{ t("design.bringToFront") }}</MenuItem>
     <MenuItem :icon="IconSendToBack" @select="design.sendSelectionToBack">{{ t("design.sendToBack") }}</MenuItem>
     <MenuSeparator />
@@ -87,6 +104,7 @@ function addElement(type: ElementType) {
         </MenuItem>
       </MenuGroup>
     </MenuSubmenu>
+    <MenuItem :icon="IconClipboardPaste" :shortcut="`${commandKey}V`" @select="paste">{{ t("design.paste") }}</MenuItem>
     <MenuSeparator />
     <MenuItem :icon="IconFileCog" @select="dialogs.open({ kind: 'sheet-settings' })">{{ t("design.sheetSettings") }}</MenuItem>
   </template>

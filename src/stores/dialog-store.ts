@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { ref, watch } from "vue";
 
+import { useHistoryStore } from "@/stores/history-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
 export type DialogRequest = { kind: "element"; elementId: string } | { kind: "sheet-settings" } | { kind: "variables" };
@@ -11,6 +12,7 @@ const EDITING_DIALOGS: readonly DialogKind[] = ["element", "sheet-settings"];
 
 export const useDialogStore = defineStore("dialog", () => {
   const sheetStore = useSheetStore();
+  const history = useHistoryStore();
 
   const current = ref<DialogRequest | null>(null);
   const confirmingDiscard = ref(false);
@@ -26,6 +28,7 @@ export const useDialogStore = defineStore("dialog", () => {
     current.value = null;
     confirmingDiscard.value = false;
     saved = undefined;
+    history.commit();
   }
 
   function hasChanges() {

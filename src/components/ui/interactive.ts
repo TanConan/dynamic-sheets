@@ -9,3 +9,10 @@ export function preventLabelActivation(event: MouseEvent) {
     event.preventDefault();
   }
 }
+
+const TEXT_ENTRY_CONTROLS =
+  "textarea, [contenteditable], input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='button'], [type='submit'], [type='reset'], [type='file'])";
+
+export function ignoresEditorShortcuts(target: EventTarget | null) {
+  return target instanceof Element && target.closest(`${TEXT_ENTRY_CONTROLS}, [popover]`) !== null;
+}

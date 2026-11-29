@@ -2,6 +2,9 @@ import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 
 import type { ElementOfType, SheetElement } from "@/model/elements";
+import type { SheetValue } from "@/model/sheet";
+import type { Span, Value } from "@/script";
+import { useHistoryStore } from "@/stores/history-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
 export type EditorMode = "design" | "fill";
@@ -20,6 +23,7 @@ const ZOOM_TOLERANCE = 0.001;
 
 export const useEditorStore = defineStore("editor", () => {
   const sheetStore = useSheetStore();
+  const history = useHistoryStore();
 
   const mode = ref<EditorMode>("design");
 
@@ -115,9 +119,25 @@ export const useEditorStore = defineStore("editor", () => {
     const { elementId, draft } = editing.value;
     if (draft !== storedText(elementId)) {
       sheetStore.setValue(elementId, draft);
+      history.commit();
     }
     editing.value = null;
     restoreZoomBeforeEditing();
+  }
+
+  function setValue(elementId: string, value: SheetValue) {
+    sheetStore.setValue(elementId, value);
+    history.commit();
+  }
+
+  function replaceInValue(elementId: string, span: Span, value: Value) {
+    sheetStore.replaceInValue(elementId, span, value);
+    history.commit();
+  }
+
+  function renameSheet(name: string) {
+    sheetStore.rename(name);
+    history.commit();
   }
 
   function restoreZoomBeforeEditing() {
@@ -168,6 +188,9 @@ export const useEditorStore = defineStore("editor", () => {
     caretOf,
     updateDraft,
     finishEditing,
+    setValue,
+    replaceInValue,
+    renameSheet,
     openProblems,
     toggleProblems,
     closeProblems,

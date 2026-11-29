@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { renameInExpressionField, renameInTemplate, type Rename } from "@/script/rename";
+import { declaredNames, renameInExpressionField, renameInTemplate, type Rename } from "@/script/rename";
 
 const plain = { allowDeclarations: false };
 const withDeclarations = { allowDeclarations: true };
@@ -32,6 +32,31 @@ describe("renaming variables", () => {
     expect(renameInExpressionField("strength * 2", rename)).toBe("power * 2");
     expect(renameInExpressionField("${max(strength, 1)}", rename)).toBe("${max(power, 1)}");
     expect(renameInExpressionField("strength +", rename)).toBe("strength +");
+  });
+});
+
+describe("renaming several variables at once", () => {
+  it("renames all names in one pass, so a new name is never renamed again", () => {
+    const rename: Rename = {
+      kind: "variables",
+      names: new Map([
+        ["a", "a_2"],
+        ["a_2", "a_3"],
+      ]),
+    };
+    expect(renameInTemplate("${a + a_2 + b}", plain, rename)).toBe("${a_2 + a_3 + b}");
+    expect(renameInExpressionField("a * 2", rename)).toBe("a_2 * 2");
+  });
+
+  it("renames the declared names too", () => {
+    const rename: Rename = { kind: "variables", names: new Map([["damage", "damage_2"]]) };
+    expect(renameInTemplate("@{damage = 3} ${damage * 2} @{other = damage}", withDeclarations, rename)).toBe(
+      "@{damage_2 = 3} ${damage_2 * 2} @{other = damage_2}",
+    );
+  });
+
+  it("lists the names a template declares", () => {
+    expect(declaredNames("@{damage = 3} ${damage} @{rolls = 1; max: 6} @{broken =}")).toEqual(["damage", "rolls"]);
   });
 });
 

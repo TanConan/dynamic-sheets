@@ -4,15 +4,15 @@ import { computed } from "vue";
 import { controlId } from "@/components/sheet/sheet-ids";
 import { useElementLabels } from "@/composables/use-element-labels";
 import type { ElementOfType } from "@/model/elements";
+import { useEditorStore } from "@/stores/editor-store";
 import { useScriptStore } from "@/stores/script-store";
-import { useSheetStore } from "@/stores/sheet-store";
 
 const props = defineProps<{
   element: ElementOfType<"checkbox">;
 }>();
 
+const editor = useEditorStore();
 const script = useScriptStore();
-const sheetStore = useSheetStore();
 const { fallbackName } = useElementLabels(() => props.element);
 
 const checked = computed(() => script.valueOf(props.element.id) === true);
@@ -27,7 +27,7 @@ const checked = computed(() => script.valueOf(props.element.id) === true);
       :class="`checkbox-element__input--${element.appearance}`"
       :checked="checked"
       :aria-label="fallbackName"
-      @change="sheetStore.setValue(element.id, ($event.target as HTMLInputElement).checked)"
+      @change="editor.setValue(element.id, ($event.target as HTMLInputElement).checked)"
     />
   </div>
 </template>

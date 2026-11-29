@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 
+import type { CopiedElements } from "@/model/clipboard";
 import {
   defaultElementSizes,
   isChoiceElement,
@@ -14,6 +15,7 @@ import {
 import { clampDelta, findFreeSpot, resizeRect, type Position, type Rect, type ResizeHandle } from "@/model/layout";
 import { isReservedName, isValidIdentifier, scriptError, type ScriptError } from "@/script";
 import { useEditorStore } from "@/stores/editor-store";
+import { useHistoryStore } from "@/stores/history-store";
 import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
@@ -28,10 +30,13 @@ export interface PageArea {
   area: Rect;
 }
 
+export type PasteTarget = { kind: "cell"; pageId: string; position: Position } | { kind: "view"; areas: readonly PageArea[] };
+
 export const useDesignStore = defineStore("design", () => {
   const sheetStore = useSheetStore();
   const editor = useEditorStore();
   const script = useScriptStore();
+  const history = useHistoryStore();
 
   const selectedIds = ref<string[]>([]);
   const gesture = ref<Gesture | null>(null);
@@ -113,6 +118,7 @@ export const useDesignStore = defineStore("design", () => {
         sheetStore.resizeElement(element.id, resizeRect(element, current.handle, current.delta, sheetStore.grid));
       }
     }
+    history.commit();
   }
 
   function cancelGesture() {
@@ -132,22 +138,62 @@ export const useDesignStore = defineStore("design", () => {
 
   function moveSelection(delta: Position) {
     sheetStore.moveElements(selectedIds.value, delta);
+    history.commit();
   }
 
   function removeSelection() {
-    sheetStore.removeElements(selectedIds.value);
+    removeElements(selectedIds.value);
+  }
+
+  function removeElements(elementIds: readonly string[]) {
+    sheetStore.removeElements(elementIds);
+    history.commit();
   }
 
   function duplicateSelection() {
-    setSelection(sheetStore.duplicateElements(selectedIds.value));
+    setSelection(sheetStore.duplicateElements(selectedIds.value, variableNames()));
+    history.commit();
+  }
+
+  function paste(copied: CopiedElements, target: PasteTarget) {
+    const placement = pastePlacement(copied.elements, target);
+    if (placement !== undefined) {
+      setSelection(sheetStore.pasteElements(placement.pageId, copied, placement.position, variableNames()));
+      history.commit();
+    }
+  }
+
+  function pastePlacement(elements: readonly SheetElement[], target: PasteTarget): { pageId: string; position?: Position } | undefined {
+    if (target.kind === "cell") {
+      return target;
+    }
+    const visible = target.areas.reduce<PageArea | undefined>(
+      (largest, candidate) => (largest === undefined || candidate.area.w * candidate.area.h > largest.area.w * largest.area.h ? candidate : largest),
+      undefined,
+    );
+    if (visible === undefined) {
+      const pageId = sheetStore.pages[0]?.id;
+      return pageId === undefined ? undefined : { pageId };
+    }
+    const { area } = visible;
+    const fitsInView = elements.every(
+      (element) => element.x >= area.x && element.y >= area.y && element.x + element.w <= area.x + area.w && element.y + element.h <= area.y + area.h,
+    );
+    return fitsInView ? { pageId: visible.pageId } : { pageId: visible.pageId, position: { x: area.x, y: area.y } };
+  }
+
+  function variableNames() {
+    return script.variables.map((variable) => variable.name);
   }
 
   function bringSelectionToFront() {
     sheetStore.bringToFront(selectedIds.value);
+    history.commit();
   }
 
   function sendSelectionToBack() {
     sheetStore.sendToBack(selectedIds.value);
+    history.commit();
   }
 
   function addElement(type: ElementType, pageId: string, position: Position) {
@@ -241,7 +287,9 @@ export const useDesignStore = defineStore("design", () => {
     rectOf,
     moveSelection,
     removeSelection,
+    removeElements,
     duplicateSelection,
+    paste,
     bringSelectionToFront,
     sendSelectionToBack,
     addElement,

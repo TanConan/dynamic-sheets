@@ -9,8 +9,8 @@ import { useNumberChoices } from "@/composables/use-number-choices";
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
 import type { ElementOfType } from "@/model/elements";
 import { formatValue } from "@/script";
+import { useEditorStore } from "@/stores/editor-store";
 import { useScriptStore } from "@/stores/script-store";
-import { useSheetStore } from "@/stores/sheet-store";
 import IconMinus from "~icons/lucide/minus";
 import IconPlus from "~icons/lucide/plus";
 
@@ -19,8 +19,8 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const editor = useEditorStore();
 const script = useScriptStore();
-const sheetStore = useSheetStore();
 const errorMessage = useScriptErrorMessage();
 const { fallbackName } = useElementLabels(() => props.element);
 
@@ -32,7 +32,7 @@ const value = computed(() => {
 
 const { options, set, commitInput, step } = useNumberChoices(
   () => ({ value: value.value, range: range.value?.ok ? range.value.value : undefined }),
-  (next) => sheetStore.setValue(props.element.id, next),
+  (next) => editor.setValue(props.element.id, next),
 );
 
 const listOptions = computed(() => options.value?.map((option) => ({ value: String(option), label: formatValue(option) })));

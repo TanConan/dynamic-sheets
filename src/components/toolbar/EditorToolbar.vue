@@ -7,11 +7,15 @@ import ZoomControl from "@/components/toolbar/ZoomControl.vue";
 import IconButton from "@/components/ui/IconButton.vue";
 import SegmentedControl from "@/components/ui/SegmentedControl.vue";
 import type { ChoiceOption } from "@/components/ui/types";
+import { useDraft } from "@/composables/use-draft";
 import { useDialogStore } from "@/stores/dialog-store";
 import { useEditorStore, type EditorMode } from "@/stores/editor-store";
+import { useHistoryStore } from "@/stores/history-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import IconFileCog from "~icons/lucide/file-cog";
 import IconPencilRuler from "~icons/lucide/pencil-ruler";
+import IconRedo from "~icons/lucide/redo-2";
+import IconUndo from "~icons/lucide/undo-2";
 import IconUserPen from "~icons/lucide/user-pen";
 import IconVariable from "~icons/lucide/variable";
 
@@ -19,6 +23,9 @@ const { t } = useI18n();
 const editor = useEditorStore();
 const dialogs = useDialogStore();
 const sheetStore = useSheetStore();
+const history = useHistoryStore();
+
+const { value: sheetName, apply: applySheetName } = useDraft(() => sheetStore.sheet.name, editor.renameSheet);
 
 const mode = computed({
   get: () => editor.mode,
@@ -36,13 +43,17 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
     <input
       class="editor-toolbar__name"
       type="text"
-      :value="sheetStore.sheet.name"
+      v-model="sheetName"
       :placeholder="t('toolbar.untitled')"
       :aria-label="t('toolbar.sheetName')"
-      @input="sheetStore.rename(($event.target as HTMLInputElement).value)"
+      @change="applySheetName"
     />
     <SegmentedControl v-model="mode" class="editor-toolbar__mode" :label="t('toolbar.mode')" :options="modeOptions" />
     <div class="editor-toolbar__end">
+      <div class="editor-toolbar__history">
+        <IconButton :icon="IconUndo" :label="t('toolbar.undo')" :disabled="!history.canUndo" @click="history.undo" />
+        <IconButton :icon="IconRedo" :label="t('toolbar.redo')" :disabled="!history.canRedo" @click="history.redo" />
+      </div>
       <div class="editor-toolbar__actions">
         <AddElementMenu v-if="editor.mode === 'design'" />
         <IconButton :icon="IconVariable" :label="t('toolbar.variables')" @click="dialogs.open({ kind: 'variables' })" />
@@ -59,9 +70,9 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
   anchor-name: --app-header;
   display: grid;
   grid-template-areas:
-    "name zoom"
-    "mode actions";
-  grid-template-columns: minmax(0, 1fr) auto;
+    "name history zoom"
+    "mode mode actions";
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--space-xs) var(--space-sm);
   padding: var(--space-xs) var(--space-sm);
@@ -109,7 +120,8 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
   }
 }
 
-// Narrow screens place actions and zoom in separate grid cells; wide screens group them at the end of the row.
+// Narrow screens place history, actions and zoom in separate grid cells (history next to the zoom in the top row, so
+// the mode switch and the actions fit below); wide screens group them at the end of the row.
 .editor-toolbar__end {
   display: contents;
 
@@ -119,8 +131,16 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
   }
 }
 
+.editor-toolbar__history,
 .editor-toolbar__actions {
   @include flex(row, flex-end, center, var(--space-2xs));
+}
+
+.editor-toolbar__history {
+  grid-area: history;
+}
+
+.editor-toolbar__actions {
   grid-area: actions;
 }
 

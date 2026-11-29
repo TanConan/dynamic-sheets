@@ -1,8 +1,11 @@
-import { walkExpression, type Expression, type Span } from "@/script/ast";
+import { walkExpression, type Declaration, type Expression, type Span } from "@/script/ast";
 import { sourceLiteral } from "@/script/controls";
-import { parseExpressionField, parseTemplate, templateExpressions, type TemplateOptions } from "@/script/template";
+import { parseExpressionField, parseTemplate, templateDeclarations, templateExpressions, type TemplateOptions } from "@/script/template";
 
-export type Rename = { kind: "variable"; from: string; to: string } | { kind: "choice-key"; variable: string; from: string; to: string };
+export type Rename =
+  | { kind: "variable"; from: string; to: string }
+  | { kind: "variables"; names: ReadonlyMap<string, string> }
+  | { kind: "choice-key"; variable: string; from: string; to: string };
 
 interface Edit {
   span: Span;
@@ -10,11 +13,15 @@ interface Edit {
 }
 
 export function renameInTemplate(source: string, options: TemplateOptions, rename: Rename): string {
-  const expressions = templateExpressions(parseTemplate(source, options));
-  return applyEdits(
-    source,
-    expressions.flatMap((expression) => renameEdits(expression, rename)),
-  );
+  const template = parseTemplate(source, options);
+  return applyEdits(source, [
+    ...templateExpressions(template).flatMap((expression) => renameEdits(expression, rename)),
+    ...(rename.kind === "variables" ? declarationEdits(templateDeclarations(template), rename.names) : []),
+  ]);
+}
+
+export function declaredNames(source: string): string[] {
+  return templateDeclarations(parseTemplate(source, { allowDeclarations: true })).map((declaration) => declaration.name);
 }
 
 export function renameInExpressionField(source: string, rename: Rename): string {
@@ -25,8 +32,9 @@ export function renameInExpressionField(source: string, rename: Rename): string 
 function renameEdits(expression: Expression, rename: Rename): Edit[] {
   const edits: Edit[] = [];
   walkExpression(expression, (node) => {
-    if (rename.kind === "variable" && node.kind === "identifier" && node.name === rename.from) {
-      edits.push({ span: node.span, text: rename.to });
+    const renamed = node.kind === "identifier" ? renamedVariable(rename, node.name) : undefined;
+    if (renamed !== undefined) {
+      edits.push({ span: node.span, text: renamed });
     }
     if (rename.kind === "choice-key" && node.kind === "binary" && (node.operator === "==" || node.operator === "!=")) {
       const pairs = [
@@ -41,6 +49,20 @@ function renameEdits(expression: Expression, rename: Rename): Edit[] {
     }
   });
   return edits;
+}
+
+function declarationEdits(declarations: readonly Declaration[], names: ReadonlyMap<string, string>): Edit[] {
+  return declarations.flatMap((declaration) => {
+    const renamed = names.get(declaration.name);
+    return renamed === undefined ? [] : [{ span: declaration.nameSpan, text: renamed }];
+  });
+}
+
+function renamedVariable(rename: Rename, name: string) {
+  if (rename.kind === "variable") {
+    return name === rename.from ? rename.to : undefined;
+  }
+  return rename.kind === "variables" ? rename.names.get(name) : undefined;
 }
 
 function applyEdits(source: string, edits: readonly Edit[]) {

@@ -5,12 +5,14 @@ import SheetSettingsDialog from "@/components/dialogs/SheetSettingsDialog.vue";
 import VariablesDialog from "@/components/dialogs/VariablesDialog.vue";
 import SheetView from "@/components/sheet/SheetView.vue";
 import EditorToolbar from "@/components/toolbar/EditorToolbar.vue";
+import { useHistoryShortcuts } from "@/composables/use-history-shortcuts";
 import { useReleaseFocusOnEmptyTap } from "@/composables/use-release-focus-on-empty-tap";
 import { createDemoSheet } from "@/model/demo-sheet";
 import { useEditorStore } from "@/stores/editor-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
 useReleaseFocusOnEmptyTap();
+useHistoryShortcuts();
 
 if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
   useSheetStore().load(createDemoSheet());

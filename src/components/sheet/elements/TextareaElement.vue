@@ -86,7 +86,7 @@ const source = computed(() => {
           :parts="script.contentOf(element.id)"
           :source="source"
           :raw="editor.mode === 'design'"
-          @control-change="(span, value) => sheetStore.replaceInValue(element.id, span, value)"
+          @control-change="(span, value) => editor.replaceInValue(element.id, span, value)"
         />
       </span>
     </div>

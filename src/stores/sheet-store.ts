@@ -1,12 +1,14 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 
+import type { CopiedElements } from "@/model/clipboard";
 import {
   copyElement,
   createElement,
   createOption,
   defaultElementSizes,
   isChoiceElement,
+  isLabelable,
   isNamedElement,
   type ElementOfType,
   type ElementPatch,
@@ -18,7 +20,7 @@ import { copyName, uniqueName } from "@/model/names";
 import { i18n } from "@/i18n";
 import { createPage, createSheet, type Page, type PageSize, type PaletteColor, type PaletteRole, type Sheet, type SheetValue } from "@/model/sheet";
 import { serializeSheet } from "@/model/sheet-file";
-import { renameInExpressionField, renameInTemplate, sourceLiteral, type Rename, type Span, type Value } from "@/script";
+import { declaredNames, renameInExpressionField, renameInTemplate, sourceLiteral, type Rename, type Span, type Value } from "@/script";
 
 export const useSheetStore = defineStore("sheet", () => {
   const sheet = ref<Sheet>(createSheet(defaultPageName(1)));
@@ -206,66 +208,67 @@ export const useSheetStore = defineStore("sheet", () => {
 
   function renameReferences(rename: Rename) {
     for (const element of elements.value) {
-      switch (element.type) {
-        case "text":
-        case "label":
-          element.content = renameInTemplate(element.content, { allowDeclarations: false }, rename);
-          break;
-        case "number":
-          element.min = renameInExpressionField(element.min, rename);
-          element.max = renameInExpressionField(element.max, rename);
-          element.step = renameInExpressionField(element.step, rename);
-          break;
-        case "select":
-        case "radio-group":
-          for (const option of element.options) {
-            option.label = renameInTemplate(option.label, { allowDeclarations: false }, rename);
-          }
-          break;
-        case "textarea": {
-          const value = sheet.value.values[element.id];
-          if (typeof value === "string") {
-            sheet.value.values[element.id] = renameInTemplate(value, { allowDeclarations: true }, rename);
-          }
-          break;
-        }
-        case "checkbox":
-          break;
+      renameInLayout(element, rename);
+      const value = renameInValue(element, sheet.value.values[element.id], rename);
+      if (value !== undefined) {
+        sheet.value.values[element.id] = value;
       }
     }
   }
 
-  function duplicateElements(elementIds: readonly string[]): string[] {
+  function duplicateElements(elementIds: readonly string[], takenNames: Iterable<string> = elementNames.value): string[] {
     const ids = new Set(elementIds);
-    const copiedIds = new Map<string, string>();
-    const takenNames = new Set(elementNames.value);
-    const copies: SheetElement[] = [];
-
-    for (const page of pages.value) {
-      const originals = page.elements.filter((element) => ids.has(element.id)).toSorted((a, b) => a.z - b.z);
-      const offset = clampDelta(originals, { x: 1, y: 1 }, grid.value);
-      let z = topZ(page);
-      for (const original of originals) {
-        const copy = copyElement(original);
-        copy.x += offset.x;
-        copy.y += offset.y;
-        copy.z = ++z;
-        if (isNamedElement(copy)) {
-          copy.name = copyName(copy.name, takenNames);
-          takenNames.add(copy.name);
-        }
-        copiedIds.set(original.id, copy.id);
-        page.elements.push(copy);
-        copies.push(copy);
-      }
+    const groups = pages.value.map((page) => ({ page, originals: byZ(page.elements.filter((element) => ids.has(element.id))) }));
+    const { copies, values } = copyGroup(
+      groups.flatMap((group) => group.originals),
+      sheet.value.values,
+      takenNames,
+    );
+    let start = 0;
+    for (const { page, originals } of groups) {
+      const pageCopies = copies.slice(start, start + originals.length);
+      placeOnTop(page, pageCopies, cascadeOffset(page, pageCopies));
+      start += originals.length;
     }
-
-    for (const copy of copies) {
-      if (copy.type === "label" && copy.for !== null) {
-        copy.for = copiedIds.get(copy.for) ?? copy.for;
-      }
-    }
+    Object.assign(sheet.value.values, values);
     return copies.map((copy) => copy.id);
+  }
+
+  function pasteElements(pageId: string, pasted: CopiedElements, position?: Position, takenNames: Iterable<string> = elementNames.value): string[] {
+    const page = findPage(pageId);
+    if (page === undefined || pasted.elements.length === 0) {
+      return [];
+    }
+    const group = copyGroup(byZ(pasted.elements), pasted.values, takenNames);
+    const copies = group.copies.map((copy) => ({ ...copy, ...clampRect(copy, grid.value) }));
+    const copiedIds = new Set(copies.map((copy) => copy.id));
+    for (const copy of copies) {
+      if (copy.type === "label" && copy.for !== null && !copiedIds.has(copy.for) && !isExistingLabelTarget(copy.for)) {
+        copy.for = null;
+      }
+    }
+    const offset = position === undefined ? cascadeOffset(page, copies) : { x: position.x - minOf(copies, "x"), y: position.y - minOf(copies, "y") };
+    placeOnTop(page, copies, clampDelta(copies, offset, grid.value));
+    Object.assign(sheet.value.values, group.values);
+    return copies.map((copy) => copy.id);
+  }
+
+  function isExistingLabelTarget(elementId: string) {
+    const target = findElement(elementId);
+    return target !== undefined && isLabelable(target);
+  }
+
+  function cascadeOffset(page: Page, copies: readonly SheetElement[]): Position {
+    const occupied = new Set(page.elements.map(rectKey));
+    let offset = { x: 0, y: 0 };
+    while (copies.some((copy) => occupied.has(rectKey({ ...copy, x: copy.x + offset.x, y: copy.y + offset.y })))) {
+      const next = clampDelta(copies, { x: offset.x + 1, y: offset.y + 1 }, grid.value);
+      if (next.x === offset.x && next.y === offset.y) {
+        break;
+      }
+      offset = next;
+    }
+    return offset;
   }
 
   function addLabelFor(elementId: string): ElementOfType<"label"> | undefined {
@@ -398,6 +401,7 @@ export const useSheetStore = defineStore("sheet", () => {
     setOptionKey,
     renameReferences,
     duplicateElements,
+    pasteElements,
     addLabelFor,
     removeElements,
     moveElements,
@@ -409,6 +413,101 @@ export const useSheetStore = defineStore("sheet", () => {
     resetValues,
   };
 });
+
+function renameInLayout(element: SheetElement, rename: Rename) {
+  switch (element.type) {
+    case "text":
+    case "label":
+      element.content = renameInTemplate(element.content, { allowDeclarations: false }, rename);
+      break;
+    case "number":
+      element.min = renameInExpressionField(element.min, rename);
+      element.max = renameInExpressionField(element.max, rename);
+      element.step = renameInExpressionField(element.step, rename);
+      break;
+    case "select":
+    case "radio-group":
+      for (const option of element.options) {
+        option.label = renameInTemplate(option.label, { allowDeclarations: false }, rename);
+      }
+      break;
+    case "textarea":
+    case "checkbox":
+      break;
+  }
+}
+
+function renameInValue(element: SheetElement, value: SheetValue | undefined, rename: Rename) {
+  return element.type === "textarea" && typeof value === "string" ? renameInTemplate(value, { allowDeclarations: true }, rename) : value;
+}
+
+function copyGroup(
+  originals: readonly SheetElement[],
+  originalValues: Readonly<Record<string, SheetValue>>,
+  takenNames: Iterable<string>,
+): { copies: SheetElement[]; values: Record<string, SheetValue> } {
+  const taken = new Set(takenNames);
+  const renamed = new Map<string, string>();
+  const nameCopy = (name: string) => {
+    const copy = copyName(name, taken);
+    taken.add(copy);
+    if (copy !== name) {
+      renamed.set(name, copy);
+    }
+    return copy;
+  };
+
+  const copiedIds = new Map<string, string>();
+  const copies = originals.map((original) => {
+    const copy = copyElement(original);
+    if (isNamedElement(copy)) {
+      copy.name = nameCopy(copy.name);
+    }
+    copiedIds.set(original.id, copy.id);
+    return copy;
+  });
+  for (const original of originals) {
+    const value = originalValues[original.id];
+    if (original.type === "textarea" && typeof value === "string") {
+      for (const name of declaredNames(value).filter((declared) => !renamed.has(declared))) {
+        nameCopy(name);
+      }
+    }
+  }
+
+  const rename: Rename = { kind: "variables", names: renamed };
+  const values: Record<string, SheetValue> = {};
+  for (const [index, copy] of copies.entries()) {
+    if (copy.type === "label" && copy.for !== null) {
+      copy.for = copiedIds.get(copy.for) ?? copy.for;
+    }
+    renameInLayout(copy, rename);
+    const value = renameInValue(copy, originalValues[originals[index]?.id ?? ""], rename);
+    if (value !== undefined) {
+      values[copy.id] = value;
+    }
+  }
+  return { copies, values };
+}
+
+function placeOnTop(page: Page, copies: readonly SheetElement[], offset: Position) {
+  let z = topZ(page);
+  for (const copy of copies) {
+    page.elements.push({ ...copy, x: copy.x + offset.x, y: copy.y + offset.y, z: ++z });
+  }
+}
+
+function byZ(elements: readonly SheetElement[]) {
+  return elements.toSorted((a, b) => a.z - b.z);
+}
+
+function minOf(rects: readonly Rect[], axis: "x" | "y") {
+  return Math.min(...rects.map((rect) => rect[axis]));
+}
+
+function rectKey({ x, y, w, h }: Rect) {
+  return `${x},${y},${w},${h}`;
+}
 
 function topZ(page: Page) {
   return page.elements.reduce((max, element) => Math.max(max, element.z), -1);

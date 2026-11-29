@@ -28,6 +28,8 @@
     "zoomLevel": "Zoom level {zoom}",
     "fitWidth": "Fit width",
     "add": "Add",
+    "undo": "Undo",
+    "redo": "Redo",
     "variables": "Variables",
     "sheetSettings": "Sheet settings"
   },
@@ -50,6 +52,9 @@
     "addElement": "Add element",
     "configure": "Configure…",
     "addLabel": "Add label",
+    "copy": "Copy",
+    "cut": "Cut",
+    "paste": "Paste",
     "duplicate": "Duplicate",
     "bringToFront": "Bring to front",
     "sendToBack": "Send to back",

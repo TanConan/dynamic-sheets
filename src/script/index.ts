@@ -23,7 +23,7 @@ export { evaluateExpression, type Scope } from "@/script/evaluator";
 export { isReservedName, isValidIdentifier } from "@/script/identifiers";
 export { combineRange, evaluateNumber, evaluateRangeFields, rangeFieldErrors, type NumberRange, type RangeField } from "@/script/number-range";
 export { parseDeclaration, parseExpression } from "@/script/parser";
-export { renameInExpressionField, renameInTemplate, type Rename } from "@/script/rename";
+export { declaredNames, renameInExpressionField, renameInTemplate, type Rename } from "@/script/rename";
 export {
   parseExpressionField,
   parseTemplate,

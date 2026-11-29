@@ -6,15 +6,15 @@ import { controlId } from "@/components/sheet/sheet-ids";
 import ListboxSelect, { type ListboxOption } from "@/components/ui/ListboxSelect.vue";
 import { useElementLabels } from "@/composables/use-element-labels";
 import type { ElementOfType } from "@/model/elements";
+import { useEditorStore } from "@/stores/editor-store";
 import { useScriptStore } from "@/stores/script-store";
-import { useSheetStore } from "@/stores/sheet-store";
 
 const props = defineProps<{
   element: ElementOfType<"select">;
 }>();
 
+const editor = useEditorStore();
 const script = useScriptStore();
-const sheetStore = useSheetStore();
 const { fallbackName } = useElementLabels(() => props.element);
 
 const options = computed((): ListboxOption[] => {
@@ -24,7 +24,7 @@ const options = computed((): ListboxOption[] => {
 
 const value = computed({
   get: () => String(script.valueOf(props.element.id) ?? ""),
-  set: (next: string) => sheetStore.setValue(props.element.id, next),
+  set: (next: string) => editor.setValue(props.element.id, next),
 });
 </script>
 
