@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { useId } from "vue";
 
+import { preventLabelActivation } from "@/components/ui/label-activation";
+
 withDefaults(
   defineProps<{
     label: string;
@@ -16,7 +18,7 @@ const hintId = useId();
 </script>
 
 <template>
-  <label class="checkbox-field">
+  <label class="checkbox-field" @click="preventLabelActivation">
     <input
       v-model="model"
       type="checkbox"
@@ -34,18 +36,12 @@ const hintId = useId();
 <style lang="scss" scoped>
 .checkbox-field {
   --checkbox-size: 1.25rem;
-  // Extra hit area for touch, added evenly above and below; the negative margin keeps the layout unchanged.
+  // Extra hit area of the box on touch screens (the input's ::after), added evenly above and below.
   --touch-extension: calc((var(--control-height) - var(--checkbox-size)) / 2);
 
   @include flex(row, flex-start, flex-start, var(--space-sm));
   align-self: start;
   width: fit-content;
-  cursor: pointer;
-
-  @media (pointer: coarse) {
-    padding-block: var(--touch-extension);
-    margin-block: calc(-1 * var(--touch-extension));
-  }
 }
 
 .checkbox-field__text {
@@ -63,7 +59,9 @@ const hintId = useId();
   font-size: var(--font-size-xs);
 }
 
+// Only the box toggles (clicking the text does nothing); on touch screens it gets an invisible, larger hit area.
 .checkbox-field__input {
+  position: relative;
   flex-shrink: 0;
   margin: 0;
   appearance: none;
@@ -77,6 +75,14 @@ const hintId = useId();
   &:checked {
     border-color: var(--color-primary);
     background-color: var(--color-primary);
+  }
+
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: calc(-1 * var(--touch-extension)) calc(-1 * var(--space-xs));
+    }
   }
 
   &--checkbox {

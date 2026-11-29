@@ -187,7 +187,6 @@ function step(direction: 1 | -1) {
     color: var(--color-text);
     box-shadow: var(--shadow-lg);
     font-size: var(--font-size-md);
-    zoom: calc(1 / var(--sheet-zoom, 1));
   }
 
   option {

@@ -1,16 +1,14 @@
 <script lang="ts" setup>
 import { computed, useId } from "vue";
 
+import { preventLabelActivation } from "@/components/ui/label-activation";
+
 const props = defineProps<{
   label: string;
   hint?: string;
   error?: string;
   hideLabel?: boolean;
   inline?: boolean;
-}>();
-
-const emit = defineEmits<{
-  labelClick: [];
 }>();
 
 const id = useId();
@@ -23,19 +21,11 @@ const control = computed(() => ({
   "aria-describedby": [props.hint ? hintId : undefined, props.error ? errorId : undefined].filter(Boolean).join(" ") || undefined,
   "aria-invalid": props.error ? true : undefined,
 }));
-
-function handleClick(event: MouseEvent) {
-  const controlElement = document.getElementById(id);
-  if (event.target instanceof Node && controlElement?.contains(event.target)) {
-    return;
-  }
-  emit("labelClick");
-}
 </script>
 
 <template>
   <div class="form-field">
-    <label :for="id" class="form-field__area" :class="{ 'form-field__area--inline': inline }" @click="handleClick">
+    <label :for="id" class="form-field__area" :class="{ 'form-field__area--inline': inline }" @click="preventLabelActivation">
       <span :id="labelId" class="form-field__label" :class="{ 'form-field__label--hidden': hideLabel }">{{ label }}</span>
       <slot :control="control" :label-id="labelId" />
     </label>
@@ -46,8 +36,10 @@ function handleClick(event: MouseEvent) {
 </template>
 
 <style lang="scss" scoped>
+// Positioned, so overlays of a control (like the completion list) can be placed relative to the field.
 .form-field {
   @include flex(column, flex-start, stretch, var(--space-2xs));
+  position: relative;
   min-width: 0;
 }
 

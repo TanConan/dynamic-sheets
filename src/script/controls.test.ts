@@ -39,6 +39,16 @@ describe("inline controls", () => {
     expect(part?.kind === "value" && part.control?.kind === "checkbox" && part.control.valueSpan).toBeUndefined();
   });
 
+  it("renders an expression with a boolean result as a checkbox without a value to edit", () => {
+    const part = renderedPart("Free: ${free_shipping}", { free_shipping: true });
+    expect(part).toMatchObject({ kind: "text" });
+    const [, expression] = renderTemplate(parseTemplate("Free: ${free_shipping}", { allowDeclarations: true }), scopeOf({ free_shipping: true }));
+    expect(expression).toMatchObject({ kind: "value", text: "true", control: { kind: "checkbox", name: "free_shipping", checked: true } });
+    expect(expression?.kind === "value" && expression.control?.kind === "checkbox" && expression.control.valueSpan).toBeUndefined();
+    const [number] = renderTemplate(parseTemplate("${1 + 1}", { allowDeclarations: false }), scopeOf({}));
+    expect(number).not.toHaveProperty("control");
+  });
+
   it("renders numbers and text without options as plain values", () => {
     expect(renderedPart("@{amount = 3}", { amount: 3 })).not.toHaveProperty("control");
     expect(renderedPart('@{name = "Bob"}', { name: "Bob" })).not.toHaveProperty("control");

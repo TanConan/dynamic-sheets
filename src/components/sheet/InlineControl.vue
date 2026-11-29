@@ -198,7 +198,6 @@ function choose(event: Event) {
     box-shadow: var(--shadow-lg);
     font-size: var(--font-size-md);
     font-weight: var(--font-weight-regular);
-    zoom: calc(1 / var(--sheet-zoom, 1));
   }
 
   option {

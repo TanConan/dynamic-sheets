@@ -41,12 +41,14 @@ const accessibleName = computed(() => {
   return isNamedElement(props.element) && props.element.name !== "" ? `${type} ${props.element.name}` : type;
 });
 
+const EDITING_LAYER = 2147483640;
+
 const style = computed(() => {
   const { element } = props;
   const rect = design.rectOf(element);
   return {
     gridArea: gridAreaOf(rect),
-    zIndex: element.z,
+    zIndex: editor.isEditing(element.id) ? EDITING_LAYER : element.z,
     ...("style" in element
       ? {
           fontSize: `${element.style.fontSize}pt`,
@@ -97,7 +99,7 @@ function configure() {
       <SelectElement v-else-if="element.type === 'select'" :element="element" />
       <RadioGroupElement v-else-if="element.type === 'radio-group'" :element="element" />
     </div>
-    <ElementErrorBadge v-if="errors.length > 0" :errors="errors" />
+    <ElementErrorBadge v-if="errors.length > 0" :element-id="element.id" :count="errors.length" />
     <ElementOverflowBadge v-if="overflowing" />
   </div>
 </template>
@@ -141,14 +143,17 @@ function configure() {
   height: 100%;
 }
 
-// Move the badges of a selected element away from the corner handles, so both stay visible and clickable.
+// Move the badges of a selected element away from the corner handles, so both stay visible and clickable. The badges
+// are scaled back to their size on screen first, so the offsets are screen pixels at every zoom level.
 .sheet-element--selected {
   :deep(.element-error-badge) {
-    translate: calc(100% + 6px) calc(-100% - 6px);
+    --badge-offset-x: calc(100% + 6px);
+    --badge-offset-y: calc(-100% - 6px);
   }
 
   :deep(.element-overflow-badge) {
-    translate: calc(100% + 6px) calc(100% + 6px);
+    --badge-offset-x: calc(100% + 6px);
+    --badge-offset-y: calc(100% + 6px);
   }
 }
 </style>

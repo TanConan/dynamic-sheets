@@ -33,14 +33,24 @@ export const useEditorStore = defineStore("editor", () => {
   const renderedZoom = computed(() => baseZoom.value * zoom.value);
 
   const editing = ref<{ elementId: string; draft: string; caret?: number } | null>(null);
+  const openProblems = ref<string | null>(null);
 
   watch(
     () => sheetStore.sheet,
     () => {
       zoomBeforeEditing = undefined;
+      openProblems.value = null;
       resetZoom();
     },
   );
+
+  function toggleProblems(elementId: string) {
+    openProblems.value = openProblems.value === elementId ? null : elementId;
+  }
+
+  function closeProblems() {
+    openProblems.value = null;
+  }
 
   function setMode(next: EditorMode) {
     finishEditing();
@@ -158,6 +168,9 @@ export const useEditorStore = defineStore("editor", () => {
     caretOf,
     updateDraft,
     finishEditing,
+    openProblems,
+    toggleProblems,
+    closeProblems,
   };
 });
 

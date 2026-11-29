@@ -36,9 +36,20 @@ const completion = useTemplateCompletion(
 const isEditing = computed(() => editor.mode === "fill" && editor.isEditing(props.element.id));
 const INTERACTIVE_CONTENT = "input, select, button, option";
 
-function startEditingUnlessControl(event: MouseEvent) {
-  const onControl = event.target instanceof Element && event.target.closest(INTERACTIVE_CONTENT) !== null;
-  if (editor.mode === "fill" && !onControl) {
+let pressedOnText = false;
+
+function isOnControl(target: EventTarget | null) {
+  return target instanceof Element && target.closest(INTERACTIVE_CONTENT) !== null;
+}
+
+function rememberPress(event: PointerEvent) {
+  pressedOnText = !isOnControl(event.target);
+}
+
+function startEditingOnTextTap(event: MouseEvent) {
+  const pressed = pressedOnText;
+  pressedOnText = false;
+  if (editor.mode === "fill" && pressed && !isOnControl(event.target)) {
     editor.startEditing(props.element);
   }
 }
@@ -71,7 +82,8 @@ const source = computed(() => {
       :aria-label="fallbackName || undefined"
       :tabindex="editor.mode === 'fill' ? 0 : -1"
       data-scroll-container
-      @click="startEditingUnlessControl"
+      @pointerdown="rememberPress"
+      @click="startEditingOnTextTap"
       @keydown.enter.space.self.prevent="editor.startEditing(element)"
     >
       <span class="textarea-element__text">
@@ -95,7 +107,9 @@ const source = computed(() => {
 </template>
 
 <style lang="scss" scoped>
+// The completion list is positioned inside this element.
 .textarea-element {
+  position: relative;
   height: 100%;
 }
 

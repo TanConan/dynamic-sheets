@@ -13,7 +13,7 @@ const DRAG_THRESHOLD = 4;
 const TAP_TOLERANCE = 10;
 const DOUBLE_TAP_DELAY = 350;
 const DOUBLE_TAP_DISTANCE = 30;
-const IGNORED_TARGETS = "button, [popover]";
+const IGNORED_TARGETS = "button, [popover], [data-sheet-overlay]";
 
 type Press =
   | { kind: "element"; elementId: string; pageId: string; grid: HTMLElement; start: Position; dragging: boolean; collapseOnClick: boolean }

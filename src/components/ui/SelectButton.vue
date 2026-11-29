@@ -13,8 +13,13 @@
   min-width: 0;
 }
 
+// The content fills the button and aligns itself like the button: Safari stretches <selectedcontent> over the whole
+// button, so aligning only the button's children never moves the text there.
 .select-button__content {
   @include flex(row, flex-start, center, var(--space-sm));
   @include truncate;
+  flex: 1;
+  min-width: 0;
+  justify-content: inherit;
 }
 </style>

@@ -73,6 +73,10 @@ export function validateDeclarationOptions(declaration: Declaration): ScriptErro
   return undefined;
 }
 
+export function expressionControl(source: string, value: Value): InlineControl | undefined {
+  return typeof value === "boolean" ? { name: source.trim(), kind: "checkbox", checked: value } : undefined;
+}
+
 export function renderDeclarationControl(declaration: Declaration, result: Result<Value>, scope: Scope): RenderedControl {
   if (!result.ok) {
     return { errors: [] };

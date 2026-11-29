@@ -1,5 +1,5 @@
 import { useEventListener } from "@vueuse/core";
-import { computed, nextTick, ref, shallowRef, useId, watch, watchEffect, type Component } from "vue";
+import { computed, ref, shallowRef, useId, watch, watchEffect, type Component } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { elementIcons } from "@/components/sheet/element-icons";
@@ -7,7 +7,6 @@ import { rangeForOffsets } from "@/components/sheet/text-range";
 import type { CompletionAnchor, CompletionListItem } from "@/components/ui/CompletionList.vue";
 import { complete, type Completion, type CompletionKind, type CompletionMode, type CompletionVariable } from "@/script/completion";
 import { formatValue } from "@/script";
-import { useEditorStore } from "@/stores/editor-store";
 import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import IconBraces from "~icons/lucide/braces";
@@ -107,7 +106,6 @@ export function editableTarget(element: HTMLElement): CompletionTarget {
 export function useTemplateCompletion(target: () => CompletionTarget | undefined, options: TemplateCompletionOptions) {
   const { t } = useI18n();
   const script = useScriptStore();
-  const editor = useEditorStore();
   const sheetStore = useSheetStore();
   const listId = useId();
 
@@ -166,23 +164,7 @@ export function useTemplateCompletion(target: () => CompletionTarget | undefined
   function anchorAt(current: CompletionTarget) {
     const rect = current.caretRect();
     const visible = visibleArea(current.element);
-    anchor.value = { left: rect.left, top: rect.top, bottom: rect.bottom, visibleTop: visible.top, visibleBottom: visible.bottom };
-  }
-
-  let repositionFrame = 0;
-
-  function scheduleReposition(event?: Event) {
-    const scrolledList = event?.target instanceof Element && event.target.id === listId;
-    if (completion.value === undefined || repositionFrame !== 0 || scrolledList) {
-      return;
-    }
-    repositionFrame = requestAnimationFrame(() => {
-      repositionFrame = 0;
-      const current = target();
-      if (completion.value !== undefined && current !== undefined) {
-        anchorAt(current);
-      }
-    });
+    anchor.value = { left: rect.left, top: rect.top, bottom: rect.bottom, visible };
   }
 
   function close() {
@@ -274,12 +256,6 @@ export function useTemplateCompletion(target: () => CompletionTarget | undefined
     },
     { capture: true },
   );
-  useEventListener(document, "scroll", scheduleReposition, { capture: true, passive: true });
-  useEventListener(window, "resize", () => scheduleReposition());
-  watch(
-    () => editor.renderedZoom,
-    () => nextTick(() => scheduleReposition()),
-  );
 
   watch(element, (current) => {
     if (current === undefined) {
@@ -308,15 +284,16 @@ export function useTemplateCompletion(target: () => CompletionTarget | undefined
 }
 
 function visibleArea(element: HTMLElement) {
-  let top = 0;
-  let bottom = innerHeight;
+  const area = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
   for (let ancestor = element.parentElement; ancestor !== null; ancestor = ancestor.parentElement) {
     const { overflowX, overflowY } = getComputedStyle(ancestor);
     if (CLIPPING_OVERFLOW.test(overflowX) || CLIPPING_OVERFLOW.test(overflowY)) {
       const rect = ancestor.getBoundingClientRect();
-      top = Math.max(top, rect.top);
-      bottom = Math.min(bottom, rect.bottom);
+      area.left = Math.max(area.left, rect.left);
+      area.top = Math.max(area.top, rect.top);
+      area.right = Math.min(area.right, rect.right);
+      area.bottom = Math.min(area.bottom, rect.bottom);
     }
   }
-  return { top, bottom };
+  return area;
 }

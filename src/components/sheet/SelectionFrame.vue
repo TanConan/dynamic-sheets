@@ -69,8 +69,8 @@ const gridArea = computed(() => gridAreaOf(props.rect));
   line-height: var(--line-height-base);
   text-align: start;
   white-space: nowrap;
-  translate: -2px calc(-100% - 7px);
-  zoom: calc(1 / var(--sheet-zoom, 1));
+  transform-origin: 0 0;
+  transform: scale(calc(1 / var(--sheet-zoom, 1))) translate(-2px, calc(-100% - 7px));
 }
 
 .selection-frame__icon {

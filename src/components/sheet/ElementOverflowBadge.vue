@@ -25,8 +25,8 @@ const { t } = useI18n();
   border-radius: var(--radius-full);
   background: var(--color-warning);
   color: var(--color-neutral-0);
-  translate: 50% 50%;
-  zoom: calc(1 / var(--sheet-zoom, 1));
+  transform-origin: 100% 100%;
+  transform: scale(calc(1 / var(--sheet-zoom, 1))) translate(var(--badge-offset-x, 50%), var(--badge-offset-y, 50%));
 }
 
 .element-overflow-badge__icon {

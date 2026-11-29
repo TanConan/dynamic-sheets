@@ -79,7 +79,7 @@ const sheetStyle = computed(() => {
 
 <template>
   <main ref="viewport" class="sheet-view" :class="[`sheet-view--${editor.mode}`, { 'sheet-view--pinching': pinching }]" :style="sheetStyle" data-sheet-viewport>
-    <div ref="pages" class="sheet-view__pages" :style="{ zoom: editor.renderedZoom }">
+    <div ref="pages" class="sheet-view__pages">
       <SheetPage v-for="(page, index) in sheetStore.pages" :key="page.id" :page="page" :number="index + 1" />
     </div>
     <div
@@ -105,8 +105,6 @@ const sheetStyle = computed(() => {
   }
 }
 
-// The sheet has its own zoom, so the browser must not resize its text on top of it. Without this, Safari's desktop
-// mode on iPad boosts small text and cancels out the zoom: text keeps the same size at every zoom level.
 // While pinching, the app zooms and scrolls the sheet itself. Native panning would move the page a second time
 // (iOS keeps panning with two fingers under `pan-x pan-y`), so the two scroll positions fight and the page jitters.
 // Programmatic scrolling still works with `overflow: hidden`.
@@ -114,8 +112,10 @@ const sheetStyle = computed(() => {
   overflow: hidden;
 }
 
+// The sheet has its own zoom, so the browser must not resize its text on its own (Safari's desktop mode on iPad boosts
+// small text).
 .sheet-view__pages {
-  @include flex(column, flex-start, safe center, 12mm);
+  @include flex(column, flex-start, safe center, calc(12mm * var(--sheet-zoom, 1)));
   width: fit-content;
   min-width: 100%;
   margin-inline: auto;

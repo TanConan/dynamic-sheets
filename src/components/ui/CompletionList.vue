@@ -13,8 +13,7 @@ export interface CompletionAnchor {
   left: number;
   top: number;
   bottom: number;
-  visibleTop: number;
-  visibleBottom: number;
+  visible: { left: number; top: number; right: number; bottom: number };
 }
 
 const props = defineProps<{
@@ -30,58 +29,74 @@ const emit = defineEmits<{
 }>();
 
 const GAP = 4;
+const TAP_TOLERANCE = 10;
 const VIEWPORT_MARGIN = 8;
 const PREFERRED_HEIGHT_IN_REM = 16;
 
 const list = useTemplateRef("list");
+const open = ref(false);
 const position = ref({ left: 0, top: 0, maxHeight: 0 });
 
 async function place() {
   const element = list.value;
+  const container = element?.parentElement;
   const { anchor } = props;
-  if (element === null) {
+  const anchorVisible = anchor !== undefined && anchor.bottom > anchor.visible.top && anchor.top < anchor.visible.bottom;
+  open.value = anchorVisible && props.items.length > 0;
+  if (!open.value || element === null || container === null || container === undefined || anchor === undefined) {
     return;
   }
-  const anchorVisible = anchor !== undefined && anchor.bottom > anchor.visibleTop && anchor.top < anchor.visibleBottom;
-  if (anchor === undefined || !anchorVisible || props.items.length === 0) {
-    if (element.matches(":popover-open")) {
-      element.hidePopover();
-    }
-    return;
-  }
-  if (!element.matches(":popover-open")) {
-    element.showPopover();
-    await nextTick();
-  }
+  position.value = { ...position.value, maxHeight: 0 };
+  await nextTick();
 
+  const box = container.getBoundingClientRect();
+  const scale = container.offsetWidth > 0 ? box.width / container.offsetWidth : 1;
   const preferredHeight = PREFERRED_HEIGHT_IN_REM * parseFloat(getComputedStyle(document.documentElement).fontSize);
   const height = Math.min(element.scrollHeight + element.offsetHeight - element.clientHeight, preferredHeight);
-  const spaceBelow = anchor.visibleBottom - anchor.bottom - GAP - VIEWPORT_MARGIN;
-  const spaceAbove = anchor.top - anchor.visibleTop - GAP - VIEWPORT_MARGIN;
+  const { visible } = anchor;
+  const spaceBelow = visible.bottom - anchor.bottom - GAP - VIEWPORT_MARGIN;
+  const spaceAbove = anchor.top - visible.top - GAP - VIEWPORT_MARGIN;
   const below = height <= spaceBelow || (height > spaceAbove && spaceBelow >= spaceAbove);
   const maxHeight = Math.min(height, below ? spaceBelow : spaceAbove);
-  const width = element.getBoundingClientRect().width;
+  const width = element.offsetWidth;
+  const left = Math.max(visible.left + VIEWPORT_MARGIN, Math.min(anchor.left, visible.right - width - VIEWPORT_MARGIN));
+  const top = below ? anchor.bottom + GAP : anchor.top - GAP - maxHeight;
 
-  position.value = {
-    left: Math.max(VIEWPORT_MARGIN, Math.min(anchor.left, innerWidth - width - VIEWPORT_MARGIN)),
-    top: below ? anchor.bottom + GAP : anchor.top - GAP - maxHeight,
-    maxHeight,
-  };
+  position.value = { left: (left - box.left) / scale, top: (top - box.top) / scale, maxHeight };
+}
+
+let touchStart: { x: number; y: number } | undefined;
+
+function rememberTouch(event: TouchEvent) {
+  const [touch] = event.touches;
+  touchStart = event.touches.length === 1 && touch !== undefined ? { x: touch.clientX, y: touch.clientY } : undefined;
+}
+
+function selectOnTap(event: TouchEvent, index: number) {
+  const start = touchStart;
+  const [touch] = event.changedTouches;
+  touchStart = undefined;
+  if (event.cancelable) {
+    event.preventDefault();
+  }
+  if (start !== undefined && touch !== undefined && Math.hypot(touch.clientX - start.x, touch.clientY - start.y) <= TAP_TOLERANCE) {
+    emit("select", index);
+  }
 }
 
 function revealActiveItem() {
   list.value?.querySelector(`[aria-selected="true"]`)?.scrollIntoView({ block: "nearest", container: "nearest" } as ScrollIntoViewOptions);
 }
 
-watch(() => [props.anchor, props.items] as const, place, { flush: "post" });
+watch(() => props.items, place, { flush: "post" });
 watch(() => [props.items, props.activeIndex] as const, revealActiveItem, { flush: "post" });
 </script>
 
 <template>
   <ul
+    v-show="open"
     :id="id"
     ref="list"
-    popover="manual"
     role="listbox"
     class="completion-list"
     :aria-label="label"
@@ -95,6 +110,8 @@ watch(() => [props.items, props.activeIndex] as const, revealActiveItem, { flush
       class="completion-list__item"
       :aria-selected="index === activeIndex"
       @pointerdown.prevent
+      @touchstart.passive="rememberTouch"
+      @touchend="selectOnTap($event, index)"
       @click="emit('select', index)"
     >
       <component :is="item.icon" v-if="item.icon" class="completion-list__icon" aria-hidden="true" />
@@ -106,11 +123,15 @@ watch(() => [props.items, props.activeIndex] as const, revealActiveItem, { flush
 </template>
 
 <style lang="scss" scoped>
-// Positioned with fixed coordinates next to the caret, inside the area where the field is visible (so it never
-// covers the app header or a dialog header). It lives in the top layer and keeps its size at every sheet zoom level.
+// Placed next to the caret, inside the area where the field is visible (so it never covers the app header or a dialog
+// header), when it opens and while typing. It is positioned inside its parent – the field it belongs to – instead of
+// the top layer: popovers positioned from script lag behind native scrolling, this list moves with the content.
+// Inside the sheet it is scaled back to keep its size on screen at every zoom level.
 .completion-list {
-  position: fixed;
-  inset: auto;
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
   min-width: 14rem;
   max-width: min(26rem, calc(100vw - 1rem));
   max-height: 16rem;
@@ -128,12 +149,8 @@ watch(() => [props.items, props.activeIndex] as const, revealActiveItem, { flush
   line-height: var(--line-height-base);
   text-align: start;
   white-space: nowrap;
-  zoom: calc(1 / var(--sheet-zoom, 1));
-
-  &:popover-open {
-    display: flex;
-    flex-direction: column;
-  }
+  transform-origin: 0 0;
+  scale: calc(1 / var(--sheet-zoom, 1));
 }
 
 .completion-list__item {

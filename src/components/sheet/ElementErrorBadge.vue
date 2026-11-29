@@ -1,38 +1,34 @@
 <script lang="ts" setup>
-import { useId } from "vue";
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
-import { useScriptErrorMessage } from "@/composables/use-script-error-message";
-import { scriptErrorKey, type ScriptError } from "@/script";
+import { problemsId } from "@/components/sheet/sheet-ids";
+import { useEditorStore } from "@/stores/editor-store";
 
-defineProps<{
-  errors: readonly ScriptError[];
+const props = defineProps<{
+  elementId: string;
+  count: number;
 }>();
 
 const { t } = useI18n();
-const errorMessage = useScriptErrorMessage();
+const editor = useEditorStore();
 
-const id = useId();
-const anchorName = `--error-badge-${id}`;
+const expanded = computed(() => editor.openProblems === props.elementId);
 </script>
 
 <template>
   <button
     type="button"
     class="element-error-badge"
-    :popovertarget="id"
-    :aria-label="t('sheet.problems', errors.length)"
-    :title="t('sheet.problems', errors.length)"
-    :style="`anchor-name: ${anchorName}`"
+    :aria-label="t('sheet.problems', count)"
+    :title="t('sheet.problems', count)"
+    :aria-expanded="expanded"
+    :aria-controls="expanded ? problemsId(elementId) : undefined"
+    :data-problems-for="elementId"
+    @click="editor.toggleProblems(elementId)"
   >
-    {{ errors.length }}
+    {{ count }}
   </button>
-  <div :id="id" popover class="element-error-badge__popover" :style="`position-anchor: ${anchorName}`">
-    <p class="element-error-badge__title">{{ t("sheet.problems", errors.length) }}</p>
-    <ul class="element-error-badge__list">
-      <li v-for="error in errors" :key="scriptErrorKey(error)">{{ errorMessage(error) }}</li>
-    </ul>
-  </div>
 </template>
 
 <style lang="scss" scoped>
@@ -54,8 +50,8 @@ const anchorName = `--error-badge-${id}`;
   font-weight: var(--font-weight-semibold);
   font-style: normal;
   line-height: 1;
-  translate: 50% -50%;
-  zoom: calc(1 / var(--sheet-zoom, 1));
+  transform-origin: 100% 0;
+  transform: scale(calc(1 / var(--sheet-zoom, 1))) translate(var(--badge-offset-x, 50%), var(--badge-offset-y, -50%));
 
   // Larger invisible hit area for fingers.
   @media (pointer: coarse) {
@@ -65,34 +61,5 @@ const anchorName = `--error-badge-${id}`;
       inset: -0.625rem;
     }
   }
-}
-
-.element-error-badge__popover {
-  @include popover-surface;
-  max-width: min(18rem, calc(100vw - 2 * var(--space-md)));
-  margin-block: var(--space-2xs);
-  padding: var(--space-sm) var(--space-md);
-  font-family: var(--font-family-base);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-regular);
-  text-align: start;
-  zoom: calc(1 / var(--sheet-zoom, 1));
-  position-area: block-end span-inline-start;
-  position-try-fallbacks:
-    flip-block,
-    flip-inline,
-    flip-block flip-inline;
-}
-
-.element-error-badge__title {
-  margin-bottom: var(--space-2xs);
-  color: var(--color-danger);
-  font-weight: var(--font-weight-semibold);
-}
-
-.element-error-badge__list {
-  @include flex(column, flex-start, stretch, var(--space-2xs));
-  padding-left: var(--space-md);
-  list-style: disc;
 }
 </style>

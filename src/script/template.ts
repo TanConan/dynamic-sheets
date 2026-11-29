@@ -1,5 +1,5 @@
 import { collectIdentifiers, type Declaration, type Expression, type Span } from "@/script/ast";
-import { renderDeclarationControl, validateDeclarationOptions, type InlineControl } from "@/script/controls";
+import { expressionControl, renderDeclarationControl, validateDeclarationOptions, type InlineControl } from "@/script/controls";
 import { failure, scriptError, success, type Result, type ScriptError } from "@/script/errors";
 import { evaluateExpression, type Scope } from "@/script/evaluator";
 import { parseDeclaration, parseExpression } from "@/script/parser";
@@ -139,7 +139,7 @@ export function renderTemplate(template: Template, scope: Scope): RenderedPart[]
       case "invalid":
         return { kind: "error", source: part.source, error: part.error, span: part.span };
       case "expression":
-        return renderResult(template, part.span, evaluateExpression(part.expression, scope));
+        return renderExpression(template, part, scope);
       case "declaration":
         return renderDeclaration(template, part, scope);
     }
@@ -206,6 +206,16 @@ function parseTag(source: string, sigil: TagSigil, span: Span, options: Template
 
 function invalidPart(source: string, span: Span, error: ScriptError): TemplatePart {
   return { kind: "invalid", source: source.slice(span.start, span.end), error, span };
+}
+
+function renderExpression(template: Template, part: Extract<TemplatePart, { kind: "expression" }>, scope: Scope): RenderedPart {
+  const rendered = renderResult(template, part.span, evaluateExpression(part.expression, scope));
+  if (rendered.kind !== "value") {
+    return rendered;
+  }
+  const { start, end } = part.expression.span;
+  const control = expressionControl(template.source.slice(start, end), rendered.value);
+  return control === undefined ? rendered : { ...rendered, control };
 }
 
 function renderDeclaration(template: Template, part: Extract<TemplatePart, { kind: "declaration" }>, scope: Scope): RenderedPart {
