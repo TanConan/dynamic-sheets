@@ -15,6 +15,14 @@ export function findElementNode(elementId: string) {
   return document.querySelector<HTMLElement>(`[data-element-id="${CSS.escape(elementId)}"]`);
 }
 
+export function pageGridAt(point: Position) {
+  const viewport = document.querySelector<HTMLElement>(SHEET_VIEWPORT_SELECTOR);
+  return [...(viewport?.querySelectorAll<HTMLElement>("[data-page-id]") ?? [])].find((grid) => {
+    const rect = grid.getBoundingClientRect();
+    return point.x >= rect.left && point.x < rect.right && point.y >= rect.top && point.y < rect.bottom;
+  });
+}
+
 export function cellSizeOf(grid: HTMLElement, columns: number) {
   return grid.getBoundingClientRect().width / columns;
 }

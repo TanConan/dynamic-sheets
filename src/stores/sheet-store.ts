@@ -305,12 +305,31 @@ export const useSheetStore = defineStore("sheet", () => {
     }
   }
 
-  function moveElements(elementIds: readonly string[], delta: Position) {
+  function moveElements(elementIds: readonly string[], delta: Position, pageId?: string) {
     const moved = elementsByIds(elementIds);
     const allowed = clampDelta(moved, delta, grid.value);
     for (const element of moved) {
       element.x += allowed.x;
       element.y += allowed.y;
+    }
+    const target = pageId === undefined ? undefined : findPage(pageId);
+    if (target !== undefined) {
+      transferToPage(moved, target);
+    }
+  }
+
+  function transferToPage(moved: readonly SheetElement[], target: Page) {
+    const arriving = byZ(moved.filter((element) => !target.elements.includes(element)));
+    const arrivingIds = new Set(arriving.map((element) => element.id));
+    for (const page of pages.value) {
+      if (page !== target) {
+        page.elements = page.elements.filter((element) => !arrivingIds.has(element.id));
+      }
+    }
+    let z = topZ(target);
+    for (const element of arriving) {
+      element.z = ++z;
+      target.elements.push(element);
     }
   }
 

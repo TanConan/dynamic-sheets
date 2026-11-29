@@ -13,6 +13,7 @@ import {
   type SheetElement,
 } from "@/model/elements";
 import { clampDelta, findFreeSpot, resizeRect, type Position, type Rect, type ResizeHandle } from "@/model/layout";
+import type { Page } from "@/model/sheet";
 import { isReservedName, isValidIdentifier, scriptError, type ScriptError } from "@/script";
 import { useEditorStore } from "@/stores/editor-store";
 import { useHistoryStore } from "@/stores/history-store";
@@ -20,7 +21,7 @@ import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
 export type Gesture =
-  | { kind: "move"; pageId: string; elementIds: string[]; delta: Position; pointer: Position }
+  | { kind: "move"; pageId: string; fromPageId: string; elementIds: string[]; delta: Position; pointer: Position }
   | { kind: "resize"; pageId: string; elementId: string; handle: ResizeHandle; delta: Position; pointer: Position };
 
 export type NameProblem = "required" | ScriptError;
@@ -44,13 +45,26 @@ export const useDesignStore = defineStore("design", () => {
   const selectedElements = computed(() => selectedIds.value.flatMap((id) => sheetStore.findElement(id) ?? []));
   const singleSelection = computed(() => (selectedElements.value.length === 1 ? selectedElements.value[0] : undefined));
 
+  const moving = computed(() => {
+    const current = gesture.value;
+    return current?.kind === "move" ? current.elementIds.flatMap((id) => sheetStore.findElement(id) ?? []) : [];
+  });
+
   const moveOffset = computed(() => {
     const current = gesture.value;
-    if (current?.kind !== "move") {
-      return { x: 0, y: 0 };
+    return current?.kind === "move" ? clampDelta(moving.value, current.delta, sheetStore.grid) : { x: 0, y: 0 };
+  });
+
+  const transfer = computed(() => {
+    const current = gesture.value;
+    if (current?.kind !== "move" || current.pageId === current.fromPageId) {
+      return undefined;
     }
-    const moving = current.elementIds.flatMap((id) => sheetStore.findElement(id) ?? []);
-    return clampDelta(moving, current.delta, sheetStore.grid);
+    const arriving = moving.value.toSorted((a, b) => a.z - b.z);
+    const ids = new Set(arriving.map((element) => element.id));
+    const staying = sheetStore.findPage(current.pageId)?.elements.filter((element) => !ids.has(element.id)) ?? [];
+    const topZ = staying.reduce((max, element) => Math.max(max, element.z), -1);
+    return { pageId: current.pageId, ids, arriving, layers: new Map(arriving.map((element, index) => [element.id, topZ + 1 + index])) };
   });
 
   watch(
@@ -91,7 +105,7 @@ export const useDesignStore = defineStore("design", () => {
 
   function startMove(pageId: string, pointer: Position) {
     if (selectedIds.value.length > 0) {
-      gesture.value = { kind: "move", pageId, elementIds: [...selectedIds.value], delta: { x: 0, y: 0 }, pointer };
+      gesture.value = { kind: "move", pageId, fromPageId: pageId, elementIds: [...selectedIds.value], delta: { x: 0, y: 0 }, pointer };
     }
   }
 
@@ -100,10 +114,15 @@ export const useDesignStore = defineStore("design", () => {
     gesture.value = { kind: "resize", pageId, elementId, handle, delta: { x: 0, y: 0 }, pointer };
   }
 
-  function updateGesture(delta: Position, pointer: Position) {
-    if (gesture.value !== null) {
-      gesture.value.delta = delta;
-      gesture.value.pointer = pointer;
+  function updateGesture(delta: Position, pointer: Position, pageId?: string) {
+    const current = gesture.value;
+    if (current === null) {
+      return;
+    }
+    current.delta = delta;
+    current.pointer = pointer;
+    if (current.kind === "move" && pageId !== undefined) {
+      current.pageId = pageId;
     }
   }
 
@@ -111,7 +130,7 @@ export const useDesignStore = defineStore("design", () => {
     const current = gesture.value;
     gesture.value = null;
     if (current?.kind === "move") {
-      sheetStore.moveElements(current.elementIds, current.delta);
+      sheetStore.moveElements(current.elementIds, current.delta, current.pageId === current.fromPageId ? undefined : current.pageId);
     } else if (current?.kind === "resize") {
       const element = sheetStore.findElement(current.elementId);
       if (element !== undefined) {
@@ -134,6 +153,19 @@ export const useDesignStore = defineStore("design", () => {
       return resizeRect(element, current.handle, current.delta, sheetStore.grid);
     }
     return element;
+  }
+
+  function elementsShownOn(page: Page): readonly SheetElement[] {
+    const moved = transfer.value;
+    if (moved === undefined) {
+      return page.elements;
+    }
+    const staying = page.elements.filter((element) => !moved.ids.has(element.id));
+    return moved.pageId === page.id ? [...staying, ...moved.arriving] : staying;
+  }
+
+  function layerOf(element: SheetElement) {
+    return transfer.value?.layers.get(element.id) ?? element.z;
   }
 
   function moveSelection(delta: Position) {
@@ -285,6 +317,8 @@ export const useDesignStore = defineStore("design", () => {
     finishGesture,
     cancelGesture,
     rectOf,
+    elementsShownOn,
+    layerOf,
     moveSelection,
     removeSelection,
     removeElements,

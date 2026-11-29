@@ -27,10 +27,11 @@ const fallbackName = computed(() => t("sheet.page", { number: props.number }));
 const showsName = computed(() => props.page.showName && props.page.name !== "");
 
 const script = useScriptStore();
-const problemsElement = computed(() => props.page.elements.find((element) => element.id === editor.openProblems && script.errorsOf(element.id).length > 0));
+const shownElements = computed(() => design.elementsShownOn(props.page));
+const problemsElement = computed(() => shownElements.value.find((element) => element.id === editor.openProblems && script.errorsOf(element.id).length > 0));
 
-const elementsInReadingOrder = computed(() => props.page.elements.toSorted((a, b) => a.y - b.y || a.x - b.x));
-const selectedElements = computed(() => (editor.mode === "design" ? props.page.elements.filter((element) => design.isSelected(element.id)) : []));
+const elementsInReadingOrder = computed(() => shownElements.value.toSorted((a, b) => a.y - b.y || a.x - b.x));
+const selectedElements = computed(() => (editor.mode === "design" ? shownElements.value.filter((element) => design.isSelected(element.id)) : []));
 const linkedElements = computed(() => {
   if (editor.mode !== "design") {
     return [];
@@ -38,7 +39,7 @@ const linkedElements = computed(() => {
   const selected = sheetStore.elements.filter((element) => design.isSelected(element.id));
   const selectedIds = new Set(selected.map((element) => element.id));
   const targetIds = new Set(selected.flatMap((element) => (element.type === "label" && element.for !== null ? [element.for] : [])));
-  return props.page.elements.filter(
+  return shownElements.value.filter(
     (element) =>
       !selectedIds.has(element.id) && (targetIds.has(element.id) || (element.type === "label" && element.for !== null && selectedIds.has(element.for))),
   );

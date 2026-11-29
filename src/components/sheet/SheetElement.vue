@@ -48,7 +48,7 @@ const style = computed(() => {
   const rect = design.rectOf(element);
   return {
     gridArea: gridAreaOf(rect),
-    "--element-z": editor.isEditing(element.id) ? EDITING_LAYER : element.z,
+    "--element-z": editor.isEditing(element.id) ? EDITING_LAYER : design.layerOf(element),
     ...("style" in element
       ? {
           fontSize: `${element.style.fontSize}pt`,

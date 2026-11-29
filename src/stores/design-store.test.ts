@@ -57,6 +57,41 @@ describe("design store", () => {
     expect(design.gesture).toBeNull();
   });
 
+  it("moves the selection to the page under the pointer and puts it on top there", () => {
+    const { sheet, design, pageId, add } = setup();
+    const element = add(2, 2);
+    const second = sheet.addPage();
+    const resident = sheet.addElement(second.id, "number", { x: 20, y: 20 });
+    sheet.setValue(element.id, 7);
+    design.select(element.id);
+
+    design.startMove(pageId, { x: 0, y: 0 });
+    design.updateGesture({ x: 3, y: -1 }, { x: 0, y: 0 }, second.id);
+    expect(design.elementsShownOn(sheet.pages[0] ?? second)).toEqual([]);
+    expect(design.elementsShownOn(second).map((shown) => shown.id)).toEqual([resident?.id, element.id]);
+    expect(design.layerOf(element)).toBeGreaterThan(resident?.z ?? 0);
+
+    design.finishGesture();
+    expect(sheet.findPageOfElement(element.id)?.id).toBe(second.id);
+    expect(sheet.findElement(element.id)).toMatchObject({ x: 5, y: 1 });
+    expect(sheet.findElement(element.id)?.z).toBeGreaterThan(resident?.z ?? 0);
+    expect(sheet.values[element.id]).toBe(7);
+  });
+
+  it("keeps the elements on their page when the pointer returns to it", () => {
+    const { sheet, design, pageId, add } = setup();
+    const element = add(2, 2);
+    const second = sheet.addPage();
+    design.select(element.id);
+
+    design.startMove(pageId, { x: 0, y: 0 });
+    design.updateGesture({ x: 0, y: 0 }, { x: 0, y: 0 }, second.id);
+    design.updateGesture({ x: 1, y: 0 }, { x: 0, y: 0 }, pageId);
+    design.finishGesture();
+    expect(sheet.findPageOfElement(element.id)?.id).toBe(pageId);
+    expect(sheet.findElement(element.id)).toMatchObject({ x: 3, y: 2 });
+  });
+
   it("previews a resize and discards it when cancelled", () => {
     const { sheet, design, pageId, add } = setup();
     const element = add(2, 2);

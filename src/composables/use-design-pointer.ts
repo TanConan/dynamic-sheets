@@ -1,7 +1,7 @@
 import { useEventListener } from "@vueuse/core";
 import { ref, type ShallowRef } from "vue";
 
-import { elementNodeOf, pageGridOf, pointerCell } from "@/components/sheet/sheet-dom";
+import { cellSizeOf, elementNodeOf, pageGridAt, pageGridOf, pointerCell } from "@/components/sheet/sheet-dom";
 import { LONG_PRESS_DELAY } from "@/composables/use-context-menu-trigger";
 import { isWithinTapTolerance } from "@/composables/use-tap";
 import type { Position, ResizeHandle } from "@/model/layout";
@@ -16,7 +16,16 @@ const DOUBLE_TAP_DISTANCE = 30;
 const IGNORED_TARGETS = "button, [popover], [data-sheet-overlay]";
 
 type Press =
-  | { kind: "element"; elementId: string; pageId: string; grid: HTMLElement; start: Position; dragging: boolean; collapseOnClick: boolean }
+  | {
+      kind: "element";
+      elementId: string;
+      pageId: string;
+      grid: HTMLElement;
+      start: Position;
+      startCell: Position;
+      dragging: boolean;
+      collapseOnClick: boolean;
+    }
   | { kind: "resize"; grid: HTMLElement; start: Position }
   | { kind: "band"; start: Position; base: readonly string[]; moved: boolean };
 
@@ -91,7 +100,17 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
       }
       design.select(elementId);
     }
-    press = { kind: "element", elementId, pageId, grid, start: clientPoint(event), dragging: false, collapseOnClick: wasSelected };
+    const start = clientPoint(event);
+    press = {
+      kind: "element",
+      elementId,
+      pageId,
+      grid,
+      start,
+      startCell: pointerCell(grid, sheetStore.grid.columns, start),
+      dragging: false,
+      collapseOnClick: wasSelected,
+    };
   }
 
   function startResize(event: PointerEvent, handle: HTMLElement) {
@@ -148,11 +167,26 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
     if (design.gesture === null) {
       return;
     }
-    const cell = press.grid.getBoundingClientRect().width / sheetStore.grid.columns;
+    if (press.kind === "element") {
+      updateMove(press, point);
+      return;
+    }
+    const cell = cellSizeOf(press.grid, sheetStore.grid.columns);
     design.updateGesture(
       { x: Math.round((point.x - press.start.x) / cell), y: Math.round((point.y - press.start.y) / cell) },
       pointerCell(press.grid, sheetStore.grid.columns, point),
     );
+  }
+
+  function updateMove(move: Extract<Press, { kind: "element" }>, point: Position) {
+    const grid = pageGridAt(point) ?? move.grid;
+    const pageId = grid.dataset.pageId;
+    if (pageId === undefined) {
+      return;
+    }
+    move.grid = grid;
+    const cell = pointerCell(grid, sheetStore.grid.columns, point);
+    design.updateGesture({ x: Math.round(cell.x - move.startCell.x), y: Math.round(cell.y - move.startCell.y) }, cell, pageId);
   }
 
   function handlePointerUp(): string | undefined {
