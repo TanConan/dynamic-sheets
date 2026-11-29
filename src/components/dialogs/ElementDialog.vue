@@ -11,6 +11,7 @@ import TextContentSettings from "@/components/dialogs/element/TextContentSetting
 import TextStyleSettings from "@/components/dialogs/element/TextStyleSettings.vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import AppDialog from "@/components/ui/AppDialog.vue";
+import CheckboxField from "@/components/ui/CheckboxField.vue";
 import FieldGroup from "@/components/ui/FieldGroup.vue";
 import ChoiceField from "@/components/ui/ChoiceField.vue";
 import type { ChoiceOption } from "@/components/ui/types";
@@ -60,6 +61,11 @@ const appearance = computed({
   set: (value: Appearance) => element.value !== undefined && sheetStore.updateElement(element.value.id, { appearance: value }),
 });
 
+const checkmark = computed({
+  get: () => element.value?.type === "checkbox" && element.value.checkmark,
+  set: (value: boolean) => element.value !== undefined && sheetStore.updateElement(element.value.id, { checkmark: value }),
+});
+
 const orientation = computed({
   get: () => (element.value?.type === "radio-group" ? element.value.orientation : "vertical"),
   set: (value: Orientation) => element.value !== undefined && sheetStore.updateElement(element.value.id, { orientation: value }),
@@ -94,7 +100,10 @@ function remove() {
       <FieldGroup v-if="isNamedElement(element)" :legend="t('elementDialog.variable')">
         <NameField :element="element" />
         <NumberRangeSettings v-if="element.type === 'number'" :element="element" />
-        <ChoiceField v-if="element.type === 'checkbox'" v-model="appearance" :label="t('elementDialog.appearance')" :options="appearanceOptions" />
+        <div v-if="element.type === 'checkbox'" class="element-dialog__checkbox-look">
+          <ChoiceField v-model="appearance" :label="t('elementDialog.appearance')" :options="appearanceOptions" />
+          <CheckboxField v-model="checkmark" class="element-dialog__checkmark" :label="t('elementDialog.checkmark')" variant="switch" />
+        </div>
       </FieldGroup>
 
       <FieldGroup v-if="element.type === 'select' || element.type === 'radio-group'" :legend="t('elementDialog.options')">
@@ -121,6 +130,18 @@ function remove() {
 <style lang="scss" scoped>
 .element-dialog {
   @include flex(column, flex-start, stretch, var(--space-xl));
+}
+
+// Shape and checkmark of a checkbox share a row when there is room, aligned on the text of the shape buttons.
+.element-dialog__checkbox-look {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: last baseline;
+  gap: var(--space-md) var(--space-xl);
+
+  .element-dialog__checkmark {
+    align-self: last baseline;
+  }
 }
 
 .element-dialog__delete {

@@ -1,11 +1,22 @@
 import { builtins } from "@/script/builtins";
-import { declarationChoiceKeys, NUMBER_CONTROL_OPTIONS } from "@/script/controls";
+import { CHECKBOX_CONTROL_OPTIONS, declarationChoiceKeys, NUMBER_CONTROL_OPTIONS } from "@/script/controls";
 import { parseTemplate, tagAt } from "@/script/template";
 
 export type CompletionMode = "template" | "expression";
 
 export type CompletionKind =
-  "expression" | "declaration" | "checkbox" | "number" | "select" | "optionList" | "numberOption" | "variable" | "function" | "boolean" | "option";
+  | "expression"
+  | "declaration"
+  | "checkbox"
+  | "number"
+  | "select"
+  | "optionList"
+  | "numberOption"
+  | "checkboxOption"
+  | "variable"
+  | "function"
+  | "boolean"
+  | "option";
 
 export interface CompletionVariable {
   name: string;
@@ -41,8 +52,10 @@ const IDENTIFIER_AFTER = /^[A-Za-z0-9_]*/;
 const IDENTIFIER_CHAR = /^[A-Za-z0-9_]$/;
 const COMPARISON_BEFORE = /([A-Za-z_][A-Za-z0-9_]*)\s*[!=]=\s*$/;
 const DECLARED_VALUE_BEFORE = /^\s*[A-Za-z_][A-Za-z0-9_]*\s*=\s*$/;
-const FIXED_VALUE_AT_END = /=\s*(-?\d+(?:\.\d+)?|"(?:[^"\\]|\\.)*")\s*$/;
+const FIXED_VALUE_AT_END = /=\s*(-?\d+(?:\.\d+)?|true|false|"(?:[^"\\]|\\.)*")\s*$/;
 const FIXED_NUMBER_AT_END = /=\s*-?\d+(?:\.\d+)?\s*$/;
+const FIXED_BOOLEAN_AT_END = /=\s*(true|false)\s*$/;
+const OPTION_INSERTS: Record<string, string> = { buttons: "buttons", circle: "circle", checkmark: "checkmark: false" };
 const OPTION_NAME_AT_END = /^\s*([A-Za-z_][A-Za-z0-9_]*)?$/;
 const OPTION_LIST_TRIGGERS = new Set([";", ",", " "]);
 
@@ -116,7 +129,13 @@ function completeOptions(
     return completeExpression(request, contentStart + listStart + current.start + colon + 1, variables);
   }
   const nameMatch = OPTION_NAME_AT_END.exec(current.text);
-  if (!FIXED_NUMBER_AT_END.test(content.slice(0, semicolon)) || nameMatch === null) {
+  const value = content.slice(0, semicolon);
+  const control = FIXED_NUMBER_AT_END.test(value)
+    ? { kind: "numberOption" as const, names: NUMBER_CONTROL_OPTIONS }
+    : FIXED_BOOLEAN_AT_END.test(value)
+      ? { kind: "checkboxOption" as const, names: CHECKBOX_CONTROL_OPTIONS }
+      : undefined;
+  if (control === undefined || nameMatch === null) {
     return undefined;
   }
   const prefix = nameMatch[1] ?? "";
@@ -124,10 +143,12 @@ function completeOptions(
     return undefined;
   }
   const used = new Set(entries.slice(0, -1).map((entry) => /^\s*"?([^":\s]*)/.exec(entry.text)?.[1]));
-  const items = NUMBER_CONTROL_OPTIONS.filter((name) => !used.has(name)).map((name): CompletionItem => {
-    const insert = name === "buttons" ? name : `${name}: `;
-    return { kind: "numberOption", label: name, insert, caret: insert.length };
-  });
+  const items = control.names
+    .filter((name) => !used.has(name))
+    .map((name): CompletionItem => {
+      const insert = OPTION_INSERTS[name] ?? `${name}: `;
+      return { kind: control.kind, label: name, insert, caret: insert.length };
+    });
   const to = caret + (IDENTIFIER_AFTER.exec(source.slice(caret))?.[0].length ?? 0);
   return result(caret - prefix.length, to, filterByPrefix(items, prefix, !explicit));
 }

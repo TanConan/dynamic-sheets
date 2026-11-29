@@ -1,7 +1,8 @@
 <script lang="ts" setup generic="Value extends string">
-import { computed, ref, shallowRef, useAttrs, useId, useTemplateRef, type Component, type StyleValue } from "vue";
+import { computed, ref, shallowRef, useId, useTemplateRef, type Component } from "vue";
 
 import FloatingListbox, { type FloatingAnchor } from "@/components/ui/FloatingListbox.vue";
+import { useForwardedAttrs } from "@/composables/use-forwarded-attrs";
 import { useTap } from "@/composables/use-tap";
 import IconCheck from "~icons/lucide/check";
 import IconChevronDown from "~icons/lucide/chevron-down";
@@ -26,7 +27,7 @@ const props = withDefaults(
 
 const model = defineModel<Value>({ required: true });
 
-const attrs = useAttrs();
+const { attrs, rootClass, rootStyle, controlAttrs } = useForwardedAttrs();
 const listId = useId();
 const root = useTemplateRef("root");
 
@@ -41,7 +42,6 @@ const items = computed(() => props.options.map((option, index) => ({ ...option, 
 const selectedIndex = computed(() => props.options.findIndex((option) => option.value === model.value));
 const selected = computed(() => props.options[selectedIndex.value]);
 const activeId = computed(() => (open.value ? items.value[activeIndex.value]?.id : undefined));
-const triggerAttrs = computed(() => Object.fromEntries(Object.entries(attrs).filter(([name]) => name !== "class" && name !== "style")));
 const label = computed(() => (typeof attrs["aria-label"] === "string" ? attrs["aria-label"] : ""));
 
 function show(index = Math.max(selectedIndex.value, 0)) {
@@ -168,12 +168,12 @@ useTap(
   <span
     ref="root"
     class="listbox-select"
-    :class="[`listbox-select--${variant}`, attrs.class, { 'listbox-select--disabled': disabled }]"
-    :style="attrs.style as StyleValue"
+    :class="[`listbox-select--${variant}`, rootClass, { 'listbox-select--disabled': disabled }]"
+    :style="rootStyle"
     @focusout="hideWhenFocusLeaves"
   >
     <button
-      v-bind="triggerAttrs"
+      v-bind="controlAttrs"
       type="button"
       class="listbox-select__trigger"
       role="combobox"

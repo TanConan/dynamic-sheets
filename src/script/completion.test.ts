@@ -94,6 +94,13 @@ describe("complete", () => {
     expect(labels(at("@{amount = 3; min: 0, bu|}", { typed: "u" }))).toEqual(["buttons"]);
     expect(at("@{amount = 3; buttons |}", { typed: " " })).toBeUndefined();
     expect(at('@{size = "a"; |}', { typed: " " })).toBeUndefined();
+    expect(at("@{gift = true;|}", { typed: ";" })).toMatchObject({
+      items: [
+        { kind: "checkboxOption", label: "circle", insert: "circle", caret: 6 },
+        { kind: "checkboxOption", label: "checkmark", insert: "checkmark: false", caret: 16 },
+      ],
+    });
+    expect(labels(at("@{gift = false; circle, |}", { typed: " " }))).toEqual(["checkmark"]);
     expect(at("@{amount = other; |}", { typed: " " })).toBeUndefined();
   });
 
@@ -105,6 +112,7 @@ describe("complete", () => {
 
   it("offers the option list right after a fixed value on request", () => {
     expect(at("@{amount = 3|}", { explicit: true })).toEqual({ from: 12, to: 12, items: [{ kind: "optionList", label: "; …", insert: "; ", caret: 2 }] });
+    expect(at("@{gift = true|}", { explicit: true })).toMatchObject({ items: [{ kind: "optionList" }] });
     expect(labels(at('@{size = "m" |}', { explicit: true }))).toEqual(["; …"]);
     expect(labels(at("@{amount = qu|}", { explicit: true }))).toContain("quantity");
   });

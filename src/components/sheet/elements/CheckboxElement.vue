@@ -2,6 +2,7 @@
 import { computed } from "vue";
 
 import { controlId } from "@/components/sheet/sheet-ids";
+import SheetCheckbox from "@/components/ui/SheetCheckbox.vue";
 import { useElementLabels } from "@/composables/use-element-labels";
 import type { ElementOfType } from "@/model/elements";
 import { useEditorStore } from "@/stores/editor-store";
@@ -20,14 +21,14 @@ const checked = computed(() => script.valueOf(props.element.id) === true);
 
 <template>
   <div class="checkbox-element">
-    <input
+    <SheetCheckbox
       :id="controlId(element.id)"
-      type="checkbox"
-      class="checkbox-element__input"
-      :class="`checkbox-element__input--${element.appearance}`"
+      class="checkbox-element__box"
       :checked="checked"
+      :shape="element.appearance"
+      :checkmark="element.checkmark"
       :aria-label="fallbackName"
-      @change="editor.setValue(element.id, ($event.target as HTMLInputElement).checked)"
+      @change="editor.setValue(element.id, $event)"
     />
   </div>
 </template>
@@ -39,27 +40,7 @@ const checked = computed(() => script.valueOf(props.element.id) === true);
   container-type: size;
 }
 
-.checkbox-element__input {
-  width: 80cqmin;
-  height: 80cqmin;
-  margin: 0;
-  appearance: none;
-  border: 0.3mm solid var(--sheet-border);
-  background: var(--sheet-paper);
-  cursor: pointer;
-
-  &--square {
-    border-radius: 0.8mm;
-  }
-
-  &--circle {
-    border-radius: 50%;
-  }
-
-  &:checked {
-    border-color: var(--sheet-primary);
-    background: var(--sheet-primary);
-    box-shadow: inset 0 0 0 0.6mm var(--sheet-paper);
-  }
+.checkbox-element__box {
+  --sheet-checkbox-size: 80cqmin;
 }
 </style>

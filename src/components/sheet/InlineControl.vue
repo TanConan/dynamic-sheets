@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import ListboxSelect from "@/components/ui/ListboxSelect.vue";
+import SheetCheckbox from "@/components/ui/SheetCheckbox.vue";
 import { useNumberChoices } from "@/composables/use-number-choices";
 import { formatValue, type InlineControl, type Span, type Value } from "@/script";
 import IconMinus from "~icons/lucide/minus";
@@ -27,10 +28,10 @@ const number = useNumberChoices(
   },
 );
 
-function toggle(event: Event) {
+function toggle(checked: boolean) {
   const { control } = props;
   if (control.kind === "checkbox" && control.valueSpan !== undefined) {
-    emit("change", control.valueSpan, (event.target as HTMLInputElement).checked);
+    emit("change", control.valueSpan, checked);
   }
 }
 
@@ -46,11 +47,12 @@ function choose(key: string) {
 </script>
 
 <template>
-  <input
+  <SheetCheckbox
     v-if="control.kind === 'checkbox'"
-    type="checkbox"
     class="inline-control inline-control--checkbox"
     :checked="control.checked"
+    :shape="control.circle ? 'circle' : 'square'"
+    :checkmark="control.checkmark"
     :disabled="control.valueSpan === undefined"
     :aria-label="control.name"
     @change="toggle"
@@ -120,16 +122,7 @@ function choose(key: string) {
 }
 
 .inline-control--checkbox {
-  width: 0.9em;
-  height: 0.9em;
   margin: 0 0.1em;
-  accent-color: var(--sheet-primary);
-  cursor: pointer;
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
 }
 
 .inline-control--number,

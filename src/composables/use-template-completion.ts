@@ -41,6 +41,7 @@ const kindIcons: Record<CompletionKind, Component> = {
   select: elementIcons.select,
   optionList: IconSlidersHorizontal,
   numberOption: IconSlidersHorizontal,
+  checkboxOption: IconSlidersHorizontal,
   variable: IconVariable,
   function: IconSquareFunction,
   boolean: IconToggleLeft,

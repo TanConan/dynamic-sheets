@@ -29,8 +29,22 @@ describe("inline controls", () => {
   it("renders a literal boolean as an editable checkbox", () => {
     expect(renderedPart("@{gift = true}", { gift: true })).toMatchObject({
       kind: "value",
-      control: { kind: "checkbox", checked: true, valueSpan: { start: 9, end: 13 } },
+      control: { kind: "checkbox", checked: true, valueSpan: { start: 9, end: 13 }, circle: false, checkmark: true },
     });
+  });
+
+  it("takes circle and checkmark as checkbox options", () => {
+    expect(renderedPart("@{gift = true; circle, checkmark: false}", { gift: true })).toMatchObject({
+      control: { kind: "checkbox", checked: true, valueSpan: { start: 9, end: 13 }, circle: true, checkmark: false },
+    });
+    expect(renderedPart("@{gift = false; circle: round}", { gift: false, round: false })).toMatchObject({
+      control: { kind: "checkbox", circle: false, checkmark: true },
+    });
+    expect(renderedPart("@{gift = false; checkmark: 1}", { gift: false })).toMatchObject({
+      kind: "value",
+      errors: [{ code: "expectedBoolean" }],
+    });
+    expect(renderedPart("@{gift = false; checkmark: 1}", { gift: false })).not.toHaveProperty("control");
   });
 
   it("renders a derived boolean as a checkbox without a value to edit", () => {
@@ -88,7 +102,7 @@ describe("inline controls", () => {
 
   it("reports invalid options as syntax errors", () => {
     expect(syntaxError("@{amount = other; max: 3}")).toBe("optionsNeedFixedValue");
-    expect(syntaxError("@{gift = true; buttons}")).toBe("checkboxWithoutOptions");
+    expect(syntaxError("@{gift = true; buttons}")).toBe("unknownOption");
     expect(syntaxError("@{amount = 3; maxx: 3}")).toBe("unknownOption");
     expect(syntaxError("@{amount = 3; min: 1, min: 2}")).toBe("duplicateOption");
     expect(syntaxError('@{size = "a"; a, a}')).toBe("duplicateOption");

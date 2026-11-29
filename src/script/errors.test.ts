@@ -20,7 +20,6 @@ const errorCodes = {
   expectedNumber: true,
   expectedBoolean: true,
   optionsNeedFixedValue: true,
-  checkboxWithoutOptions: true,
   unknownOption: true,
   duplicateOption: true,
   optionNeedsValue: true,

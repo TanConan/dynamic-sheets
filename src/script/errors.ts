@@ -20,8 +20,7 @@ export interface ScriptErrorParams {
   expectedNumber: { actual: ValueType };
   expectedBoolean: { actual: ValueType };
   optionsNeedFixedValue: NoParams;
-  checkboxWithoutOptions: NoParams;
-  unknownOption: { name: string };
+  unknownOption: { name: string; options: string };
   duplicateOption: { name: string };
   optionNeedsValue: { name: string };
   notAnOption: { value: string };
