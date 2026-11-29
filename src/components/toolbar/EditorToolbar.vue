@@ -5,6 +5,8 @@ import { useI18n } from "vue-i18n";
 import AddElementMenu from "@/components/toolbar/AddElementMenu.vue";
 import ZoomControl from "@/components/toolbar/ZoomControl.vue";
 import IconButton from "@/components/ui/IconButton.vue";
+import MenuItem from "@/components/ui/MenuItem.vue";
+import PopoverMenu from "@/components/ui/PopoverMenu.vue";
 import SegmentedControl from "@/components/ui/SegmentedControl.vue";
 import type { ChoiceOption } from "@/components/ui/types";
 import { useDraft } from "@/composables/use-draft";
@@ -13,6 +15,7 @@ import { useEditorStore, type EditorMode } from "@/stores/editor-store";
 import { useHistoryStore } from "@/stores/history-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import IconFileCog from "~icons/lucide/file-cog";
+import IconMenu from "~icons/lucide/menu";
 import IconPencilRuler from "~icons/lucide/pencil-ruler";
 import IconRedo from "~icons/lucide/redo-2";
 import IconUndo from "~icons/lucide/undo-2";
@@ -50,14 +53,23 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
     />
     <SegmentedControl v-model="mode" class="editor-toolbar__mode" :label="t('toolbar.mode')" :options="modeOptions" />
     <div class="editor-toolbar__end">
-      <div class="editor-toolbar__history">
+      <div class="editor-toolbar__commands">
         <IconButton :icon="IconUndo" :label="t('toolbar.undo')" :disabled="!history.canUndo" @click="history.undo" />
         <IconButton :icon="IconRedo" :label="t('toolbar.redo')" :disabled="!history.canRedo" @click="history.redo" />
-      </div>
-      <div class="editor-toolbar__actions">
         <AddElementMenu v-if="editor.mode === 'design'" />
-        <IconButton :icon="IconVariable" :label="t('toolbar.variables')" @click="dialogs.open({ kind: 'variables' })" />
-        <IconButton :icon="IconFileCog" :label="t('toolbar.sheetSettings')" @click="dialogs.open({ kind: 'sheet-settings' })" />
+        <span class="editor-toolbar__sheet-buttons">
+          <IconButton :icon="IconVariable" :label="t('toolbar.variables')" @click="dialogs.open({ kind: 'variables' })" />
+          <IconButton :icon="IconFileCog" :label="t('toolbar.sheetSettings')" @click="dialogs.open({ kind: 'sheet-settings' })" />
+        </span>
+        <span class="editor-toolbar__sheet-menu">
+          <PopoverMenu align="end">
+            <template #trigger="{ trigger }">
+              <IconButton v-bind="trigger" :icon="IconMenu" :label="t('toolbar.more')" />
+            </template>
+            <MenuItem :icon="IconVariable" @select="dialogs.open({ kind: 'variables' })">{{ t("toolbar.variables") }}</MenuItem>
+            <MenuItem :icon="IconFileCog" @select="dialogs.open({ kind: 'sheet-settings' })">{{ t("toolbar.sheetSettings") }}</MenuItem>
+          </PopoverMenu>
+        </span>
       </div>
       <ZoomControl class="editor-toolbar__zoom" />
     </div>
@@ -66,18 +78,27 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
 
 <style lang="scss" scoped>
 // Anchor for the bottom sheets of AppDialog: they never extend above the toolbar.
+//
+// Narrow screens use two rows: the name and the zoom on top, the mode switch and the commands below. The name spans
+// into the commands' column and the mode switch gets all room the commands leave (it shows only its icons when that
+// is too little).
 .editor-toolbar {
   anchor-name: --app-header;
   display: grid;
   grid-template-areas:
-    "name history zoom"
-    "mode mode actions";
+    "name name zoom"
+    "mode commands commands";
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: var(--space-xs) var(--space-sm);
-  padding: var(--space-xs) var(--space-sm);
+  gap: var(--space-xs);
+  padding: var(--space-xs);
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
+
+  @include respond-to(xxs) {
+    gap: var(--space-xs) var(--space-sm);
+    padding-inline: var(--space-sm);
+  }
 
   // One row on wide screens: both side columns share the remaining width equally, so the mode switch sits in the
   // middle of the screen.
@@ -91,6 +112,7 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
 .editor-toolbar__name {
   @include truncate;
   grid-area: name;
+  justify-self: start;
   min-width: 0;
   max-width: 20rem;
   min-height: var(--control-height-sm);
@@ -120,8 +142,8 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
   }
 }
 
-// Narrow screens place history, actions and zoom in separate grid cells (history next to the zoom in the top row, so
-// the mode switch and the actions fit below); wide screens group them at the end of the row.
+// Narrow screens place the commands and the zoom in separate grid cells; wide screens group them at the end of the
+// row.
 .editor-toolbar__end {
   display: contents;
 
@@ -131,17 +153,27 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
   }
 }
 
-.editor-toolbar__history,
-.editor-toolbar__actions {
+.editor-toolbar__commands {
   @include flex(row, flex-end, center, var(--space-2xs));
+  grid-area: commands;
 }
 
-.editor-toolbar__history {
-  grid-area: history;
+// On very narrow screens (down to 280 px) the variables and the sheet settings share a menu and the toolbar uses
+// tighter spacing, so the commands still fit next to the mode switch.
+.editor-toolbar__sheet-buttons {
+  display: none;
+
+  @include respond-to(xxs) {
+    display: contents;
+  }
 }
 
-.editor-toolbar__actions {
-  grid-area: actions;
+.editor-toolbar__sheet-menu {
+  display: contents;
+
+  @include respond-to(xxs) {
+    display: none;
+  }
 }
 
 .editor-toolbar__zoom {

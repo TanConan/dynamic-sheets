@@ -216,7 +216,7 @@ Dropdowns (select and number elements, inline controls, dialog fields) are not n
 
 ### 6.1 Toolbar
 
-Sheet name, mode switch (Design/Fill), add element (design mode), undo/redo, save status, open/save, sheet settings, variables, app settings, zoom. On phones the toolbar has two rows: name, undo/redo and zoom on top, mode and actions below. The sheet name is applied when its field is left (or on Enter), so renaming is one undo step.
+Sheet name, mode switch (Design/Fill), add element (design mode), undo/redo, save status, open/save, sheet settings, variables, app settings, zoom. On narrower screens the toolbar has two rows: the name on the left and the zoom on the right on top; the mode switch on the left and undo/redo, add element, variables and sheet settings on the right below. Segmented controls (like the mode switch) show only their icons when there is not enough room for their labels. Below 340 px the variables and the sheet settings share a menu button (☰), so the toolbar still fits down to 280 px. The sheet name is applied when its field is left (or on Enter), so renaming is one undo step.
 
 ### 6.2 Adding elements
 

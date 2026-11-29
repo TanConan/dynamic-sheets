@@ -31,7 +31,8 @@
     "undo": "Undo",
     "redo": "Redo",
     "variables": "Variables",
-    "sheetSettings": "Sheet settings"
+    "sheetSettings": "Sheet settings",
+    "more": "More"
   },
   "elements": {
     "types": {

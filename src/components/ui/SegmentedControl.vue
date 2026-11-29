@@ -1,9 +1,10 @@
 <script lang="ts" setup generic="Value extends string">
-import { useId } from "vue";
+import { useResizeObserver } from "@vueuse/core";
+import { computed, ref, useId, useTemplateRef, watch } from "vue";
 
 import type { ChoiceOption } from "@/components/ui/types";
 
-defineProps<{
+const props = defineProps<{
   label: string;
   options: readonly ChoiceOption<Value>[];
   iconOnly?: boolean;
@@ -12,21 +13,58 @@ defineProps<{
 const model = defineModel<Value>({ required: true });
 
 const name = useId();
+const root = useTemplateRef("root");
+const group = useTemplateRef("group");
+
+const labeledWidth = ref<number>();
+const tooNarrow = ref(false);
+const compact = computed(() => props.iconOnly || tooNarrow.value);
+
+function fitToAvailableWidth() {
+  const available = root.value?.clientWidth;
+  tooNarrow.value = labeledWidth.value !== undefined && available !== undefined && available < labeledWidth.value;
+}
+
+function measureLabeledWidth() {
+  if (!compact.value && group.value !== null) {
+    labeledWidth.value = group.value.offsetWidth;
+    fitToAvailableWidth();
+  }
+}
+
+useResizeObserver(root, fitToAvailableWidth);
+useResizeObserver(group, measureLabeledWidth);
+watch(
+  () => props.options.map((option) => option.label).join("\n"),
+  () => {
+    tooNarrow.value = false;
+  },
+);
 </script>
 
 <template>
-  <fieldset class="segmented-control">
-    <legend class="segmented-control__legend">{{ label }}</legend>
-    <label v-for="option in options" :key="option.value" class="segmented-control__option" :title="iconOnly ? option.label : undefined">
-      <input v-model="model" class="segmented-control__input" type="radio" :name="name" :value="option.value" />
-      <component :is="option.icon" v-if="option.icon" class="segmented-control__icon" aria-hidden="true" />
-      <span :class="{ 'segmented-control__text--hidden': iconOnly && option.icon }">{{ option.label }}</span>
-    </label>
-  </fieldset>
+  <div ref="root" class="segmented-control" :style="{ width: labeledWidth === undefined || iconOnly ? undefined : `${labeledWidth}px` }">
+    <fieldset ref="group" class="segmented-control__group">
+      <legend class="segmented-control__legend">{{ label }}</legend>
+      <label v-for="option in options" :key="option.value" class="segmented-control__option" :title="compact ? option.label : undefined">
+        <input v-model="model" class="segmented-control__input" type="radio" :name="name" :value="option.value" />
+        <component :is="option.icon" v-if="option.icon" class="segmented-control__icon" aria-hidden="true" />
+        <span :class="{ 'segmented-control__text--hidden': compact && option.icon }">{{ option.label }}</span>
+      </label>
+    </fieldset>
+  </div>
 </template>
 
 <style lang="scss" scoped>
+// The control keeps the width it needs with its labels (but never more than there is room for). When the room is
+// narrower, it shows only the icons, the labels stay available as tooltips and for screen readers.
 .segmented-control {
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.segmented-control__group {
   @include flex(row, flex-start, stretch, 2px);
   width: fit-content;
   min-inline-size: 0;

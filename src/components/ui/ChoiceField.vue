@@ -21,6 +21,7 @@ const model = defineModel<Value>({ required: true });
 <style lang="scss" scoped>
 .choice-field {
   @include flex(column, flex-start, flex-start, var(--space-2xs));
+  min-width: 0;
 }
 
 .choice-field__label {
