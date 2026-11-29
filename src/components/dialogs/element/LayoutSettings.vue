@@ -19,7 +19,7 @@ function rectProperty(key: keyof Rect, offset = 0) {
     get: () => props.element[key] + offset,
     set: (value: number) => {
       const { x, y, w, h } = props.element;
-      sheetStore.resizeElement(props.element.id, { x, y, w, h, [key]: Math.round(value) - offset });
+      sheetStore.resizeElement(props.element.id, { x, y, w, h, [key]: value - offset });
     },
   });
 }

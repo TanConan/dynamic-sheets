@@ -73,7 +73,7 @@ const orientation = computed({
 function pageDimension(key: "width" | "height") {
   return computed({
     get: () => page.value[key],
-    set: (value: number) => sheetStore.setPageSize({ ...page.value, [key]: clamp(value, MIN_PAGE_SIZE, MAX_PAGE_SIZE) }),
+    set: (value: number) => sheetStore.setPageSize({ ...page.value, [key]: value }),
   });
 }
 
@@ -82,7 +82,7 @@ const height = pageDimension("height");
 
 const cellSize = computed({
   get: () => sheetStore.sheet.layout.grid.cellSize,
-  set: (value: number) => sheetStore.setCellSize(clamp(value, MIN_CELL_SIZE, MAX_CELL_SIZE)),
+  set: (value: number) => sheetStore.setCellSize(value),
 });
 
 const sizeOptions = computed<ChoiceOption<PageSizeChoice>[]>(() => [
@@ -128,10 +128,6 @@ function confirmPageRemoval() {
     sheetStore.removePage(pageToRemove.value.id);
   }
   pageToRemove.value = null;
-}
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(Math.max(value, min), max);
 }
 </script>
 

@@ -38,11 +38,6 @@ const bold = computed({
   set: (value: boolean) => (fontWeight.value = value ? "bold" : "regular"),
 });
 
-const fontSizeInRange = computed({
-  get: () => fontSize.value,
-  set: (value: number) => (fontSize.value = Math.min(Math.max(value, MIN_FONT_SIZE), MAX_FONT_SIZE)),
-});
-
 const alignOptions = computed<ChoiceOption<TextStyle["textAlign"]>[]>(() => [
   { value: "start", label: t("elementDialog.alignStart"), icon: IconAlignLeft },
   { value: "center", label: t("elementDialog.alignCenter"), icon: IconAlignCenter },
@@ -51,7 +46,7 @@ const alignOptions = computed<ChoiceOption<TextStyle["textAlign"]>[]>(() => [
 </script>
 
 <template>
-  <NumberField v-model="fontSizeInRange" :label="t('elementDialog.fontSize')" unit="pt" :min="MIN_FONT_SIZE" :max="MAX_FONT_SIZE" :step="0.5" />
+  <NumberField v-model="fontSize" :label="t('elementDialog.fontSize')" unit="pt" :min="MIN_FONT_SIZE" :max="MAX_FONT_SIZE" :step="0.5" />
   <SelectField v-model="textAlign" :label="t('elementDialog.alignment')" :options="alignOptions" />
   <CheckboxField v-model="bold" :label="t('elementDialog.bold')" />
 </template>

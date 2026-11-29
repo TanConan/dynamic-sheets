@@ -1,9 +1,10 @@
 <script lang="ts" setup>
-import { useId } from "vue";
+import { nextTick, useId } from "vue";
 
 import FormField from "@/components/ui/FormField.vue";
+import { normalizeNumber, type NumberConstraints } from "@/components/ui/number-constraints";
 
-defineProps<{
+const props = defineProps<{
   label: string;
   hint?: string;
   error?: string;
@@ -23,11 +24,25 @@ function describedBy(controlDescription: string | undefined, hasUnit: boolean) {
   return [hasUnit ? unitId : undefined, controlDescription].filter(Boolean).join(" ") || undefined;
 }
 
-function update(event: Event) {
+function constraints(): NumberConstraints {
+  return { min: props.min, max: props.max, step: props.step };
+}
+
+function applyWhileTyping(event: Event) {
   const value = (event.target as HTMLInputElement).valueAsNumber;
-  if (!Number.isNaN(value)) {
+  if (!props.lazy && !Number.isNaN(value) && normalizeNumber(value, constraints()) === value) {
     model.value = value;
   }
+}
+
+async function apply(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const value = input.valueAsNumber;
+  if (!Number.isNaN(value)) {
+    model.value = normalizeNumber(value, constraints());
+  }
+  await nextTick();
+  input.value = String(model.value);
 }
 </script>
 
@@ -45,8 +60,8 @@ function update(event: Event) {
           :min="min"
           :max="max"
           :step="step"
-          @input="lazy || update($event)"
-          @change="lazy && update($event)"
+          @input="applyWhileTyping"
+          @change="apply"
         />
         <span v-if="unit" :id="unitId" class="number-field__unit" aria-hidden="true">{{ unit }}</span>
       </span>
