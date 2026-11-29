@@ -61,6 +61,7 @@ Vitest, colocated as `*.test.ts`. Focus on `src/script`, `src/model` (migrations
 
 ```sh
 pnpm dev          # dev server; /dynamic-sheets/?demo loads a demo sheet (dev only)
+pnpm dev:phone    # HTTPS dev server in the local network (self-signed, secure context for randomUUID/clipboard), prints a QR code for the phone
 pnpm test         # run tests once
 pnpm test:watch   # tests in watch mode
 pnpm type-check   # vue-tsc

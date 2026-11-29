@@ -362,7 +362,7 @@ src/
 ### 10.3 Libraries
 
 Runtime: `vue`, `pinia`, `pinia-plugin-persistedstate`, `@vueuse/core`, `@vueuse/components`, `@vueuse/integrations`, `idb-keyval`, `vue-i18n`, `zod`.
-Build/dev: `vite`, `unplugin-icons` with `@iconify-json/lucide` and `@iconify-json/logos`, `vitest`, `vite-plugin-pwa` (phase 10), plus the existing lint/format tooling.
+Build/dev: `vite`, `unplugin-icons` with `@iconify-json/lucide` and `@iconify-json/logos`, `vitest`, `vite-plugin-qrcode` and `@vitejs/plugin-basic-ssl` (`pnpm dev:phone`: HTTPS dev server with QR code for testing on phones), `vite-plugin-pwa` (phase 10), plus the existing lint/format tooling.
 
 ### 10.4 Internationalization
 
