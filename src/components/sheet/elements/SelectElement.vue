@@ -58,33 +58,14 @@ const value = computed(() => String(script.valueOf(props.element.id) ?? ""));
     appearance: base-select;
   }
 
+  @include sheet-picker;
+
   &::picker-icon {
     color: var(--sheet-primary);
   }
 
   :deep(.select-button) {
     justify-content: var(--text-align, start);
-  }
-
-  &::picker(select) {
-    padding: var(--space-2xs);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-surface);
-    color: var(--color-text);
-    box-shadow: var(--shadow-lg);
-    font-size: var(--font-size-md);
-    font-weight: var(--font-weight-regular);
-  }
-
-  option {
-    padding: var(--space-xs) var(--space-sm);
-    border-radius: var(--radius-sm);
-
-    &:checked {
-      background: var(--color-primary-subtle);
-      color: var(--color-primary);
-    }
   }
 
   &:disabled {

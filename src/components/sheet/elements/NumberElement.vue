@@ -6,9 +6,9 @@ import { controlId } from "@/components/sheet/sheet-ids";
 import SelectButton from "@/components/ui/SelectButton.vue";
 import { useCenteredPicker } from "@/composables/use-centered-picker";
 import { useElementLabels } from "@/composables/use-element-labels";
+import { useNumberChoices } from "@/composables/use-number-choices";
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
 import type { ElementOfType } from "@/model/elements";
-import { clampToRange, numberOptions } from "@/model/number-options";
 import { formatValue } from "@/script";
 import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
@@ -32,32 +32,10 @@ const value = computed(() => {
   return typeof current === "number" ? current : 0;
 });
 
-const options = computed(() => {
-  if (!range.value?.ok) {
-    return undefined;
-  }
-  const values = numberOptions(range.value.value);
-  return values === undefined || values.includes(value.value) ? values : [...values, value.value].toSorted((a, b) => a - b);
-});
-
-function setValue(next: number) {
-  if (Number.isNaN(next)) {
-    return;
-  }
-  sheetStore.setValue(props.element.id, range.value?.ok ? clampToRange(next, range.value.value) : next);
-}
-
-function commitInput(event: Event) {
-  const input = event.target as HTMLInputElement;
-  setValue(input.valueAsNumber);
-  input.value = String(value.value);
-}
-
-function step(direction: 1 | -1) {
-  if (range.value?.ok) {
-    setValue(value.value + direction * range.value.value.step);
-  }
-}
+const { options, set, commitInput, step } = useNumberChoices(
+  () => ({ value: value.value, range: range.value?.ok ? range.value.value : undefined }),
+  (next) => sheetStore.setValue(props.element.id, next),
+);
 </script>
 
 <template>
@@ -83,7 +61,7 @@ function step(direction: 1 | -1) {
         class="number-element__select"
         :value="String(value)"
         :aria-label="fallbackName"
-        @change="setValue(Number(($event.target as HTMLSelectElement).value))"
+        @change="set(Number(($event.target as HTMLSelectElement).value))"
         @focusin="centerSelectedOptionOnOpen"
         @focusout="resetWhenFocusLeaves"
       >
@@ -159,7 +137,6 @@ function step(direction: 1 | -1) {
   }
 }
 
-// All values are listed; the picker has a maximum height and scrolls.
 .number-element__select {
   @include flex(row, var(--text-align, center), center);
   padding: 0 1mm;
@@ -170,37 +147,14 @@ function step(direction: 1 | -1) {
     appearance: base-select;
   }
 
+  @include sheet-picker;
+
   &::picker-icon {
     display: none;
   }
 
   :deep(.select-button) {
     justify-content: var(--text-align, center);
-  }
-
-  &::picker(select) {
-    max-height: min(60dvh, 20rem);
-    padding: var(--space-2xs);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-surface);
-    color: var(--color-text);
-    box-shadow: var(--shadow-lg);
-    font-size: var(--font-size-md);
-  }
-
-  option {
-    padding: var(--space-2xs) var(--space-sm);
-    border-radius: var(--radius-sm);
-
-    &::checkmark {
-      display: none;
-    }
-
-    &:checked {
-      background: var(--color-primary-subtle);
-      color: var(--color-primary);
-    }
   }
 }
 

@@ -1,10 +1,9 @@
 <script lang="ts" setup>
-import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import SelectButton from "@/components/ui/SelectButton.vue";
 import { useCenteredPicker } from "@/composables/use-centered-picker";
-import { clampToRange, numberOptions } from "@/model/number-options";
+import { useNumberChoices } from "@/composables/use-number-choices";
 import { formatValue, type InlineControl, type Span, type Value } from "@/script";
 import IconMinus from "~icons/lucide/minus";
 import IconPlus from "~icons/lucide/plus";
@@ -20,28 +19,14 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const { centerSelectedOptionOnOpen, resetWhenFocusLeaves } = useCenteredPicker();
 
-const numberValues = computed(() => {
-  const { control } = props;
-  if (control.kind !== "number") {
-    return undefined;
-  }
-  const values = numberOptions(control.range);
-  return values === undefined || values.includes(control.value) ? values : [...values, control.value].toSorted((a, b) => a - b);
-});
-
-function setNumber(next: number) {
-  const { control } = props;
-  if (control.kind === "number" && !Number.isNaN(next)) {
-    emit("change", control.valueSpan, clampToRange(next, control.range));
-  }
-}
-
-function step(direction: 1 | -1) {
-  const { control } = props;
-  if (control.kind === "number") {
-    setNumber(control.value + direction * control.range.step);
-  }
-}
+const number = useNumberChoices(
+  () => (props.control.kind === "number" ? { value: props.control.value, range: props.control.range } : { value: 0, range: undefined }),
+  (next) => {
+    if (props.control.kind === "number") {
+      emit("change", props.control.valueSpan, next);
+    }
+  },
+);
 
 function toggle(event: Event) {
   const { control } = props;
@@ -76,21 +61,21 @@ function choose(event: Event) {
       class="inline-control__step"
       :aria-label="t('sheet.decreaseNamed', { name: control.name })"
       :disabled="control.value <= control.range.min"
-      @click="step(-1)"
+      @click="number.step(-1)"
     >
       <IconMinus aria-hidden="true" />
     </button>
     <select
-      v-if="numberValues"
+      v-if="number.options.value"
       class="inline-control__select"
       :value="String(control.value)"
       :aria-label="control.name"
-      @change="setNumber(Number(($event.target as HTMLSelectElement).value))"
+      @change="number.set(Number(($event.target as HTMLSelectElement).value))"
       @focusin="centerSelectedOptionOnOpen"
       @focusout="resetWhenFocusLeaves"
     >
       <SelectButton />
-      <option v-for="option in numberValues" :key="option" :value="String(option)">{{ formatValue(option) }}</option>
+      <option v-for="option in number.options.value" :key="option" :value="String(option)">{{ formatValue(option) }}</option>
     </select>
     <input
       v-else
@@ -102,7 +87,7 @@ function choose(event: Event) {
       :max="control.range.max"
       :step="control.range.step"
       :aria-label="control.name"
-      @change="setNumber(($event.target as HTMLInputElement).valueAsNumber)"
+      @change="number.commitInput"
     />
     <button
       v-if="control.buttons"
@@ -110,7 +95,7 @@ function choose(event: Event) {
       class="inline-control__step"
       :aria-label="t('sheet.increaseNamed', { name: control.name })"
       :disabled="control.value >= control.range.max"
-      @click="step(1)"
+      @click="number.step(1)"
     >
       <IconPlus aria-hidden="true" />
     </button>
@@ -183,35 +168,11 @@ function choose(event: Event) {
     appearance: base-select;
   }
 
+  @include sheet-picker;
+
   &::picker-icon {
     color: var(--sheet-primary);
     font-size: 0.7em;
-  }
-
-  &::picker(select) {
-    max-height: min(60dvh, 20rem);
-    padding: var(--space-2xs);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-surface);
-    color: var(--color-text);
-    box-shadow: var(--shadow-lg);
-    font-size: var(--font-size-md);
-    font-weight: var(--font-weight-regular);
-  }
-
-  option {
-    padding: var(--space-2xs) var(--space-sm);
-    border-radius: var(--radius-sm);
-
-    &::checkmark {
-      display: none;
-    }
-
-    &:checked {
-      background: var(--color-primary-subtle);
-      color: var(--color-primary);
-    }
   }
 }
 

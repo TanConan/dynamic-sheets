@@ -100,7 +100,7 @@ function scrollCaretIntoView(element: HTMLElement, range: Range) {
 
   // On touch screens the page is usually zoomed out; keep the text being edited readable (and stop iOS from auto zooming).
   @media (pointer: coarse) {
-    font-size: max(0.9em, calc(16px / var(--sheet-zoom, 1)));
+    font-size: max(0.9em, screen-px(16px));
   }
 }
 </style>

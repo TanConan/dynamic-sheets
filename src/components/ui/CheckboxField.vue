@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { useId } from "vue";
 
-import { preventLabelActivation } from "@/components/ui/label-activation";
+import { preventLabelActivation } from "@/components/ui/interactive";
 
 withDefaults(
   defineProps<{

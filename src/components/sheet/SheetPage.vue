@@ -125,7 +125,7 @@ const gridStyle = computed(() => ({
 // selection frames but above all elements.
 .sheet-page__linked {
   z-index: 2147483645;
-  outline: calc(1.5px / var(--sheet-zoom, 1)) dashed color-mix(in oklch, var(--color-primary) 70%, transparent);
+  outline: screen-px(1.5px) dashed color-mix(in oklch, var(--color-primary) 70%, transparent);
   background: color-mix(in oklch, var(--color-primary) 8%, transparent);
   pointer-events: none;
 }
@@ -156,7 +156,7 @@ const gridStyle = computed(() => ({
 
   // While an element is moved or resized, the grid shows up in a circle around the pointer and fades out to its edge.
   &::after {
-    --line-width: calc(1px / var(--sheet-zoom, 1));
+    --line-width: #{screen-px(1px)};
     --line-color: color-mix(in oklch, var(--sheet-primary) 45%, transparent);
 
     content: "";
@@ -168,7 +168,7 @@ const gridStyle = computed(() => ({
       linear-gradient(to bottom, var(--line-color) var(--line-width), transparent 0);
     background-size: var(--cell-size) var(--cell-size);
     mask-image: radial-gradient(
-      circle calc(140px / var(--sheet-zoom, 1)) at calc(var(--spotlight-x, 0) * var(--cell-size)) calc(var(--spotlight-y, 0) * var(--cell-size)),
+      circle screen-px(140px) at calc(var(--spotlight-x, 0) * var(--cell-size)) calc(var(--spotlight-y, 0) * var(--cell-size)),
       #000 25%,
       transparent
     );

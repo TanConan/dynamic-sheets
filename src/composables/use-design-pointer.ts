@@ -3,6 +3,7 @@ import { ref, type ShallowRef } from "vue";
 
 import { elementNodeOf, pageGridOf, pointerCell } from "@/components/sheet/sheet-dom";
 import { LONG_PRESS_DELAY } from "@/composables/use-context-menu-trigger";
+import { isWithinTapTolerance } from "@/composables/use-tap";
 import type { Position, ResizeHandle } from "@/model/layout";
 import { useDesignStore } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
@@ -10,7 +11,6 @@ import { useEditorStore } from "@/stores/editor-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
 const DRAG_THRESHOLD = 4;
-const TAP_TOLERANCE = 10;
 const DOUBLE_TAP_DELAY = 350;
 const DOUBLE_TAP_DISTANCE = 30;
 const IGNORED_TARGETS = "button, [popover], [data-sheet-overlay]";
@@ -119,7 +119,7 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
   }
 
   function handlePointerMove(event: PointerEvent) {
-    if (tap !== undefined && event.pointerId === tap.pointerId && Math.hypot(event.clientX - tap.start.x, event.clientY - tap.start.y) > TAP_TOLERANCE) {
+    if (tap !== undefined && event.pointerId === tap.pointerId && !isWithinTapTolerance(tap.start, clientPoint(event))) {
       tap = undefined;
     }
     if (press === undefined) {

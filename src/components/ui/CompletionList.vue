@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { nextTick, ref, useTemplateRef, watch, type Component } from "vue";
 
+import { isWithinTapTolerance } from "@/composables/use-tap";
+
 export interface CompletionListItem {
   id: string;
   label: string;
@@ -29,7 +31,6 @@ const emit = defineEmits<{
 }>();
 
 const GAP = 4;
-const TAP_TOLERANCE = 10;
 const VIEWPORT_MARGIN = 8;
 const PREFERRED_HEIGHT_IN_REM = 16;
 
@@ -79,7 +80,7 @@ function selectOnTap(event: TouchEvent, index: number) {
   if (event.cancelable) {
     event.preventDefault();
   }
-  if (start !== undefined && touch !== undefined && Math.hypot(touch.clientX - start.x, touch.clientY - start.y) <= TAP_TOLERANCE) {
+  if (start !== undefined && touch !== undefined && isWithinTapTolerance(start, { x: touch.clientX, y: touch.clientY })) {
     emit("select", index);
   }
 }
@@ -136,21 +137,15 @@ watch(() => [props.items, props.activeIndex] as const, revealActiveItem, { flush
   max-width: min(26rem, calc(100vw - 1rem));
   max-height: 16rem;
   margin: 0;
-  padding: var(--space-2xs);
+  @include floating-surface;
   overflow-y: auto;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
-  box-shadow: var(--shadow-lg);
   font-family: var(--font-family-base);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-regular);
   line-height: var(--line-height-base);
   text-align: start;
   white-space: nowrap;
-  transform-origin: 0 0;
-  scale: calc(1 / var(--sheet-zoom, 1));
+  @include keep-screen-size(0 0);
 }
 
 .completion-list__item {

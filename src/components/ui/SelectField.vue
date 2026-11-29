@@ -40,13 +40,8 @@ const model = defineModel<Value>({ required: true });
   }
 
   &::picker(select) {
+    @include floating-surface;
     margin-block: var(--space-2xs);
-    padding: var(--space-2xs);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-surface);
-    color: var(--color-text);
-    box-shadow: var(--shadow-lg);
   }
 
   &::picker-icon {

@@ -44,7 +44,7 @@ const gridArea = computed(() => gridAreaOf(props.rect));
 .selection-frame {
   position: relative;
   z-index: 2147483646;
-  outline: calc(2px / var(--sheet-zoom, 1)) solid var(--color-primary);
+  outline: screen-px(2px) solid var(--color-primary);
   pointer-events: none;
 }
 
@@ -69,8 +69,7 @@ const gridArea = computed(() => gridAreaOf(props.rect));
   line-height: var(--line-height-base);
   text-align: start;
   white-space: nowrap;
-  transform-origin: 0 0;
-  transform: scale(calc(1 / var(--sheet-zoom, 1))) translate(-2px, calc(-100% - 7px));
+  @include keep-screen-size(0 0, -2px, calc(-100% - 7px));
 }
 
 .selection-frame__icon {
@@ -88,20 +87,20 @@ const gridArea = computed(() => gridAreaOf(props.rect));
 // Handles keep the same size on screen at every zoom level. Touch screens only get the bottom-right handle:
 // eight finger-sized handles would cover small elements completely.
 .selection-frame__handle {
-  --handle-size: calc(9px / var(--sheet-zoom, 1));
+  --handle-size: #{screen-px(9px)};
 
   position: absolute;
   width: var(--handle-size);
   height: var(--handle-size);
-  border: calc(1.5px / var(--sheet-zoom, 1)) solid var(--color-primary);
-  border-radius: calc(2px / var(--sheet-zoom, 1));
+  border: screen-px(1.5px) solid var(--color-primary);
+  border-radius: screen-px(2px);
   background: var(--color-neutral-0);
   translate: -50% -50%;
   pointer-events: auto;
   touch-action: none;
 
   @media (pointer: coarse) {
-    --handle-size: calc(18px / var(--sheet-zoom, 1));
+    --handle-size: #{screen-px(18px)};
 
     border-radius: 50%;
 
@@ -112,7 +111,7 @@ const gridArea = computed(() => gridAreaOf(props.rect));
     &::after {
       content: "";
       position: absolute;
-      inset: calc(-10px / var(--sheet-zoom, 1));
+      inset: screen-px(-10px);
     }
   }
 

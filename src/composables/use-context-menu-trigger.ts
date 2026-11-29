@@ -1,10 +1,10 @@
 import { useEventListener } from "@vueuse/core";
 import type { MaybeRefOrGetter } from "vue";
 
+import { isWithinTapTolerance } from "@/composables/use-tap";
 import type { Position } from "@/model/layout";
 
 export const LONG_PRESS_DELAY = 500;
-const MOVE_TOLERANCE = 10;
 
 export interface ContextMenuRequest extends Position {
   target: EventTarget | null;
@@ -56,7 +56,7 @@ export function useContextMenuTrigger(target: MaybeRefOrGetter<HTMLElement | nul
   });
 
   useEventListener(target, "pointermove", (event: PointerEvent) => {
-    if (press !== undefined && event.pointerId === press.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > MOVE_TOLERANCE) {
+    if (press !== undefined && event.pointerId === press.pointerId && !isWithinTapTolerance(press, { x: event.clientX, y: event.clientY })) {
       cancelLongPress();
     }
   });

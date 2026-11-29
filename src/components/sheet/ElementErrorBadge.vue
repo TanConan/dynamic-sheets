@@ -50,8 +50,7 @@ const expanded = computed(() => editor.openProblems === props.elementId);
   font-weight: var(--font-weight-semibold);
   font-style: normal;
   line-height: 1;
-  transform-origin: 100% 0;
-  transform: scale(calc(1 / var(--sheet-zoom, 1))) translate(var(--badge-offset-x, 50%), var(--badge-offset-y, -50%));
+  @include keep-screen-size(100% 0, var(--badge-offset-x, 50%), var(--badge-offset-y, -50%));
 
   // Larger invisible hit area for fingers.
   @media (pointer: coarse) {

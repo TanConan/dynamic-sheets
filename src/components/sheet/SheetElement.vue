@@ -113,7 +113,7 @@ function configure() {
 
   // In design mode every element shows its box, so empty elements can be found and grabbed.
   &--design {
-    outline: calc(1px / var(--sheet-zoom, 1)) dashed color-mix(in oklch, var(--sheet-ink) 30%, transparent);
+    outline: screen-px(1px) dashed color-mix(in oklch, var(--sheet-ink) 30%, transparent);
     outline-offset: 0;
 
     &:not(.sheet-element--selected):hover {
@@ -121,8 +121,8 @@ function configure() {
     }
 
     &:focus-visible {
-      outline: calc(2px / var(--sheet-zoom, 1)) solid var(--color-focus-ring);
-      outline-offset: calc(2px / var(--sheet-zoom, 1));
+      outline: screen-px(2px) solid var(--color-focus-ring);
+      outline-offset: screen-px(2px);
     }
   }
 

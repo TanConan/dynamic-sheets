@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { computed, useId } from "vue";
 
-import { preventLabelActivation } from "@/components/ui/label-activation";
+import { preventLabelActivation } from "@/components/ui/interactive";
 
 const props = defineProps<{
   label: string;

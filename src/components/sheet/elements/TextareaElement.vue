@@ -6,6 +6,7 @@ import InlineTemplateEditor from "@/components/sheet/InlineTemplateEditor.vue";
 import RenderedText from "@/components/sheet/RenderedText.vue";
 import { controlId } from "@/components/sheet/sheet-ids";
 import CompletionList from "@/components/ui/CompletionList.vue";
+import { isOnInteractiveControl } from "@/components/ui/interactive";
 import { useElementLabels } from "@/composables/use-element-labels";
 import { editableTarget, useTemplateCompletion } from "@/composables/use-template-completion";
 import type { ElementOfType } from "@/model/elements";
@@ -34,22 +35,16 @@ const completion = useTemplateCompletion(
 );
 
 const isEditing = computed(() => editor.mode === "fill" && editor.isEditing(props.element.id));
-const INTERACTIVE_CONTENT = "input, select, button, option";
-
 let pressedOnText = false;
 
-function isOnControl(target: EventTarget | null) {
-  return target instanceof Element && target.closest(INTERACTIVE_CONTENT) !== null;
-}
-
 function rememberPress(event: PointerEvent) {
-  pressedOnText = !isOnControl(event.target);
+  pressedOnText = !isOnInteractiveControl(event.target);
 }
 
 function startEditingOnTextTap(event: MouseEvent) {
   const pressed = pressedOnText;
   pressedOnText = false;
-  if (editor.mode === "fill" && pressed && !isOnControl(event.target)) {
+  if (editor.mode === "fill" && pressed && !isOnInteractiveControl(event.target)) {
     editor.startEditing(props.element);
   }
 }
