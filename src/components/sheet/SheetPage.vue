@@ -146,6 +146,13 @@ const gridStyle = computed(() => ({
   scale: var(--sheet-zoom, 1);
 }
 
+// Each page is its own stacking context (the scale transform), so later pages paint above earlier ones. While a page
+// shows an overlay (an open dropdown or completion list, the problems panel), it is raised above the other pages, so
+// the overlay is never covered by the next page. The app header stays on top: the sheet viewport clips its content.
+.sheet-page__paper:has(.floating-listbox--open, .element-problems-panel) {
+  z-index: 1;
+}
+
 // `isolation` keeps elements with a negative z-index above the page background.
 .sheet-page__grid {
   position: relative;

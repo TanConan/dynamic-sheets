@@ -3,8 +3,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { controlId } from "@/components/sheet/sheet-ids";
-import SelectButton from "@/components/ui/SelectButton.vue";
-import { useCenteredPicker } from "@/composables/use-centered-picker";
+import ListboxSelect from "@/components/ui/ListboxSelect.vue";
 import { useElementLabels } from "@/composables/use-element-labels";
 import { useNumberChoices } from "@/composables/use-number-choices";
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
@@ -24,7 +23,6 @@ const script = useScriptStore();
 const sheetStore = useSheetStore();
 const errorMessage = useScriptErrorMessage();
 const { fallbackName } = useElementLabels(() => props.element);
-const { centerSelectedOptionOnOpen, resetWhenFocusLeaves } = useCenteredPicker();
 
 const range = computed(() => script.rangeOf(props.element.id));
 const value = computed(() => {
@@ -36,6 +34,8 @@ const { options, set, commitInput, step } = useNumberChoices(
   () => ({ value: value.value, range: range.value?.ok ? range.value.value : undefined }),
   (next) => sheetStore.setValue(props.element.id, next),
 );
+
+const listOptions = computed(() => options.value?.map((option) => ({ value: String(option), label: formatValue(option) })));
 </script>
 
 <template>
@@ -55,19 +55,17 @@ const { options, set, commitInput, step } = useNumberChoices(
       >
         <IconMinus aria-hidden="true" />
       </button>
-      <select
-        v-if="options"
+      <ListboxSelect
+        v-if="listOptions"
         :id="controlId(element.id)"
         class="number-element__select"
-        :value="String(value)"
+        variant="sheet"
+        :chevron="false"
+        :model-value="String(value)"
+        :options="listOptions"
         :aria-label="fallbackName"
-        @change="set(Number(($event.target as HTMLSelectElement).value))"
-        @focusin="centerSelectedOptionOnOpen"
-        @focusout="resetWhenFocusLeaves"
-      >
-        <SelectButton />
-        <option v-for="option in options" :key="option" :value="String(option)">{{ formatValue(option) }}</option>
-      </select>
+        @update:model-value="set(Number($event))"
+      />
       <input
         v-else
         :id="controlId(element.id)"
@@ -116,7 +114,7 @@ const { options, set, commitInput, step } = useNumberChoices(
   border: 0.2mm solid var(--sheet-border);
   border-radius: 1mm;
 
-  &:has(:is(.number-element__select, .number-element__input):focus-visible) {
+  &:has(:is(.number-element__select :focus-visible, .number-element__input:focus-visible)) {
     outline: 2px solid var(--color-focus-ring);
     outline-offset: 2px;
   }
@@ -137,25 +135,11 @@ const { options, set, commitInput, step } = useNumberChoices(
   }
 }
 
+// The frame and its focus ring belong to the control, not to the dropdown inside it.
 .number-element__select {
-  @include flex(row, var(--text-align, center), center);
-  padding: 0 1mm;
-  cursor: pointer;
-
-  &,
-  &::picker(select) {
-    appearance: base-select;
-  }
-
-  @include sheet-picker;
-
-  &::picker-icon {
-    display: none;
-  }
-
-  :deep(.select-button) {
-    justify-content: var(--text-align, center);
-  }
+  --listbox-select-padding: 0 1mm;
+  --listbox-select-align: var(--text-align, center);
+  --listbox-select-focus-ring: none;
 }
 
 .number-element__input {

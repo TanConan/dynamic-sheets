@@ -48,7 +48,7 @@ const style = computed(() => {
   const rect = design.rectOf(element);
   return {
     gridArea: gridAreaOf(rect),
-    zIndex: editor.isEditing(element.id) ? EDITING_LAYER : element.z,
+    "--element-z": editor.isEditing(element.id) ? EDITING_LAYER : element.z,
     ...("style" in element
       ? {
           fontSize: `${element.style.fontSize}pt`,
@@ -105,13 +105,19 @@ function configure() {
 </template>
 
 <style lang="scss" scoped>
+// An element with an open dropdown list is raised like the edited textarea, so the list is never covered.
 .sheet-element {
   position: relative;
+  z-index: var(--element-z);
   min-width: 0;
   min-height: 0;
   line-height: 1.3;
 
   // In design mode every element shows its box, so empty elements can be found and grabbed.
+  &:has([role="combobox"][aria-expanded="true"]) {
+    z-index: 2147483640;
+  }
+
   &--design {
     outline: screen-px(1px) dashed color-mix(in oklch, var(--sheet-ink) 30%, transparent);
     outline-offset: 0;

@@ -4,7 +4,8 @@ import { useI18n } from "vue-i18n";
 
 import { elementIcons } from "@/components/sheet/element-icons";
 import { rangeForOffsets } from "@/components/sheet/text-range";
-import type { CompletionAnchor, CompletionListItem } from "@/components/ui/CompletionList.vue";
+import type { CompletionListItem } from "@/components/ui/CompletionList.vue";
+import type { FloatingAnchor } from "@/components/ui/FloatingListbox.vue";
 import { complete, type Completion, type CompletionKind, type CompletionMode, type CompletionVariable } from "@/script/completion";
 import { formatValue } from "@/script";
 import { useScriptStore } from "@/stores/script-store";
@@ -30,7 +31,6 @@ export interface TemplateCompletionOptions {
 }
 
 const IDENTIFIER_CHAR = /^[A-Za-z0-9_]$/;
-const CLIPPING_OVERFLOW = /auto|scroll|hidden|clip/;
 const CLOSING_KEYS = new Set(["ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"]);
 
 const kindIcons: Record<CompletionKind, Component> = {
@@ -111,7 +111,7 @@ export function useTemplateCompletion(target: () => CompletionTarget | undefined
 
   const completion = shallowRef<Completion>();
   const activeIndex = ref(0);
-  const anchor = shallowRef<CompletionAnchor>();
+  const anchor = shallowRef<FloatingAnchor>();
   let explicitSession = false;
   let applying = false;
 
@@ -163,8 +163,7 @@ export function useTemplateCompletion(target: () => CompletionTarget | undefined
 
   function anchorAt(current: CompletionTarget) {
     const rect = current.caretRect();
-    const visible = visibleArea(current.element);
-    anchor.value = { left: rect.left, top: rect.top, bottom: rect.bottom, visible };
+    anchor.value = { left: rect.left, top: rect.top, bottom: rect.bottom };
   }
 
   function close() {
@@ -281,19 +280,4 @@ export function useTemplateCompletion(target: () => CompletionTarget | undefined
   });
 
   return { listId, items, activeIndex, anchor, accept, close };
-}
-
-function visibleArea(element: HTMLElement) {
-  const area = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
-  for (let ancestor = element.parentElement; ancestor !== null; ancestor = ancestor.parentElement) {
-    const { overflowX, overflowY } = getComputedStyle(ancestor);
-    if (CLIPPING_OVERFLOW.test(overflowX) || CLIPPING_OVERFLOW.test(overflowY)) {
-      const rect = ancestor.getBoundingClientRect();
-      area.left = Math.max(area.left, rect.left);
-      area.top = Math.max(area.top, rect.top);
-      area.right = Math.min(area.right, rect.right);
-      area.bottom = Math.min(area.bottom, rect.bottom);
-    }
-  }
-  return area;
 }

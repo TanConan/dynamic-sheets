@@ -171,7 +171,7 @@ Elements may overlap. Content that does not fit scrolls inside the element; in d
 | `radio-group` | `name`, `options` (same model as `select`), orientation | selected key |
 
 - **Label** renders a real `<label for>`, so the target is named by it. Clicking it in fill mode only **focuses** the target (with a visible focus ring) to show what it belongs to – it never toggles a checkbox, opens a dropdown or starts editing a textarea, because a label looks like empty space and must not change anything by accident. It is positioned independently and does **not** move with its target.
-- **Number** renders a native `<select>` listing every value of the range; its picker has a maximum height and scrolls. Optional −/+ buttons (`stepButtons`, off by default) sit left and right of the value as an extra; they are hidden when the element is too narrow for them. Only absurdly large ranges (more than 1000 values) fall back to `<input type="number">` to keep the page responsive.
+- **Number** renders a dropdown listing every value of the range; its list has a maximum height, scrolls and opens with the current value centered. Optional −/+ buttons (`stepButtons`, off by default) sit left and right of the value as an extra; they are hidden when the element is too narrow for them. Only absurdly large ranges (more than 1000 values) fall back to `<input type="number">` to keep the page responsive.
 - **Checkbox** is a native `<input type="checkbox">` styled via `appearance: none`.
 - `name` is required for number, checkbox, select and radio group, optional for textarea. New input elements get a unique default name (`number_1`, `checkbox_1`, `select_1`, `choice_1`, …) so they work right away.
 - Option keys are required and unique within their element; every option also has a stable `id`.
@@ -210,6 +210,8 @@ Later: image, box/frame, divider.
 ## 6. Editor UX
 
 The editor is the only page. Everything else happens in dialogs, popovers and context menus.
+
+Dropdowns (select and number elements, inline controls, dialog fields) are not native `<select>`s: their list is placed inside the content next to the dropdown, so it scrolls with the page instead of trailing behind it on iOS. It opens below the dropdown, or above it when there is no room, and stays within the visible area. Keyboard: arrows, Home/End, Page Up/Down and typing move through the list, Enter/Space choose, Escape and Tab close it; a tap or click outside closes it, scrolling does not.
 
 ### 6.1 Toolbar
 

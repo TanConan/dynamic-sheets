@@ -1,6 +1,6 @@
 <script lang="ts" setup generic="Value extends string">
 import FormField from "@/components/ui/FormField.vue";
-import SelectButton from "@/components/ui/SelectButton.vue";
+import ListboxSelect from "@/components/ui/ListboxSelect.vue";
 import type { ChoiceOption } from "@/components/ui/types";
 
 defineProps<{
@@ -17,54 +17,7 @@ const model = defineModel<Value>({ required: true });
 <template>
   <FormField :label="label" :hint="hint" :error="error" :hide-label="hideLabel">
     <template #default="{ control }">
-      <select v-bind="control" v-model="model" class="select-field">
-        <SelectButton />
-        <option v-for="option in options" :key="option.value" :value="option.value" class="select-field__option">
-          <component :is="option.icon" v-if="option.icon" class="select-field__icon" aria-hidden="true" />
-          {{ option.label }}
-        </option>
-      </select>
+      <ListboxSelect v-bind="control" v-model="model" :options="options" :aria-label="label" />
     </template>
   </FormField>
 </template>
-
-<style lang="scss" scoped>
-.select-field {
-  @include control;
-  @include flex(row, flex-start, center);
-  width: 100%;
-
-  &,
-  &::picker(select) {
-    appearance: base-select;
-  }
-
-  &::picker(select) {
-    @include floating-surface;
-    margin-block: var(--space-2xs);
-  }
-
-  &::picker-icon {
-    color: var(--color-text-muted);
-  }
-}
-
-.select-field__option {
-  @include menu-item-button;
-  cursor: pointer;
-
-  &:checked {
-    font-weight: var(--font-weight-semibold);
-  }
-
-  &::checkmark {
-    order: 1;
-    margin-inline-start: auto;
-    color: var(--color-primary);
-  }
-}
-
-.select-field__icon {
-  @include icon-size(var(--icon-size-sm));
-}
-</style>

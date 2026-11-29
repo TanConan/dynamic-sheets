@@ -71,7 +71,7 @@
   }
 }
 
-// The look of everything that floats above the page: menus, popovers, select pickers, the completion list.
+// The look of everything that floats above the page: menus, popovers, dropdown lists, the completion list.
 @mixin floating-surface {
   padding: var(--space-2xs);
   border: 1px solid var(--color-border);
@@ -147,29 +147,4 @@
 @mixin keep-screen-size($origin, $offset-x: 0, $offset-y: 0) {
   transform-origin: $origin;
   transform: scale(calc(1 / var(--sheet-zoom, 1))) translate($offset-x, $offset-y);
-}
-
-// The picker of selects inside the sheet (select and number elements, inline controls). It lives in the top layer, so
-// it is not scaled with the page. All values are listed; the picker has a maximum height and scrolls.
-@mixin sheet-picker {
-  &::picker(select) {
-    @include floating-surface;
-    max-height: min(60dvh, 20rem);
-    font-size: var(--font-size-md);
-    font-weight: var(--font-weight-regular);
-  }
-
-  option {
-    padding: var(--space-xs) var(--space-sm);
-    border-radius: var(--radius-sm);
-
-    &::checkmark {
-      display: none;
-    }
-
-    &:checked {
-      background: var(--color-primary-subtle);
-      color: var(--color-primary);
-    }
-  }
 }

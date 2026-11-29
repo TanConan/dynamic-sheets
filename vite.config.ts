@@ -19,7 +19,7 @@ function isReachableFromPhone(url: string) {
 export default defineConfig(({ mode }) => ({
   base: "/dynamic-sheets/",
   plugins: [
-    vue({ template: { compilerOptions: { isCustomElement: (tag) => tag === "selectedcontent" } } }),
+    vue(),
     vueDevTools(),
     Icons({ compiler: "vue3" }),
     qrcode({ filter: isReachableFromPhone }),

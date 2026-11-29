@@ -1,8 +1,8 @@
 <script lang="ts" setup>
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
-import SelectButton from "@/components/ui/SelectButton.vue";
-import { useCenteredPicker } from "@/composables/use-centered-picker";
+import ListboxSelect from "@/components/ui/ListboxSelect.vue";
 import { useNumberChoices } from "@/composables/use-number-choices";
 import { formatValue, type InlineControl, type Span, type Value } from "@/script";
 import IconMinus from "~icons/lucide/minus";
@@ -17,7 +17,6 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-const { centerSelectedOptionOnOpen, resetWhenFocusLeaves } = useCenteredPicker();
 
 const number = useNumberChoices(
   () => (props.control.kind === "number" ? { value: props.control.value, range: props.control.range } : { value: 0, range: undefined }),
@@ -35,10 +34,13 @@ function toggle(event: Event) {
   }
 }
 
-function choose(event: Event) {
+const numberOptions = computed(() => number.options.value?.map((option) => ({ value: String(option), label: formatValue(option) })));
+const choices = computed(() => (props.control.kind === "select" ? props.control.choices.map((choice) => ({ value: choice.key, label: choice.label })) : []));
+
+function choose(key: string) {
   const { control } = props;
   if (control.kind === "select") {
-    emit("change", control.valueSpan, (event.target as HTMLSelectElement).value);
+    emit("change", control.valueSpan, key);
   }
 }
 </script>
@@ -65,18 +67,16 @@ function choose(event: Event) {
     >
       <IconMinus aria-hidden="true" />
     </button>
-    <select
-      v-if="number.options.value"
+    <ListboxSelect
+      v-if="numberOptions"
       class="inline-control__select"
-      :value="String(control.value)"
+      variant="sheet"
+      :chevron="false"
+      :model-value="String(control.value)"
+      :options="numberOptions"
       :aria-label="control.name"
-      @change="number.set(Number(($event.target as HTMLSelectElement).value))"
-      @focusin="centerSelectedOptionOnOpen"
-      @focusout="resetWhenFocusLeaves"
-    >
-      <SelectButton />
-      <option v-for="option in number.options.value" :key="option" :value="String(option)">{{ formatValue(option) }}</option>
-    </select>
+      @update:model-value="number.set(Number($event))"
+    />
     <input
       v-else
       class="inline-control__input"
@@ -101,18 +101,15 @@ function choose(event: Event) {
     </button>
   </span>
 
-  <select
+  <ListboxSelect
     v-else
     class="inline-control inline-control--select inline-control__select"
-    :value="control.value"
+    variant="sheet"
+    :model-value="control.value"
+    :options="choices"
     :aria-label="control.name"
-    @change="choose"
-    @focusin="centerSelectedOptionOnOpen"
-    @focusout="resetWhenFocusLeaves"
-  >
-    <SelectButton />
-    <option v-for="choice in control.choices" :key="choice.key" :value="choice.key">{{ choice.label }}</option>
-  </select>
+    @update:model-value="choose"
+  />
 </template>
 
 <style lang="scss" scoped>
@@ -144,50 +141,17 @@ function choose(event: Event) {
   border-radius: 1mm;
   line-height: 1;
 
-  &:has(:focus-visible),
-  &:focus-visible {
+  &:has(:focus-visible) {
     outline: 2px solid var(--color-focus-ring);
     outline-offset: 1px;
   }
 }
 
 .inline-control__select {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  --listbox-select-padding: 0 0.3em;
+  --listbox-select-align: center;
+  --listbox-select-focus-ring: none;
   min-width: 1.5em;
-  min-height: 0;
-  padding: 0 0.3em;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-
-  &,
-  &::picker(select) {
-    appearance: base-select;
-  }
-
-  @include sheet-picker;
-
-  &::picker-icon {
-    color: var(--sheet-primary);
-    font-size: 0.7em;
-  }
-}
-
-// Inside the number frame the select has no frame of its own and shows only the value: an arrow would crowd short
-// numbers.
-.inline-control--number .inline-control__select {
-  border: none;
-
-  &:focus-visible {
-    outline: none;
-  }
-
-  &::picker-icon {
-    display: none;
-  }
 }
 
 .inline-control__input {

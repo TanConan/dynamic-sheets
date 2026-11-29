@@ -3,8 +3,7 @@ import { computed } from "vue";
 
 import { renderedPartsToText } from "@/components/sheet/rendered-parts";
 import { controlId } from "@/components/sheet/sheet-ids";
-import SelectButton from "@/components/ui/SelectButton.vue";
-import { useCenteredPicker } from "@/composables/use-centered-picker";
+import ListboxSelect, { type ListboxOption } from "@/components/ui/ListboxSelect.vue";
 import { useElementLabels } from "@/composables/use-element-labels";
 import type { ElementOfType } from "@/model/elements";
 import { useScriptStore } from "@/stores/script-store";
@@ -17,60 +16,38 @@ const props = defineProps<{
 const script = useScriptStore();
 const sheetStore = useSheetStore();
 const { fallbackName } = useElementLabels(() => props.element);
-const { centerSelectedOptionOnOpen, resetWhenFocusLeaves } = useCenteredPicker();
 
-const labels = computed(() => script.optionLabelsOf(props.element.id).map(renderedPartsToText));
-const value = computed(() => String(script.valueOf(props.element.id) ?? ""));
+const options = computed((): ListboxOption[] => {
+  const labels = script.optionLabelsOf(props.element.id).map(renderedPartsToText);
+  return props.element.options.map((option, index) => ({ value: option.key, label: labels[index] ?? option.key }));
+});
+
+const value = computed({
+  get: () => String(script.valueOf(props.element.id) ?? ""),
+  set: (next: string) => sheetStore.setValue(props.element.id, next),
+});
 </script>
 
 <template>
-  <select
+  <ListboxSelect
     :id="controlId(element.id)"
+    v-model="value"
     class="select-element"
-    :value="value"
+    variant="sheet"
+    :options="options"
     :disabled="element.options.length === 0"
     :aria-label="fallbackName"
-    @change="sheetStore.setValue(element.id, ($event.target as HTMLSelectElement).value)"
-    @focusin="centerSelectedOptionOnOpen"
-    @focusout="resetWhenFocusLeaves"
-  >
-    <SelectButton />
-    <option v-for="(option, index) in element.options" :key="option.id" :value="option.key">{{ labels[index] }}</option>
-  </select>
+  />
 </template>
 
 <style lang="scss" scoped>
 .select-element {
-  @include flex(row, flex-start, center);
+  --listbox-select-padding: 0 1mm;
+  --listbox-select-align: var(--text-align, start);
+  display: flex;
   width: 100%;
   height: 100%;
-  padding: 0 1mm;
   border: 0.2mm solid var(--sheet-border);
   border-radius: 1mm;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: inherit;
-  cursor: pointer;
-
-  &,
-  &::picker(select) {
-    appearance: base-select;
-  }
-
-  @include sheet-picker;
-
-  &::picker-icon {
-    color: var(--sheet-primary);
-  }
-
-  :deep(.select-button) {
-    justify-content: var(--text-align, start);
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
 }
 </style>
