@@ -129,10 +129,15 @@ const gridStyle = computed(() => ({
 }
 
 // `isolation` keeps elements with a negative z-index above the page background.
+// Safari never shrinks text below ~9 px when an element declares the same font size as its parent – it treats that
+// size as not set by the page and applies its "smart minimum". With the sheet zoomed out, elements at exactly the
+// default size (12 pt = 16 px) then stayed large. The grid's size is a hair off every size an element can declare
+// (multiples of 0.5 pt), so no element ever matches it; elements without their own size inherit it unnoticed.
 .sheet-page__grid {
   position: relative;
   isolation: isolate;
   display: grid;
+  font-size: calc(1rem + 0.01px);
   grid-template-columns: repeat(var(--columns), var(--cell-size));
   grid-template-rows: repeat(var(--rows), var(--cell-size));
 
