@@ -72,7 +72,7 @@ Example (weapon text): `Dagger, piercing: 2D6 + ${strength * 2}` renders `Dagger
 
 `floor(x)`, `ceil(x)`, `round(x)`, `abs(x)`, `min(a, b, …)`, `max(a, b, …)`, `signed(x)` (renders numbers with an explicit sign like a modifier: `+3`, `+0`, `-1`; returns a string).
 
-There are no user-defined functions and no dice rolling – dice are rolled in real life.
+There are no user-defined functions in expressions and no dice rolling in expressions – dice are rolled in real life. (Planned after the MVP: functions run by buttons, which change values and may use random numbers – see 11.3.)
 
 ### 3.5 Identifiers and scope
 
@@ -404,7 +404,7 @@ All user-visible text goes through `vue-i18n` keys. Locale files live in `src/i1
 
 The **MVP is complete after phase 10**.
 
-Later: images, boxes/dividers, PDF export and printing, `?drive=` links, text formatting (markdown-lite), number formatting, more languages.
+Later: images, icons, functions and buttons, boxes/dividers, PDF export and printing, `?drive=` links, text formatting (markdown-lite), number formatting, more languages.
 
 ### 11.1 After the MVP: images
 
@@ -416,3 +416,97 @@ Images come in two flavors that share one mechanism: the image element only ever
 - **Resources tab:** lists the sheet's embedded files with preview, name and size, and shows which elements use them; unused files can be removed.
 - **Offline and broken links:** when an external image cannot be loaded – offline, or the link is dead – the element shows a placeholder with an offline/unavailable warning instead. Nothing else breaks: layout, values and scripts are unaffected, and the image appears as soon as it can be loaded again.
 - **To decide later:** the exact internal URL scheme, size limits and compression for embedded files, supported formats, how the image fills its box (contain/cover), and alt text for accessibility.
+
+### 11.2 After the images: icons
+
+A small, built-in icon set that works everywhere text does.
+
+- **Icon set:** a curated list of about 100 icons suited to tabletop sheets (heart, shield, sword, arrows, dice, …), taken from Lucide and game-icons. Each icon has a stable `snake_case` key (`heart`, `shield`, `arrow_up`). The icons are bundled with the app, so they always work offline; there is no way to add custom icons (images cover that).
+- **Syntax:** `#{key}` is part of the template syntax next to `${}` and `@{}` and works in **every template**: text and label content, textareas, option labels of select and radio group elements, and the label of the button element (11.3). `\#{` renders the literal characters.
+- **Rendering:** an icon is drawn inline at the size of the surrounding text and in its color (`currentColor`), so it follows the text style and the theme. Dropdown lists show the icons of their option labels, since they are rendered by the app (`ListboxSelect`).
+- **Errors:** an unknown key is a template error (`unknownIcon`) with a span, reported like other template errors.
+- **Editing:** after `#{` the completion lists the icon keys with a preview of each icon. Dialog fields that edit templates (content, option labels, button label) get an icon picker that inserts `#{key}` at the caret.
+- **To decide later:** the exact list of icons, and what an icon becomes where a template is reduced to plain text (the value of a named textarea).
+
+### 11.3 After the images: functions and buttons
+
+Functions are named procedures, written by the sheet author, that **change values** of the sheet. They run only when a **button element** is pressed in fill mode – never while the sheet is evaluated. Expressions stay pure: user functions cannot be called from `${}` or `@{}`, and the built-in functions of 3.4 are unaffected. Functions change values only, never the layout or the configuration of elements.
+
+Example: a sheet declares `HP: @{health = 12}` in a textarea and has a button "Take 3 damage" that runs `take_damage(health, 3)`:
+
+```
+function take_damage(ref target, amount) {
+  target -= amount
+  if (target <= 0) {
+    target = 0
+    @unconscious = true
+  }
+}
+```
+
+Pressing the button rewrites the textarea text to `HP: @{health = 9}`.
+
+#### Language
+
+A small statement language in the style of JavaScript/C, built on the expression language (3.2–3.4): the same literals, operators, types and built-in functions. One statement per line.
+
+| Statement | Meaning |
+|---|---|
+| `let name = expression` | declares a local variable, visible in its block |
+| `name = expression`, `+=`, `-=`, `*=`, `/=` | assigns a local variable or a `ref` parameter |
+| `@name = expression`, `@name += …` | assigns a sheet variable |
+| `if (condition) { … } else if (condition) { … } else { … }` | the condition must be a boolean |
+| `other_function(argument, …)` | runs another function (functions return no value) |
+
+- **Names:** `@name` always means a **sheet variable** – for reading (`let total = @strength_mod + bonus`) and for writing. Names without `@` are only parameters and local variables. Nothing shadows anything, and a function shows at a glance what it reads from and writes to the sheet.
+- **Assignable sheet variables:** only values that can also be changed by hand – number, checkbox, select and radio group elements, and declarations with a fixed value in textareas (`@{health = 3}`, the same as inline controls in 3.10). Assigning a computed declaration (`@{max_hp = con * 2}`), a named textarea or an unknown variable is an error. Writing a declaration rewrites its literal in the textarea text; writing an element sets its stored value.
+- **Types when writing:** the new value must have the type of the current one (number, boolean, string). A select or radio group only accepts one of its keys. Numbers are not clamped to a range, like stored values (4.3).
+- **Random numbers:** `random(min, max)` returns a random integer between `min` and `max` (both included). It is available only inside functions – expressions stay deterministic – and the result is usually stored in a variable shown on the sheet, e.g. `@last_roll = random(1, 20) + @attack_bonus`.
+- **No loops** for now, and no return values. There is no other output than changed values: results that should be seen are written to a variable on the sheet.
+
+#### Parameters
+
+- A parameter list like `(ref target, amount)` has two kinds of parameters:
+  - **Value parameters** (`amount`) receive a value. The argument can be any expression, evaluated when the button is pressed (`3`, `@level * 2`, `"fire"`). Assigning a value parameter is an error.
+  - **Reference parameters** (`ref target`) stand for an assignable sheet variable: reading `target` reads that variable, assigning `target` writes it. The argument must name an assignable sheet variable, or – when one function calls another – a `ref` parameter of the calling function.
+- Parameters are untyped; type errors show up when the function runs.
+- `@name` and reference parameters do the same thing; a reference parameter makes a function reusable for several variables (`decrease(health, 1)`, `decrease(arrows, 1)`).
+
+#### Running
+
+- **When:** a function runs when its button is pressed in fill mode. In design mode pressing a button selects it, like every element.
+- **Sequential:** statements run in order, and every assignment is visible to the following statements right away – including values derived from it (the dependency graph is evaluated again on the function's working copy).
+- **All or nothing:** a function runs on a working copy of the values. Only when it finishes without an error are all changes applied at once, as **one undo step**. On an error nothing changes.
+- **Calls:** functions may call other functions. Direct and indirect recursion is detected while editing and is an error, so a function always ends.
+- **Errors while editing** (shown in the function editor like template errors, and as an error badge on every button that uses the function): syntax errors, unknown sheet variables, parameters or functions, assigning something that is not assignable, wrong argument counts, recursion.
+- **Errors while running** (type errors, division by zero, a value that is none of a select's keys): nothing changes, the button shakes briefly and a short message names the function, the line and the error.
+
+#### Resources tab: functions
+
+- The Resources tab (11.1) gets a **Functions** section: a list of the sheet's functions, each with its own editor and its own errors. Functions can be added, removed (when buttons use a function, they are listed first) and renamed.
+- **Editor:** the author never types the frame `function …(…) { … }`. It is shown greyed out; the editable parts are a **name** field, a **parameter list** field (`ref target, amount`) and the **body**, a code field indented one level between the greyed-out braces. The body has syntax highlighting and completion: `@` lists the sheet variables (assignable ones first when assigning), plain names list parameters, locals and functions.
+- **Names:** a function is identified by its name alone, like a variable – there is no separate id. Names are identifiers, unique among the functions and not reserved (built-in functions, `true`, `false`, `let`, `if`, `else`, `ref`, `function`). Functions have their own namespace, separate from variables, because they are only called as statements. A new name is applied like a variable name (6.4): only when it is valid and not taken, so two functions never share a name.
+
+#### Button element
+
+A new element type `button`, rendered as a native `<button>`. It has no name and no value; it is not a variable source.
+
+| Setting | Meaning |
+|---|---|
+| Label | a template: may use `${…}` and icons `#{…}` (11.2), e.g. `#{heart} Heal (${heal_amount})` |
+| Function | picked from the list of the sheet's functions |
+| Arguments | one field per parameter: a dropdown of the assignable variables for `ref` parameters, an expression field for value parameters |
+| Enabled when | optional expression (normal expression syntax, without `@`) with a boolean result; the button is disabled while it is `false`, e.g. `arrows > 0` |
+| Confirmation | optional question; when set, pressing the button asks it in a confirmation dialog before running (e.g. "Take a long rest?") |
+
+- The button stores its function by name and its arguments by parameter name. Renaming the function rewrites the name in every button (see below); a button whose function no longer exists shows an error, like an expression with an unknown variable. When the parameter list changes, a missing argument is an error on the button until it is configured; arguments of removed parameters are dropped.
+
+#### Renaming, clipboard, file
+
+- **Renaming** (6.4) also covers functions: renaming a sheet variable rewrites `@name` in function bodies and the variable in button arguments and conditions; renaming a function rewrites its calls in other functions and its name in every button; renaming a parameter rewrites it in the body.
+- **Clipboard** (6.7): copying a button also copies the functions it uses and the functions those call. When pasting, a function with the same name and the same definition is reused; otherwise the function is added, with a `_2` suffix if the name is taken, and the pasted buttons and calls follow the rename.
+- **File:** the sheet gets a `functions` list (`{ name, params: { name, ref }[], body }`), migrated like every other format change (8.1).
+
+#### To decide later
+
+Loops (with a limit on iterations), comments in function bodies, a limit on executed statements, descriptions for functions shown in the button dialog, and how comfortable the body editor is on phones.
