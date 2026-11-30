@@ -2,16 +2,14 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
-import { elementIcons } from "@/components/sheet/element-icons";
-import MenuGroup from "@/components/ui/MenuGroup.vue";
+import ElementTypeMenuGroups from "@/components/sheet/ElementTypeMenuGroups.vue";
 import MenuItem from "@/components/ui/MenuItem.vue";
 import MenuSeparator from "@/components/ui/MenuSeparator.vue";
 import MenuSubmenu from "@/components/ui/MenuSubmenu.vue";
 import { useAddElement } from "@/composables/use-add-element";
 import { useElementClipboard } from "@/composables/use-element-clipboard";
-import { elementTypeGroups, isNamedElement, type ElementType } from "@/model/elements";
-import type { Position } from "@/model/layout";
-import { useDesignStore } from "@/stores/design-store";
+import { isNamedElement, type ElementType } from "@/model/elements";
+import { useDesignStore, type PageCell } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import IconBringToFront from "~icons/lucide/bring-to-front";
@@ -26,7 +24,7 @@ import IconSlidersHorizontal from "~icons/lucide/sliders-horizontal";
 import IconTag from "~icons/lucide/tag";
 import IconTrash from "~icons/lucide/trash";
 
-export type DesignMenuTarget = { kind: "selection" } | { kind: "space"; pageId?: string; position?: Position };
+export type DesignMenuTarget = { kind: "selection" } | { kind: "space"; cell?: PageCell };
 
 const props = defineProps<{
   target: DesignMenuTarget;
@@ -63,21 +61,17 @@ function addLabel() {
   }
 }
 
+const clickedCell = computed(() => (props.target.kind === "space" ? props.target.cell : undefined));
+
 function paste() {
-  const { target } = props;
-  void clipboard.pasteFromClipboard(
-    target.kind === "space" && target.pageId !== undefined && target.position !== undefined
-      ? { kind: "cell", pageId: target.pageId, position: target.position }
-      : undefined,
-  );
+  void clipboard.pasteFromClipboard(clickedCell.value === undefined ? undefined : { kind: "cell", ...clickedCell.value });
 }
 
 function addElement(type: ElementType) {
-  const { target } = props;
-  if (target.kind === "space" && target.pageId !== undefined && target.position !== undefined) {
-    addAt(type, target.pageId, target.position);
-  } else {
+  if (clickedCell.value === undefined) {
     addInView(type);
+  } else {
+    addAt(type, clickedCell.value);
   }
 }
 </script>
@@ -98,11 +92,7 @@ function addElement(type: ElementType) {
   </template>
   <template v-else>
     <MenuSubmenu :icon="IconPlus" :label="t('design.addElement')">
-      <MenuGroup v-for="group in elementTypeGroups" :key="group.kind" :label="t(`elements.groups.${group.kind}`)">
-        <MenuItem v-for="type in group.types" :key="type" :icon="elementIcons[type]" @select="addElement(type)">
-          {{ t(`elements.types.${type}`) }}
-        </MenuItem>
-      </MenuGroup>
+      <ElementTypeMenuGroups @select="addElement" />
     </MenuSubmenu>
     <MenuItem :icon="IconClipboardPaste" :shortcut="`${commandKey}V`" @select="paste">{{ t("design.paste") }}</MenuItem>
     <MenuSeparator />

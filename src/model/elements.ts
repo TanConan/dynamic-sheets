@@ -200,3 +200,15 @@ export function createElement<Type extends ElementType>(
 
   return elements[type]() as ElementOfType<Type>;
 }
+
+export function byZ<Element extends Pick<SheetElement, "z">>(elements: readonly Element[]): Element[] {
+  return elements.toSorted((a, b) => a.z - b.z);
+}
+
+export function topZ(elements: readonly Pick<SheetElement, "z">[]) {
+  return elements.reduce((max, element) => Math.max(max, element.z), -1);
+}
+
+export function bottomZ(elements: readonly Pick<SheetElement, "z">[]) {
+  return elements.reduce((min, element) => Math.min(min, element.z), 0);
+}

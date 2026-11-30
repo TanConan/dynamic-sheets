@@ -69,19 +69,9 @@ const value = computed(() => script.valueOf(props.element.id));
 
 .radio-group-element__input {
   flex-shrink: 0;
+  @include sheet-choice-input(0.25em, $round: true);
   width: 1em;
   height: 1em;
-  margin: 0;
-  appearance: none;
-  border: 0.3mm solid var(--sheet-border);
   border-radius: 50%;
-  background: var(--sheet-paper);
-  cursor: pointer;
-
-  &:checked {
-    border-color: var(--sheet-primary);
-    background: var(--sheet-primary);
-    box-shadow: inset 0 0 0 0.25em var(--sheet-paper);
-  }
 }
 </style>

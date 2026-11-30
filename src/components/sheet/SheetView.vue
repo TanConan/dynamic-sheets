@@ -3,7 +3,7 @@ import { useElementSize } from "@vueuse/core";
 import { computed, ref, useTemplateRef, watch } from "vue";
 
 import DesignContextMenu, { type DesignMenuTarget } from "@/components/sheet/DesignContextMenu.vue";
-import { elementNodeOf, pageGridOf, pointerCell } from "@/components/sheet/sheet-dom";
+import { elementNodeOf, pageCellAt } from "@/components/sheet/sheet-dom";
 import SheetPage from "@/components/sheet/SheetPage.vue";
 import ContextMenu from "@/components/ui/ContextMenu.vue";
 import { useContextMenuTrigger, type ContextMenuRequest } from "@/composables/use-context-menu-trigger";
@@ -49,14 +49,7 @@ function openContextMenu(request: ContextMenuRequest) {
     }
     menuTarget.value = { kind: "selection" };
   } else {
-    const grid = target === null ? null : pageGridOf(target);
-    const pageId = grid?.dataset.pageId;
-    if (grid !== null && pageId !== undefined) {
-      const cell = pointerCell(grid, sheetStore.grid.columns, request);
-      menuTarget.value = { kind: "space", pageId, position: { x: Math.floor(cell.x), y: Math.floor(cell.y) } };
-    } else {
-      menuTarget.value = { kind: "space" };
-    }
+    menuTarget.value = { kind: "space", cell: pageCellAt(target, request, sheetStore.grid.columns) };
   }
   void contextMenu.value?.openAt(position);
 }

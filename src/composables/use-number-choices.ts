@@ -1,6 +1,7 @@
 import { computed } from "vue";
 
-import { clampToRange, numberOptions, type NumberRangeValues } from "@/model/number-options";
+import { clamp } from "@/model/clamp";
+import { numberOptions, type NumberRangeValues } from "@/model/number-options";
 
 export interface NumberChoiceState {
   value: number;
@@ -19,7 +20,7 @@ export function useNumberChoices(state: () => NumberChoiceState, commit: (value:
       return;
     }
     const { range } = state();
-    commit(range === undefined ? next : clampToRange(next, range));
+    commit(range === undefined ? next : clamp(next, range.min, range.max));
   }
 
   function commitInput(event: Event) {

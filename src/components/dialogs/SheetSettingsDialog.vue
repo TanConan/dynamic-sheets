@@ -14,6 +14,7 @@ import NumberField from "@/components/ui/NumberField.vue";
 import SelectField from "@/components/ui/SelectField.vue";
 import TextField from "@/components/ui/TextField.vue";
 import type { ChoiceOption } from "@/components/ui/types";
+import { useDialogOpen } from "@/composables/use-dialog-open";
 import {
   matchOrientedPageSizePreset,
   orientPageSize,
@@ -45,14 +46,7 @@ const { t } = useI18n();
 const dialogs = useDialogStore();
 const sheetStore = useSheetStore();
 
-const open = computed({
-  get: () => dialogs.isOpen("sheet-settings"),
-  set: (value: boolean) => {
-    if (!value) {
-      dialogs.requestClose();
-    }
-  },
-});
+const open = useDialogOpen("sheet-settings");
 
 const page = computed(() => sheetStore.sheet.layout.page);
 

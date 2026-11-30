@@ -4,6 +4,7 @@ import { computed, ref, shallowRef, useId, useTemplateRef, type Component } from
 import FloatingListbox, { type FloatingAnchor } from "@/components/ui/FloatingListbox.vue";
 import { useForwardedAttrs } from "@/composables/use-forwarded-attrs";
 import { useTap } from "@/composables/use-tap";
+import { clamp } from "@/model/clamp";
 import IconCheck from "~icons/lucide/check";
 import IconChevronDown from "~icons/lucide/chevron-down";
 
@@ -76,7 +77,7 @@ function choose(index: number) {
 }
 
 function moveActive(index: number) {
-  activeIndex.value = Math.min(Math.max(index, 0), props.options.length - 1);
+  activeIndex.value = clamp(index, 0, props.options.length - 1);
 }
 
 let typed = "";

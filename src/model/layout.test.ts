@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clampDelta, clampRect, findFreeSpot, gridSize, resizeRect } from "@/model/layout";
+import { clampDelta, clampRect, findFreeSpot, gridSize, rectContains, resizeRect } from "@/model/layout";
 
 describe("gridSize", () => {
   it("fits whole cells into the page", () => {
@@ -55,6 +55,16 @@ describe("resizeRect", () => {
     expect(resizeRect(rect, "w", { x: 10, y: 0 }, size)).toEqual({ x: 5, y: 2, w: 1, h: 3 });
     expect(resizeRect(rect, "s", { x: 0, y: 20 }, size)).toEqual({ x: 2, y: 2, w: 4, h: 6 });
     expect(resizeRect(rect, "n", { x: 0, y: -5 }, size)).toEqual({ x: 2, y: 0, w: 4, h: 5 });
+  });
+});
+
+describe("rectContains", () => {
+  it("is true only when the inner rect lies completely inside", () => {
+    const area = { x: 2, y: 2, w: 10, h: 10 };
+    expect(rectContains(area, { x: 2, y: 2, w: 10, h: 10 })).toBe(true);
+    expect(rectContains(area, { x: 5, y: 5, w: 2, h: 2 })).toBe(true);
+    expect(rectContains(area, { x: 1, y: 5, w: 2, h: 2 })).toBe(false);
+    expect(rectContains(area, { x: 10, y: 5, w: 3, h: 2 })).toBe(false);
   });
 });
 

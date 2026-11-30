@@ -1,3 +1,5 @@
+import { clamp } from "@/model/clamp";
+
 const HEX_COLOR = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
 const CSS_WIDE_KEYWORDS = /^(inherit|initial|unset|revert|revert-layer|currentcolor)$/i;
 const CHANNELS = /^(?:color\(srgb|rgba?\()\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/;
@@ -37,6 +39,6 @@ function channelsToHex(computed: string): string | undefined {
     return undefined;
   }
   const scale = computed.startsWith("color(") ? 255 : 1;
-  const channels = match.slice(1, 4).map((channel) => Math.round(Math.min(Math.max(Number(channel) * scale, 0), 255)));
+  const channels = match.slice(1, 4).map((channel) => Math.round(clamp(Number(channel) * scale, 0, 255)));
   return `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
 }

@@ -102,8 +102,7 @@ watch(
   }
 
   &:has(:focus-visible) {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: 1px;
+    @include focus-ring(1px);
   }
 }
 

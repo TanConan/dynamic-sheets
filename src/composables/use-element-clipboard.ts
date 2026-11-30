@@ -1,4 +1,4 @@
-import { pageGridOf, pointerCell, visiblePageAreas } from "@/components/sheet/sheet-dom";
+import { pageCellAt, visiblePageAreas } from "@/components/sheet/sheet-dom";
 import { copiedElements, parseElements, serializeElements } from "@/model/clipboard";
 import type { Position } from "@/model/layout";
 import { useDesignStore, type PasteTarget } from "@/stores/design-store";
@@ -50,14 +50,8 @@ export function useElementClipboard() {
   }
 
   function targetAt(point: Position): PasteTarget | undefined {
-    const node = document.elementFromPoint(point.x, point.y);
-    const grid = node === null ? null : pageGridOf(node);
-    const pageId = grid?.dataset.pageId;
-    if (grid === null || grid === undefined || pageId === undefined) {
-      return undefined;
-    }
-    const cell = pointerCell(grid, sheetStore.grid.columns, point);
-    return { kind: "cell", pageId, position: { x: Math.floor(cell.x), y: Math.floor(cell.y) } };
+    const cell = pageCellAt(document.elementFromPoint(point.x, point.y), point, sheetStore.grid.columns);
+    return cell === undefined ? undefined : { kind: "cell", ...cell };
   }
 
   return { copySelection, cutSelection, pasteText, pasteFromClipboard, targetAt };

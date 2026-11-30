@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createElement, elementSchema, elementTypes, isNamedElement } from "@/model/elements";
+import { bottomZ, byZ, createElement, elementSchema, elementTypes, isNamedElement, topZ } from "@/model/elements";
 import { copyName, uniqueName } from "@/model/names";
 
 describe("createElement", () => {
@@ -38,5 +38,16 @@ describe("copyName", () => {
     expect(copyName("total", ["total"])).toBe("total_2");
     expect(copyName("number_1", ["number_1", "number_2"])).toBe("number_3");
     expect(copyName("", [""])).toBe("");
+  });
+});
+
+describe("stacking order", () => {
+  it("sorts by z and finds the top and bottom layer", () => {
+    const elements = [{ z: 3 }, { z: -2 }, { z: 1 }];
+    expect(byZ(elements)).toEqual([{ z: -2 }, { z: 1 }, { z: 3 }]);
+    expect(topZ(elements)).toBe(3);
+    expect(bottomZ(elements)).toBe(-2);
+    expect(topZ([])).toBe(-1);
+    expect(bottomZ([])).toBe(0);
   });
 });

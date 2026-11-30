@@ -51,33 +51,33 @@ function toggle(event: Event) {
 }
 
 .sheet-checkbox__input {
+  @include sheet-choice-input(calc(var(--size) * 0.075));
   width: 100%;
   height: 100%;
-  margin: 0;
-  appearance: none;
-  border: 0.3mm solid var(--sheet-border);
   border-radius: calc(var(--size) * 0.1);
-  background: var(--sheet-paper);
-  cursor: pointer;
-
-  &:checked {
-    border-color: var(--sheet-primary);
-    background: var(--sheet-primary);
-    box-shadow: inset 0 0 0 calc(var(--size) * 0.075) var(--sheet-paper);
-  }
 
   &:disabled {
-    opacity: 0.6;
     cursor: not-allowed;
   }
 }
 
+// A disabled checkbox (a derived value) is dimmed as a whole. Dimming only the input would paint it above the
+// checkmark: an element with an opacity below 1 is painted after its non-positioned siblings.
+.sheet-checkbox:has(.sheet-checkbox__input:disabled) {
+  opacity: 0.6;
+}
+
 .sheet-checkbox--circle .sheet-checkbox__input {
   border-radius: 50%;
+
+  &:checked {
+    @include sheet-choice-dot(calc(var(--size) * 0.075));
+  }
 }
 
 // With a checkmark, a checked box is filled completely and the checkmark is drawn in the paper color.
 .sheet-checkbox--checkmark .sheet-checkbox__input:checked {
+  background: var(--sheet-primary);
   box-shadow: none;
 }
 

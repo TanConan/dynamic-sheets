@@ -1,13 +1,10 @@
 <script lang="ts" setup>
 import { useI18n } from "vue-i18n";
 
-import { elementIcons } from "@/components/sheet/element-icons";
+import ElementTypeMenuGroups from "@/components/sheet/ElementTypeMenuGroups.vue";
 import AppButton from "@/components/ui/AppButton.vue";
-import MenuGroup from "@/components/ui/MenuGroup.vue";
-import MenuItem from "@/components/ui/MenuItem.vue";
 import PopoverMenu from "@/components/ui/PopoverMenu.vue";
 import { useAddElement } from "@/composables/use-add-element";
-import { elementTypeGroups } from "@/model/elements";
 import IconPlus from "~icons/lucide/plus";
 
 const { t } = useI18n();
@@ -21,11 +18,7 @@ const { addInView } = useAddElement();
         <span class="add-element-menu__text">{{ t("toolbar.add") }}</span>
       </AppButton>
     </template>
-    <MenuGroup v-for="group in elementTypeGroups" :key="group.kind" :label="t(`elements.groups.${group.kind}`)">
-      <MenuItem v-for="type in group.types" :key="type" :icon="elementIcons[type]" @select="addInView(type)">
-        {{ t(`elements.types.${type}`) }}
-      </MenuItem>
-    </MenuGroup>
+    <ElementTypeMenuGroups @select="addInView" />
   </PopoverMenu>
 </template>
 

@@ -6,6 +6,7 @@ import { findElementNode, flashElement } from "@/components/sheet/sheet-dom";
 import AppButton from "@/components/ui/AppButton.vue";
 import AppDialog from "@/components/ui/AppDialog.vue";
 import IconButton from "@/components/ui/IconButton.vue";
+import { useDialogOpen } from "@/composables/use-dialog-open";
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
 import { formatValue } from "@/script";
 import { useDesignStore } from "@/stores/design-store";
@@ -23,14 +24,7 @@ const editor = useEditorStore();
 const design = useDesignStore();
 const errorMessage = useScriptErrorMessage();
 
-const open = computed({
-  get: () => dialogs.isOpen("variables"),
-  set: (value: boolean) => {
-    if (!value) {
-      dialogs.close();
-    }
-  },
-});
+const open = useDialogOpen("variables");
 
 const rows = computed(() =>
   script.variables

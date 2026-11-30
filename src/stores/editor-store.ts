@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 
+import { clamp } from "@/model/clamp";
 import type { ElementOfType, SheetElement } from "@/model/elements";
 import type { SheetValue } from "@/model/sheet";
 import type { Span, Value } from "@/script";
@@ -198,5 +199,5 @@ export const useEditorStore = defineStore("editor", () => {
 });
 
 function clampZoom(value: number) {
-  return Math.min(Math.max(value, MIN_ZOOM), MAX_ZOOM);
+  return clamp(value, MIN_ZOOM, MAX_ZOOM);
 }

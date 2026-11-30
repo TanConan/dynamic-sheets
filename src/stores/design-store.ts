@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 
 import type { CopiedElements } from "@/model/clipboard";
 import {
+  byZ,
   defaultElementSizes,
   isChoiceElement,
   isNamedElement,
@@ -10,9 +11,10 @@ import {
   optionKeyProblem,
   type ElementType,
   type NamedElement,
+  topZ,
   type SheetElement,
 } from "@/model/elements";
-import { clampDelta, findFreeSpot, resizeRect, type Position, type Rect, type ResizeHandle } from "@/model/layout";
+import { clampDelta, findFreeSpot, rectContains, resizeRect, type Position, type Rect, type ResizeHandle } from "@/model/layout";
 import type { Page } from "@/model/sheet";
 import { isReservedName, isValidIdentifier, scriptError, type ScriptError } from "@/script";
 import { useEditorStore } from "@/stores/editor-store";
@@ -31,7 +33,12 @@ export interface PageArea {
   area: Rect;
 }
 
-export type PasteTarget = { kind: "cell"; pageId: string; position: Position } | { kind: "view"; areas: readonly PageArea[] };
+export interface PageCell {
+  pageId: string;
+  position: Position;
+}
+
+export type PasteTarget = ({ kind: "cell" } & PageCell) | { kind: "view"; areas: readonly PageArea[] };
 
 export const useDesignStore = defineStore("design", () => {
   const sheetStore = useSheetStore();
@@ -60,11 +67,11 @@ export const useDesignStore = defineStore("design", () => {
     if (current?.kind !== "move" || current.pageId === current.fromPageId) {
       return undefined;
     }
-    const arriving = moving.value.toSorted((a, b) => a.z - b.z);
+    const arriving = byZ(moving.value);
     const ids = new Set(arriving.map((element) => element.id));
     const staying = sheetStore.findPage(current.pageId)?.elements.filter((element) => !ids.has(element.id)) ?? [];
-    const topZ = staying.reduce((max, element) => Math.max(max, element.z), -1);
-    return { pageId: current.pageId, ids, arriving, layers: new Map(arriving.map((element, index) => [element.id, topZ + 1 + index])) };
+    const top = topZ(staying);
+    return { pageId: current.pageId, ids, arriving, layers: new Map(arriving.map((element, index) => [element.id, top + 1 + index])) };
   });
 
   watch(
@@ -208,9 +215,7 @@ export const useDesignStore = defineStore("design", () => {
       return pageId === undefined ? undefined : { pageId };
     }
     const { area } = visible;
-    const fitsInView = elements.every(
-      (element) => element.x >= area.x && element.y >= area.y && element.x + element.w <= area.x + area.w && element.y + element.h <= area.y + area.h,
-    );
+    const fitsInView = elements.every((element) => rectContains(area, element));
     return fitsInView ? { pageId: visible.pageId } : { pageId: visible.pageId, position: { x: area.x, y: area.y } };
   }
 

@@ -28,7 +28,8 @@ Dynamic Sheets is a client-only Vue 3 web app for building and filling in dynami
 - All colors, spacing, radii, shadows, font sizes and durations are CSS custom properties from `src/assets/styles/_tokens.scss`. Never hard-code colors.
 - The build targets current Chromium, Safari 26 and iOS/iPadOS Safari 26 (`build.cssTarget` in `vite.config.ts`), so Lightning CSS does not downlevel native features like `light-dark()` but keeps the `-webkit-` prefixes Safari still needs (e.g. `-webkit-user-select`, `-webkit-text-size-adjust`). Lightning CSS treats desktop Safari (`safari26`) and iOS Safari (`ios26`) as separate browsers – do not drop either, the minifier would strip their prefixes.
 - SCSS is only used for compile-time things: breakpoints (`_variables.scss`), mixins (`_mixins.scss`) and nesting. Both are injected into every SFC automatically.
-- Use the shared mixins instead of repeating their declarations: `floating-surface` (anything floating above the page), `popover-surface` (menus/popovers with animation), `control`, `menu-item-button`.
+- Use the shared mixins instead of repeating their declarations: `floating-surface` (anything floating above the page), `popover-surface` (menus/popovers with animation), `control`, `menu-item-button`, `focus-ring($offset)`, `sheet-control-frame` (the thin frame of controls on the sheet) and `sheet-choice-input($ring)` (checkboxes and radio buttons on the sheet).
+- Controls that appear both as sheet elements and inline in textareas share one component: `SheetCheckbox` and `SheetNumberInput` (`src/components/ui`); the element and the inline control only set its size.
 
 ## Gotchas (learned the hard way)
 

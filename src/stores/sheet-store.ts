@@ -1,8 +1,11 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 
+import { clamp } from "@/model/clamp";
 import type { CopiedElements } from "@/model/clipboard";
 import {
+  bottomZ,
+  byZ,
   copyElement,
   createElement,
   createOption,
@@ -13,6 +16,7 @@ import {
   type ElementOfType,
   type ElementPatch,
   type ElementType,
+  topZ,
   type SheetElement,
 } from "@/model/elements";
 import { clampDelta, clampRect, gridSize, type Position, type Rect } from "@/model/layout";
@@ -121,7 +125,7 @@ export const useSheetStore = defineStore("sheet", () => {
       return;
     }
     pages.value.splice(pages.value.indexOf(page), 1);
-    pages.value.splice(Math.min(Math.max(index, 0), pages.value.length), 0, page);
+    pages.value.splice(clamp(index, 0, pages.value.length), 0, page);
   }
 
   function addElement<Type extends ElementType>(pageId: string, type: Type, position: Position): ElementOfType<Type> | undefined {
@@ -130,7 +134,7 @@ export const useSheetStore = defineStore("sheet", () => {
       return undefined;
     }
     const element = createElement(type, position, elementNames.value);
-    page.elements.push({ ...element, ...clampRect(element, grid.value), z: topZ(page) + 1 });
+    page.elements.push({ ...element, ...clampRect(element, grid.value), z: topZ(page.elements) + 1 });
     return page.elements.at(-1) as ElementOfType<Type>;
   }
 
@@ -185,7 +189,7 @@ export const useSheetStore = defineStore("sheet", () => {
       return;
     }
     element.options.splice(element.options.indexOf(option), 1);
-    element.options.splice(Math.min(Math.max(index, 0), element.options.length), 0, option);
+    element.options.splice(clamp(index, 0, element.options.length), 0, option);
   }
 
   function setOptionLabel(elementId: string, optionId: string, label: string) {
@@ -326,7 +330,7 @@ export const useSheetStore = defineStore("sheet", () => {
         page.elements = page.elements.filter((element) => !arrivingIds.has(element.id));
       }
     }
-    let z = topZ(target);
+    let z = topZ(target.elements);
     for (const element of arriving) {
       element.z = ++z;
       target.elements.push(element);
@@ -341,11 +345,11 @@ export const useSheetStore = defineStore("sheet", () => {
   }
 
   function bringToFront(elementIds: readonly string[]) {
-    restack(elementIds, (page) => topZ(page) + 1);
+    restack(elementIds, (page) => topZ(page.elements) + 1);
   }
 
   function sendToBack(elementIds: readonly string[]) {
-    restack(elementIds, (page, count) => bottomZ(page) - count);
+    restack(elementIds, (page, count) => bottomZ(page.elements) - count);
   }
 
   function setValue(elementId: string, value: SheetValue) {
@@ -378,7 +382,7 @@ export const useSheetStore = defineStore("sheet", () => {
   function restack(elementIds: readonly string[], startZ: (page: Page, count: number) => number) {
     const ids = new Set(elementIds);
     for (const page of pages.value) {
-      const restacked = page.elements.filter((element) => ids.has(element.id)).toSorted((a, b) => a.z - b.z);
+      const restacked = byZ(page.elements.filter((element) => ids.has(element.id)));
       const start = startZ(page, restacked.length);
       restacked.forEach((element, index) => {
         element.z = start + index;
@@ -510,14 +514,10 @@ function copyGroup(
 }
 
 function placeOnTop(page: Page, copies: readonly SheetElement[], offset: Position) {
-  let z = topZ(page);
+  let z = topZ(page.elements);
   for (const copy of copies) {
     page.elements.push({ ...copy, x: copy.x + offset.x, y: copy.y + offset.y, z: ++z });
   }
-}
-
-function byZ(elements: readonly SheetElement[]) {
-  return elements.toSorted((a, b) => a.z - b.z);
 }
 
 function minOf(rects: readonly Rect[], axis: "x" | "y") {
@@ -526,14 +526,6 @@ function minOf(rects: readonly Rect[], axis: "x" | "y") {
 
 function rectKey({ x, y, w, h }: Rect) {
   return `${x},${y},${w},${h}`;
-}
-
-function topZ(page: Page) {
-  return page.elements.reduce((max, element) => Math.max(max, element.z), -1);
-}
-
-function bottomZ(page: Page) {
-  return page.elements.reduce((min, element) => Math.min(min, element.z), 0);
 }
 
 function defaultPageName(number: number) {

@@ -1,7 +1,6 @@
 import { visiblePageAreas } from "@/components/sheet/sheet-dom";
 import type { ElementType, SheetElement } from "@/model/elements";
-import type { Position } from "@/model/layout";
-import { useDesignStore } from "@/stores/design-store";
+import { useDesignStore, type PageCell } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
@@ -21,7 +20,7 @@ export function useAddElement() {
     configure(design.addElementInAreas(type, visiblePageAreas(sheetStore.grid.columns, sheetStore.grid.rows)), before);
   }
 
-  function addAt(type: ElementType, pageId: string, position: Position) {
+  function addAt(type: ElementType, { pageId, position }: PageCell) {
     const before = sheetStore.snapshot();
     configure(design.addElement(type, pageId, position), before);
   }

@@ -1,5 +1,5 @@
 import type { Position, Rect } from "@/model/layout";
-import type { PageArea } from "@/stores/design-store";
+import type { PageArea, PageCell } from "@/stores/design-store";
 
 export const SHEET_VIEWPORT_SELECTOR = "[data-sheet-viewport]";
 
@@ -31,6 +31,16 @@ export function pointerCell(grid: HTMLElement, columns: number, point: Position)
   const rect = grid.getBoundingClientRect();
   const cell = rect.width / columns;
   return { x: (point.x - rect.left) / cell, y: (point.y - rect.top) / cell };
+}
+
+export function pageCellAt(node: Element | null, point: Position, columns: number): PageCell | undefined {
+  const grid = node === null ? null : pageGridOf(node);
+  const pageId = grid?.dataset.pageId;
+  if (grid === null || grid === undefined || pageId === undefined) {
+    return undefined;
+  }
+  const cell = pointerCell(grid, columns, point);
+  return { pageId, position: { x: Math.floor(cell.x), y: Math.floor(cell.y) } };
 }
 
 export function visiblePageAreas(columns: number, rows: number): PageArea[] {

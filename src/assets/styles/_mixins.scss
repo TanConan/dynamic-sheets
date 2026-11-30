@@ -41,6 +41,46 @@
   white-space: nowrap;
 }
 
+// The app's focus ring; the offset moves it inside (negative) or away from the element.
+@mixin focus-ring($offset: 2px) {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: $offset;
+}
+
+// The thin frame around controls on the sheet: number, dropdown and textarea elements and inline controls.
+@mixin sheet-control-frame {
+  border: 0.2mm solid var(--sheet-border);
+  border-radius: 1mm;
+}
+
+// A checkbox or radio button on the sheet: a frame in the paper color, filled with the primary color when checked and
+// a ring of `$ring` in the paper color between the fill and the frame. Round inputs (`$round`) draw their dot with
+// `sheet-choice-dot`.
+@mixin sheet-choice-input($ring, $round: false) {
+  margin: 0;
+  appearance: none;
+  border: 0.3mm solid var(--sheet-border);
+  background: var(--sheet-paper);
+  cursor: pointer;
+
+  &:checked {
+    border-color: var(--sheet-primary);
+    background: var(--sheet-primary);
+    box-shadow: inset 0 0 0 $ring var(--sheet-paper);
+
+    @if $round {
+      @include sheet-choice-dot($ring);
+    }
+  }
+}
+
+// The checked dot of a round input. An inset box-shadow is snapped to whole pixels before the sheet zoom scales it,
+// which turns a small dot into an oval; a `closest-side` gradient is always a circle.
+@mixin sheet-choice-dot($ring) {
+  background: radial-gradient(closest-side, var(--sheet-primary) calc(100% - #{$ring} - 0.5px), var(--sheet-paper) calc(100% - #{$ring}));
+  box-shadow: none;
+}
+
 @mixin control {
   min-height: var(--control-height);
   padding: 0 var(--space-sm);
@@ -56,8 +96,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: -1px;
+    @include focus-ring(-1px);
     border-color: var(--color-focus-ring);
   }
 

@@ -35,6 +35,14 @@ const mode = computed({
   set: (next: EditorMode) => editor.setMode(next),
 });
 
+const sheetActions = computed(
+  () =>
+    [
+      { dialog: "variables", icon: IconVariable, label: t("toolbar.variables") },
+      { dialog: "sheet-settings", icon: IconFileCog, label: t("toolbar.sheetSettings") },
+    ] as const,
+);
+
 const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
   { value: "design", label: t("toolbar.design"), icon: IconPencilRuler },
   { value: "fill", label: t("toolbar.fill"), icon: IconUserPen },
@@ -58,16 +66,22 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
         <IconButton :icon="IconRedo" :label="t('toolbar.redo')" :disabled="!history.canRedo" @click="history.redo" />
         <AddElementMenu v-if="editor.mode === 'design'" />
         <span class="editor-toolbar__sheet-buttons">
-          <IconButton :icon="IconVariable" :label="t('toolbar.variables')" @click="dialogs.open({ kind: 'variables' })" />
-          <IconButton :icon="IconFileCog" :label="t('toolbar.sheetSettings')" @click="dialogs.open({ kind: 'sheet-settings' })" />
+          <IconButton
+            v-for="action in sheetActions"
+            :key="action.dialog"
+            :icon="action.icon"
+            :label="action.label"
+            @click="dialogs.open({ kind: action.dialog })"
+          />
         </span>
         <span class="editor-toolbar__sheet-menu">
           <PopoverMenu align="end">
             <template #trigger="{ trigger }">
               <IconButton v-bind="trigger" :icon="IconMenu" :label="t('toolbar.more')" />
             </template>
-            <MenuItem :icon="IconVariable" @select="dialogs.open({ kind: 'variables' })">{{ t("toolbar.variables") }}</MenuItem>
-            <MenuItem :icon="IconFileCog" @select="dialogs.open({ kind: 'sheet-settings' })">{{ t("toolbar.sheetSettings") }}</MenuItem>
+            <MenuItem v-for="action in sheetActions" :key="action.dialog" :icon="action.icon" @select="dialogs.open({ kind: action.dialog })">
+              {{ action.label }}
+            </MenuItem>
           </PopoverMenu>
         </span>
       </div>

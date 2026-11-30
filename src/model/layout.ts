@@ -1,3 +1,4 @@
+import { clamp } from "@/model/clamp";
 import type { Grid, PageSize } from "@/model/sheet";
 
 export interface GridSize {
@@ -80,6 +81,10 @@ export function rectsOverlap(a: Rect, b: Rect) {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
+export function rectContains(outer: Rect, inner: Rect) {
+  return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
+}
+
 export function findFreeSpot(size: Size, occupied: readonly Rect[], area: Rect): Position | undefined {
   for (let y = area.y; y + size.h <= area.y + area.h; y++) {
     for (let x = area.x; x + size.w <= area.x + area.w; x++) {
@@ -89,8 +94,4 @@ export function findFreeSpot(size: Size, occupied: readonly Rect[], area: Rect):
     }
   }
   return undefined;
-}
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(Math.max(value, min), Math.max(min, max));
 }

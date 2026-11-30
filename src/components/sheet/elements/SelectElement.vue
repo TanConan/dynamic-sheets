@@ -47,7 +47,6 @@ const value = computed({
   display: flex;
   width: 100%;
   height: 100%;
-  border: 0.2mm solid var(--sheet-border);
-  border-radius: 1mm;
+  @include sheet-control-frame;
 }
 </style>

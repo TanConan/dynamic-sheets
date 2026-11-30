@@ -111,9 +111,8 @@ const source = computed(() => {
 .textarea-element__box {
   width: 100%;
   height: 100%;
+  @include sheet-control-frame;
   padding: 0.5mm 1mm;
-  border: 0.2mm solid var(--sheet-border);
-  border-radius: 1mm;
   white-space: pre-wrap;
   overflow: auto;
 
@@ -125,11 +124,6 @@ const source = computed(() => {
 .textarea-element__box--display {
   @include flex(column, flex-start, stretch);
   cursor: text;
-
-  &:focus-visible {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: 2px;
-  }
 }
 
 .textarea-element__text {

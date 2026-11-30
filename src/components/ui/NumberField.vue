@@ -2,7 +2,7 @@
 import { nextTick, useId } from "vue";
 
 import FormField from "@/components/ui/FormField.vue";
-import { normalizeNumber, type NumberConstraints } from "@/components/ui/number-constraints";
+import { normalizeNumber, type NumberConstraints } from "@/model/number-options";
 
 const props = defineProps<{
   label: string;
