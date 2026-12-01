@@ -250,6 +250,7 @@
     "open": "Open…",
     "save": "Save",
     "saveAs": "Save as…",
+    "autosave": "Autosave",
     "download": "Download a copy"
   },
   "saveStatus": {
@@ -266,9 +267,12 @@
   },
   "openDialog": {
     "title": "Open sheet",
-    "newSheet": "New sheet",
     "openFile": "Open file…",
     "recent": "Recent",
+    "filter": "Show",
+    "all": "All",
+    "browser": "Browser",
+    "disk": "Disk",
     "empty": "No saved sheets yet.",
     "inBrowser": "In this browser",
     "onDevice": "File on this device",
@@ -288,11 +292,19 @@
     "fileHint": "A .sheet.json file in a folder of your choice."
   },
   "leaveSheetDialog": {
-    "draftTitle": "Save the current sheet?",
-    "draftMessage": "“{name}” has not been saved yet. Save it first, or discard it?",
+    "draft": {
+      "title": "Save the current sheet?",
+      "message": "“{name}” has not been saved yet. Save it first, or discard it?"
+    },
+    "unsaved": {
+      "title": "Save the changes?",
+      "message": "“{name}” has unsaved changes. Save them first, or discard them?"
+    },
+    "failed": {
+      "title": "Save the changes?",
+      "message": "The latest changes to “{name}” could not be saved. Try saving them again, or discard them?"
+    },
     "saveAs": "Save…",
-    "failedTitle": "Save the changes?",
-    "failedMessage": "The latest changes to “{name}” could not be saved. Try saving them again, or discard them?",
     "save": "Save",
     "discard": "Discard"
   },

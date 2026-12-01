@@ -7,18 +7,32 @@ import AppDialog from "@/components/ui/AppDialog.vue";
 import ConfirmDialog from "@/components/ui/ConfirmDialog.vue";
 import IconButton from "@/components/ui/IconButton.vue";
 import { LOCATION_ICONS } from "@/components/ui/location-icons";
+import SegmentedControl from "@/components/ui/SegmentedControl.vue";
+import type { ChoiceOption } from "@/components/ui/types";
 import { useDialogOpen } from "@/composables/use-dialog-open";
 import { useSheetTitle } from "@/composables/use-sheet-title";
-import { sameLocation } from "@/persistence/locations";
+import { sameLocation, type SheetLocation } from "@/persistence/locations";
 import { usePersistenceStore, type OpenableSheet } from "@/stores/persistence-store";
-import IconFilePlus from "~icons/lucide/file-plus";
 import IconFolderOpen from "~icons/lucide/folder-open";
+import IconList from "~icons/lucide/list";
 import IconTrash from "~icons/lucide/trash-2";
 import IconX from "~icons/lucide/x";
 
 const { t, locale } = useI18n();
 const persistence = usePersistenceStore();
 const open = useDialogOpen("open");
+
+type LocationFilter = "all" | SheetLocation["kind"];
+
+const filter = ref<LocationFilter>("all");
+const filterOptions = computed<ChoiceOption<LocationFilter>[]>(() => [
+  { value: "all", label: t("openDialog.all"), icon: IconList },
+  { value: "browser", label: t("openDialog.browser"), icon: LOCATION_ICONS.browser },
+  { value: "disk", label: t("openDialog.disk"), icon: LOCATION_ICONS.disk },
+]);
+const shownSheets = computed(() =>
+  filter.value === "all" ? persistence.openable : persistence.openable.filter((sheet) => sheet.location.kind === filter.value),
+);
 
 const sheetToDelete = ref<OpenableSheet | null>(null);
 const confirmingDelete = computed({
@@ -61,16 +75,16 @@ function confirmDelete() {
 <template>
   <AppDialog v-model:open="open" :title="t('openDialog.title')">
     <div class="open-sheet-dialog">
-      <div class="open-sheet-dialog__actions">
-        <AppButton :icon="IconFilePlus" @click="persistence.newSheet">{{ t("openDialog.newSheet") }}</AppButton>
-        <AppButton :icon="IconFolderOpen" @click="persistence.openFile">{{ t("openDialog.openFile") }}</AppButton>
-      </div>
+      <AppButton class="open-sheet-dialog__open-file" :icon="IconFolderOpen" @click="persistence.openFile">{{ t("openDialog.openFile") }}</AppButton>
 
       <section class="open-sheet-dialog__recent" :aria-label="t('openDialog.recent')">
-        <h3 class="open-sheet-dialog__heading">{{ t("openDialog.recent") }}</h3>
-        <p v-if="persistence.openable.length === 0" class="open-sheet-dialog__empty">{{ t("openDialog.empty") }}</p>
+        <header class="open-sheet-dialog__header">
+          <h3 class="open-sheet-dialog__heading">{{ t("openDialog.recent") }}</h3>
+          <SegmentedControl v-if="persistence.canUseFiles" v-model="filter" :label="t('openDialog.filter')" :options="filterOptions" />
+        </header>
+        <p v-if="shownSheets.length === 0" class="open-sheet-dialog__empty">{{ t("openDialog.empty") }}</p>
         <ul v-else class="open-sheet-dialog__list">
-          <li v-for="sheet in persistence.openable" :key="`${sheet.location.kind}:${sheet.location.id}`" class="open-sheet-dialog__item">
+          <li v-for="sheet in shownSheets" :key="`${sheet.location.kind}:${sheet.location.id}`" class="open-sheet-dialog__item">
             <button type="button" class="open-sheet-dialog__open" @click="persistence.openSheet(sheet.location)">
               <component :is="LOCATION_ICONS[sheet.location.kind]" class="open-sheet-dialog__icon" aria-hidden="true" />
               <span class="open-sheet-dialog__text">
@@ -111,13 +125,17 @@ function confirmDelete() {
   @include flex(column, flex-start, stretch, var(--space-lg));
 }
 
-.open-sheet-dialog__actions {
-  @include flex(row, flex-start, center, var(--space-sm));
+.open-sheet-dialog__open-file {
+  align-self: flex-start;
+}
+
+.open-sheet-dialog__header {
+  @include flex(row, space-between, center, var(--space-sm));
   flex-wrap: wrap;
+  margin-bottom: var(--space-xs);
 }
 
 .open-sheet-dialog__heading {
-  margin-bottom: var(--space-xs);
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);

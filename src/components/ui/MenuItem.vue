@@ -2,13 +2,18 @@
 import type { Component } from "vue";
 
 import { closeMenus } from "@/composables/use-menu-keyboard";
+import IconCheck from "~icons/lucide/check";
 
-defineProps<{
-  icon?: Component;
-  shortcut?: string;
-  disabled?: boolean;
-  danger?: boolean;
-}>();
+withDefaults(
+  defineProps<{
+    icon?: Component;
+    shortcut?: string;
+    disabled?: boolean;
+    danger?: boolean;
+    checked?: boolean;
+  }>(),
+  { icon: undefined, shortcut: undefined, checked: undefined },
+);
 
 const emit = defineEmits<{
   select: [];
@@ -24,10 +29,19 @@ function select(event: MouseEvent) {
 
 <template>
   <li role="none">
-    <button type="button" role="menuitem" class="menu-item" :class="{ 'menu-item--danger': danger }" :disabled="disabled" @click="select">
+    <button
+      type="button"
+      :role="checked === undefined ? 'menuitem' : 'menuitemcheckbox'"
+      :aria-checked="checked"
+      class="menu-item"
+      :class="{ 'menu-item--danger': danger }"
+      :disabled="disabled"
+      @click="select"
+    >
       <component :is="icon" v-if="icon" class="menu-item__icon" aria-hidden="true" />
       <span class="menu-item__label"><slot /></span>
       <kbd v-if="shortcut" class="menu-item__shortcut">{{ shortcut }}</kbd>
+      <IconCheck v-if="checked !== undefined" class="menu-item__check" :class="{ 'menu-item__check--off': !checked }" aria-hidden="true" />
     </button>
   </li>
 </template>
@@ -48,6 +62,16 @@ function select(event: MouseEvent) {
 
 .menu-item__icon {
   @include icon-size(var(--icon-size-sm));
+}
+
+// A checkable item shows its check mark at the end; the space stays reserved while it is off.
+.menu-item__check {
+  @include icon-size(var(--icon-size-sm));
+  color: var(--color-primary);
+
+  &--off {
+    visibility: hidden;
+  }
 }
 
 .menu-item__label {

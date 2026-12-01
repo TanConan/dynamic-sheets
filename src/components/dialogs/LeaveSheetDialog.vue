@@ -13,22 +13,25 @@ const { t } = useI18n();
 const persistence = usePersistenceStore();
 const sheetStore = useSheetStore();
 const open = useDialogOpen("leave-sheet");
-
-const isDraft = computed(() => persistence.location === null);
 const sheetTitle = useSheetTitle();
+
+const reason = computed(() => {
+  if (persistence.location === null) {
+    return "draft";
+  }
+  return persistence.status === "error" ? "failed" : "unsaved";
+});
 const name = computed(() => sheetTitle(sheetStore.sheet.name));
 </script>
 
 <template>
-  <AppDialog v-model:open="open" :title="isDraft ? t('leaveSheetDialog.draftTitle') : t('leaveSheetDialog.failedTitle')" size="sm">
-    <p class="leave-sheet-dialog__message">
-      {{ isDraft ? t("leaveSheetDialog.draftMessage", { name }) : t("leaveSheetDialog.failedMessage", { name }) }}
-    </p>
+  <AppDialog v-model:open="open" :title="t(`leaveSheetDialog.${reason}.title`)" size="sm">
+    <p class="leave-sheet-dialog__message">{{ t(`leaveSheetDialog.${reason}.message`, { name }) }}</p>
     <template #footer>
       <AppButton class="leave-sheet-dialog__cancel" @click="persistence.answer(undefined)">{{ t("common.cancel") }}</AppButton>
       <AppButton variant="danger" @click="persistence.answer('discard')">{{ t("leaveSheetDialog.discard") }}</AppButton>
       <AppButton variant="primary" @click="persistence.answer('save')">
-        {{ isDraft ? t("leaveSheetDialog.saveAs") : t("leaveSheetDialog.save") }}
+        {{ reason === "draft" ? t("leaveSheetDialog.saveAs") : t("leaveSheetDialog.save") }}
       </AppButton>
     </template>
   </AppDialog>

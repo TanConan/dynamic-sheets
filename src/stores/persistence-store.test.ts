@@ -10,6 +10,7 @@ import { useEditorStore } from "@/stores/editor-store";
 import { useHistoryStore } from "@/stores/history-store";
 import { SAVE_DELAY, usePersistenceStore } from "@/stores/persistence-store";
 import { useRecentStore } from "@/stores/recent-store";
+import { useSettingsStore } from "@/stores/settings-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import { useToastStore } from "@/stores/toast-store";
 
@@ -182,6 +183,53 @@ describe("persistence store", () => {
     useHistoryStore().undo();
     await vi.advanceTimersByTimeAsync(SAVE_DELAY);
     expect(fake.browser.get("Spells")?.name).toBe("Spells");
+  });
+
+  it("does not autosave when autosave is off, but saves by hand", async () => {
+    storeBrowserSheet("Spells");
+    useRecentStore().setCurrent({ kind: "browser", id: "Spells" });
+    const { persistence } = await startedStore();
+    useSettingsStore().setAutosave(false);
+
+    useEditorStore().renameSheet("Changed");
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY);
+    expect(persistence.status).toBe("unsaved");
+    expect(fake.browser.get("Spells")?.name).toBe("Spells");
+    expect(persistence.hasUnsavedChanges()).toBe(true);
+
+    await persistence.save();
+    expect(persistence.status).toBe("saved");
+    expect(fake.browser.get("Spells")?.name).toBe("Changed");
+  });
+
+  it("saves pending changes when autosave is turned on again", async () => {
+    storeBrowserSheet("Spells");
+    useRecentStore().setCurrent({ kind: "browser", id: "Spells" });
+    const { persistence } = await startedStore();
+    const settings = useSettingsStore();
+    settings.setAutosave(false);
+    useEditorStore().renameSheet("Changed");
+    await nextTick();
+
+    settings.setAutosave(true);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY);
+    expect(persistence.status).toBe("saved");
+    expect(fake.browser.get("Spells")?.name).toBe("Changed");
+  });
+
+  it("asks before leaving unsaved changes when autosave is off", async () => {
+    storeBrowserSheet("Spells");
+    useRecentStore().setCurrent({ kind: "browser", id: "Spells" });
+    const { persistence, sheet } = await startedStore();
+    useSettingsStore().setAutosave(false);
+    useEditorStore().renameSheet("Changed");
+    await nextTick();
+
+    const leaving = persistence.newSheet();
+    await answerNextQuestion("save");
+    await leaving;
+    expect(fake.browser.get("Spells")?.name).toBe("Changed");
+    expect(sheet.sheet.name).toBe("");
   });
 
   it("restores the last browser sheet on start", async () => {

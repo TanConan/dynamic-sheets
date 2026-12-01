@@ -24,6 +24,7 @@ import { useDialogStore } from "@/stores/dialog-store";
 import { useEditorStore } from "@/stores/editor-store";
 import { useHistoryStore } from "@/stores/history-store";
 import { useRecentStore, type RecentFile } from "@/stores/recent-store";
+import { useSettingsStore } from "@/stores/settings-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import { useToastStore } from "@/stores/toast-store";
 
@@ -52,6 +53,7 @@ export const usePersistenceStore = defineStore("persistence", () => {
   const history = useHistoryStore();
   const recent = useRecentStore();
   const toasts = useToastStore();
+  const settings = useSettingsStore();
 
   const location = ref<SheetLocation | null>(null);
   const status = ref<SaveStatus>("draft");
@@ -68,6 +70,14 @@ export const usePersistenceStore = defineStore("persistence", () => {
   let question: Question | undefined;
 
   watch(() => history.committed, handleCommit);
+  watch(
+    () => settings.autosave,
+    (enabled) => {
+      if (enabled && status.value === "unsaved") {
+        pendingSave.schedule();
+      }
+    },
+  );
   watch(
     () => dialogs.current,
     (current) => {
@@ -142,7 +152,13 @@ export const usePersistenceStore = defineStore("persistence", () => {
     if (status.value !== "saving") {
       status.value = "unsaved";
     }
-    pendingSave.schedule();
+    scheduleAutosave();
+  }
+
+  function scheduleAutosave() {
+    if (settings.autosave) {
+      pendingSave.schedule();
+    }
   }
 
   async function storeDraft() {
@@ -184,7 +200,7 @@ export const usePersistenceStore = defineStore("persistence", () => {
       const changedMeanwhile = history.committed !== snapshot;
       status.value = changedMeanwhile ? "unsaved" : "saved";
       if (changedMeanwhile) {
-        pendingSave.schedule();
+        scheduleAutosave();
       }
     }
     return true;
@@ -297,7 +313,7 @@ export const usePersistenceStore = defineStore("persistence", () => {
   async function leaveCurrent() {
     editor.finishEditing();
     if (location.value !== null) {
-      if ((!pendingSave.isPending() && status.value === "saved") || (await write(false))) {
+      if ((!pendingSave.isPending() && status.value === "saved") || (settings.autosave && (await write(false)))) {
         return true;
       }
     } else if (reopening.value !== null || !isTouched()) {
