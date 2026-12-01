@@ -201,7 +201,10 @@
       "invalidJson": "The file is not valid JSON",
       "notASheet": "The file is not a Dynamic Sheets file",
       "unsupportedVersion": "The file was created with a newer version of Dynamic Sheets (format version {version})",
-      "invalidSheet": "The file is damaged or incomplete"
+      "invalidSheet": "The file is damaged or incomplete",
+      "notFound": "The sheet no longer exists",
+      "noPermission": "Access to the file was not allowed",
+      "readFailed": "The file could not be read – it may have been moved or deleted"
     }
   },
   "scriptField": {
@@ -240,5 +243,64 @@
     "message": "Your changes in this dialog have not been applied. Discard them or keep editing?",
     "discard": "Discard",
     "keepEditing": "Keep editing"
+  },
+  "file": {
+    "menu": "File",
+    "newSheet": "New sheet",
+    "open": "Open…",
+    "save": "Save",
+    "saveAs": "Save as…",
+    "download": "Download a copy"
+  },
+  "saveStatus": {
+    "draft": "Not saved",
+    "saved": "Saved",
+    "unsaved": "Unsaved changes",
+    "saving": "Saving…",
+    "error": "Could not save",
+    "saveNow": "{status} – save now"
+  },
+  "saveLocation": {
+    "browser": "Saved in this browser",
+    "disk": "Saved as a file"
+  },
+  "openDialog": {
+    "title": "Open sheet",
+    "newSheet": "New sheet",
+    "openFile": "Open file…",
+    "recent": "Recent",
+    "empty": "No saved sheets yet.",
+    "inBrowser": "In this browser",
+    "onDevice": "File on this device",
+    "current": "Open",
+    "delete": "Delete {name}",
+    "remove": "Remove {name} from the list",
+    "deleteTitle": "Delete sheet?",
+    "deleteMessage": "“{name}” will be deleted from this browser. This cannot be undone.",
+    "deleteConfirm": "Delete"
+  },
+  "saveDialog": {
+    "title": "Save “{name}”",
+    "question": "Where should the sheet be saved?",
+    "browser": "In this browser",
+    "browserHint": "Stays on this device, in this browser.",
+    "file": "As a file",
+    "fileHint": "A .sheet.json file in a folder of your choice."
+  },
+  "leaveSheetDialog": {
+    "draftTitle": "Save the current sheet?",
+    "draftMessage": "“{name}” has not been saved yet. Save it first, or discard it?",
+    "saveAs": "Save…",
+    "failedTitle": "Save the changes?",
+    "failedMessage": "The latest changes to “{name}” could not be saved. Try saving them again, or discard them?",
+    "save": "Save",
+    "discard": "Discard"
+  },
+  "reopen": {
+    "title": "Open “{name}” again?",
+    "message": "This sheet is a file on your device. Your browser asks for your permission before it opens the file again.",
+    "open": "Open file",
+    "other": "Other sheet…",
+    "newSheet": "New sheet"
   }
 }

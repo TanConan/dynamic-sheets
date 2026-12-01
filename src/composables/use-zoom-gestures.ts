@@ -1,6 +1,7 @@
 import { useEventListener } from "@vueuse/core";
 import { nextTick, ref, type ShallowRef } from "vue";
 
+import { hasCommandModifier } from "@/components/ui/shortcut-keys";
 import type { Position } from "@/model/layout";
 import { useEditorStore } from "@/stores/editor-store";
 
@@ -92,7 +93,7 @@ export function useZoomGestures(viewport: Readonly<ShallowRef<HTMLElement | null
   );
 
   useEventListener(window, "keydown", (event: KeyboardEvent) => {
-    if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+    if (!hasCommandModifier(event) || event.altKey) {
       return;
     }
     const actions: Record<string, () => void> = {

@@ -4,7 +4,13 @@ import { ref, watch } from "vue";
 import { useHistoryStore } from "@/stores/history-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
-export type DialogRequest = { kind: "element"; elementId: string } | { kind: "sheet-settings" } | { kind: "variables" };
+export type DialogRequest =
+  | { kind: "element"; elementId: string }
+  | { kind: "sheet-settings" }
+  | { kind: "variables" }
+  | { kind: "open" }
+  | { kind: "save-target" }
+  | { kind: "leave-sheet" };
 
 export type DialogKind = DialogRequest["kind"];
 
@@ -16,23 +22,24 @@ export const useDialogStore = defineStore("dialog", () => {
 
   const current = ref<DialogRequest | null>(null);
   const confirmingDiscard = ref(false);
-  let saved: string | undefined;
 
-  function open(request: DialogRequest, before: string = sheetStore.snapshot()) {
+  function open(request: DialogRequest) {
     current.value = request;
     confirmingDiscard.value = false;
-    saved = EDITING_DIALOGS.includes(request.kind) ? before : undefined;
   }
 
   function close() {
     current.value = null;
     confirmingDiscard.value = false;
-    saved = undefined;
     history.commit();
   }
 
+  function isEditing() {
+    return current.value !== null && EDITING_DIALOGS.includes(current.value.kind);
+  }
+
   function hasChanges() {
-    return saved !== undefined && sheetStore.snapshot() !== saved;
+    return isEditing() && history.hasUncommittedChanges();
   }
 
   function done() {
@@ -48,8 +55,8 @@ export const useDialogStore = defineStore("dialog", () => {
   }
 
   function discardChanges() {
-    if (saved !== undefined) {
-      sheetStore.restore(saved);
+    if (isEditing()) {
+      history.revert();
     }
     close();
   }

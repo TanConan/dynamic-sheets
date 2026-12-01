@@ -1,6 +1,7 @@
 import { useEventListener } from "@vueuse/core";
 
 import { ignoresEditorShortcuts } from "@/components/ui/interactive";
+import { hasCommandModifier } from "@/components/ui/shortcut-keys";
 import { useElementClipboard } from "@/composables/use-element-clipboard";
 import type { Position } from "@/model/layout";
 import { useDesignStore } from "@/stores/design-store";
@@ -78,7 +79,7 @@ export function useDesignShortcuts() {
     }
 
     const delta = arrowDelta(event);
-    const command = event.ctrlKey || event.metaKey;
+    const command = hasCommandModifier(event);
     if (delta !== undefined && !command && !event.altKey) {
       event.preventDefault();
       design.moveSelection(delta);

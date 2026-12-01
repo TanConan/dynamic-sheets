@@ -2,12 +2,13 @@
 import { useResizeObserver } from "@vueuse/core";
 import { computed, ref, useId, useTemplateRef, watch } from "vue";
 
-import type { ChoiceOption } from "@/components/ui/types";
+import type { Breakpoint, ChoiceOption } from "@/components/ui/types";
 
 const props = defineProps<{
   label: string;
   options: readonly ChoiceOption<Value>[];
   iconOnly?: boolean;
+  labelsFrom?: Breakpoint;
 }>();
 
 const model = defineModel<Value>({ required: true });
@@ -21,12 +22,15 @@ const tooNarrow = ref(false);
 const compact = computed(() => props.iconOnly || tooNarrow.value);
 
 function fitToAvailableWidth() {
+  if (props.labelsFrom !== undefined) {
+    return;
+  }
   const available = root.value?.clientWidth;
   tooNarrow.value = labeledWidth.value !== undefined && available !== undefined && available < labeledWidth.value;
 }
 
 function measureLabeledWidth() {
-  if (!compact.value && group.value !== null) {
+  if (props.labelsFrom === undefined && !compact.value && group.value !== null) {
     labeledWidth.value = group.value.offsetWidth;
     fitToAvailableWidth();
   }
@@ -43,13 +47,20 @@ watch(
 </script>
 
 <template>
-  <div ref="root" class="segmented-control" :style="{ width: labeledWidth === undefined || iconOnly ? undefined : `${labeledWidth}px` }">
+  <div
+    ref="root"
+    class="segmented-control"
+    :class="labelsFrom && `segmented-control--labels-from-${labelsFrom}`"
+    :style="{ width: labeledWidth === undefined || iconOnly || labelsFrom ? undefined : `${labeledWidth}px` }"
+  >
     <fieldset ref="group" class="segmented-control__group">
       <legend class="segmented-control__legend">{{ label }}</legend>
-      <label v-for="option in options" :key="option.value" class="segmented-control__option" :title="compact ? option.label : undefined">
+      <label v-for="option in options" :key="option.value" class="segmented-control__option" :title="compact || labelsFrom ? option.label : undefined">
         <input v-model="model" class="segmented-control__input" type="radio" :name="name" :value="option.value" />
         <component :is="option.icon" v-if="option.icon" class="segmented-control__icon" aria-hidden="true" />
-        <span :class="{ 'segmented-control__text--hidden': compact && option.icon }">{{ option.label }}</span>
+        <span :class="{ 'segmented-control__text--hidden': compact && option.icon, 'segmented-control__text--responsive': labelsFrom && option.icon }">
+          {{ option.label }}
+        </span>
       </label>
     </fieldset>
   </div>
@@ -57,7 +68,9 @@ watch(
 
 <style lang="scss" scoped>
 // The control keeps the width it needs with its labels (but never more than there is room for). When the room is
-// narrower, it shows only the icons, the labels stay available as tooltips and for screen readers.
+// narrower, it shows only the icons, the labels stay available as tooltips and for screen readers. With `labelsFrom` the
+// labels are shown from that breakpoint on instead, so the control does not switch back and forth when the room around
+// it changes.
 .segmented-control {
   width: fit-content;
   min-width: 0;
@@ -116,5 +129,19 @@ watch(
 
 .segmented-control__text--hidden {
   @include visually-hidden;
+}
+
+@each $breakpoint, $width in $breakpoints {
+  .segmented-control--labels-from-#{$breakpoint} .segmented-control__text--responsive {
+    @include visually-hidden;
+
+    @include respond-to($breakpoint) {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+    }
+  }
 }
 </style>

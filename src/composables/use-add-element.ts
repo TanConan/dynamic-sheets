@@ -9,21 +9,23 @@ export function useAddElement() {
   const dialogs = useDialogStore();
   const sheetStore = useSheetStore();
 
-  function configure(element: SheetElement | undefined, before: string) {
+  function configure(element: SheetElement | undefined) {
     if (element !== undefined) {
-      dialogs.open({ kind: "element", elementId: element.id }, before);
+      dialogs.open({ kind: "element", elementId: element.id });
     }
   }
 
   function addInView(type: ElementType) {
-    const before = sheetStore.snapshot();
-    configure(design.addElementInAreas(type, visiblePageAreas(sheetStore.grid.columns, sheetStore.grid.rows)), before);
+    configure(design.addElementInAreas(type, visiblePageAreas(sheetStore.grid.columns, sheetStore.grid.rows)));
   }
 
   function addAt(type: ElementType, { pageId, position }: PageCell) {
-    const before = sheetStore.snapshot();
-    configure(design.addElement(type, pageId, position), before);
+    configure(design.addElement(type, pageId, position));
   }
 
-  return { addInView, addAt };
+  function addLabelFor(elementId: string) {
+    configure(design.addLabelFor(elementId));
+  }
+
+  return { addInView, addAt, addLabelFor };
 }

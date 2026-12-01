@@ -1,0 +1,57 @@
+import { defineStore } from "pinia";
+import { markRaw, shallowRef, type Component } from "vue";
+
+import type { Tone } from "@/components/ui/types";
+import IconCircleAlert from "~icons/lucide/circle-alert";
+
+export const TOAST_DURATION = 6000;
+export const MAX_TOASTS = 3;
+
+export interface ToastOptions {
+  message: string;
+  icon?: Component;
+  tone?: Tone;
+  duration?: number;
+}
+
+export interface Toast {
+  id: number;
+  message: string;
+  icon?: Component;
+  tone: Tone;
+}
+
+export const useToastStore = defineStore("toast", () => {
+  const toasts = shallowRef<readonly Toast[]>([]);
+  const timers = new Map<number, ReturnType<typeof setTimeout>>();
+  let nextId = 1;
+
+  function show({ message, icon, tone = "neutral", duration = TOAST_DURATION }: ToastOptions) {
+    const toast: Toast = { id: nextId++, message, icon: icon === undefined ? undefined : markRaw(icon), tone };
+    const others = toasts.value.filter((candidate) => candidate.message !== message || candidate.tone !== tone);
+    const kept = others.slice(Math.max(0, others.length - MAX_TOASTS + 1));
+    toasts.value.filter((candidate) => !kept.includes(candidate)).forEach((candidate) => stopTimer(candidate.id));
+    toasts.value = [...kept, toast];
+    timers.set(
+      toast.id,
+      setTimeout(() => dismiss(toast.id), duration),
+    );
+    return toast.id;
+  }
+
+  function showError(message: string) {
+    return show({ message, icon: IconCircleAlert, tone: "danger" });
+  }
+
+  function dismiss(id: number) {
+    stopTimer(id);
+    toasts.value = toasts.value.filter((toast) => toast.id !== id);
+  }
+
+  function stopTimer(id: number) {
+    clearTimeout(timers.get(id));
+    timers.delete(id);
+  }
+
+  return { toasts, show, showError, dismiss };
+});

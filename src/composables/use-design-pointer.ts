@@ -2,6 +2,7 @@ import { useEventListener } from "@vueuse/core";
 import { ref, type ShallowRef } from "vue";
 
 import { cellSizeOf, elementNodeOf, pageGridAt, pageGridOf, pointerCell } from "@/components/sheet/sheet-dom";
+import { hasCommandModifier } from "@/components/ui/shortcut-keys";
 import { LONG_PRESS_DELAY } from "@/composables/use-context-menu-trigger";
 import { isWithinTapTolerance } from "@/composables/use-tap";
 import type { Position, ResizeHandle } from "@/model/layout";
@@ -49,7 +50,7 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
   let suppressTapClick = false;
   const activePointers = new Set<number>();
 
-  const isAdditive = (event: PointerEvent) => event.shiftKey || event.ctrlKey || event.metaKey;
+  const isAdditive = (event: PointerEvent) => event.shiftKey || hasCommandModifier(event);
   const clientPoint = (event: PointerEvent): Position => ({ x: event.clientX, y: event.clientY });
 
   function capture(event: PointerEvent) {

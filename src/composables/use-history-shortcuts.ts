@@ -1,6 +1,7 @@
 import { useEventListener } from "@vueuse/core";
 
 import { ignoresEditorShortcuts } from "@/components/ui/interactive";
+import { hasCommandModifier } from "@/components/ui/shortcut-keys";
 import { useDesignStore } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
 import { useHistoryStore } from "@/stores/history-store";
@@ -15,7 +16,7 @@ export function useHistoryShortcuts() {
       return;
     }
     const key = event.key.toLowerCase();
-    const command = event.ctrlKey || event.metaKey;
+    const command = hasCommandModifier(event);
     if (command && key === "z") {
       event.preventDefault();
       if (event.shiftKey) {

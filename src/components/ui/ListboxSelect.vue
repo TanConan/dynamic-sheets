@@ -2,6 +2,7 @@
 import { computed, ref, shallowRef, useId, useTemplateRef, type Component } from "vue";
 
 import FloatingListbox, { type FloatingAnchor } from "@/components/ui/FloatingListbox.vue";
+import { hasCommandModifier } from "@/components/ui/shortcut-keys";
 import { useForwardedAttrs } from "@/composables/use-forwarded-attrs";
 import { useTap } from "@/composables/use-tap";
 import { clamp } from "@/model/clamp";
@@ -100,7 +101,7 @@ function matchTyped(key: string) {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (event.ctrlKey || event.metaKey) {
+  if (hasCommandModifier(event)) {
     return;
   }
   const key = event.key;

@@ -36,7 +36,9 @@
   --color-danger-subtle: color-mix(in oklch, var(--color-danger) 12%, transparent);
   --color-on-danger: light-dark(var(--color-neutral-0), var(--color-neutral-950));
   --color-warning: light-dark(#d97706, #fbbf24);
-  --color-success: light-dark(#16a34a, #4ade80);
+  --color-on-warning: var(--color-neutral-950);
+  --color-success: light-dark(#15803d, #4ade80);
+  --color-on-success: light-dark(var(--color-neutral-0), var(--color-neutral-950));
 
   --color-caution: #facc15;
   --color-caution-contrast: #1c1917;

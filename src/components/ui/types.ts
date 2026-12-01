@@ -6,4 +6,8 @@ export interface ChoiceOption<Value extends string> {
   icon?: Component;
 }
 
+export type Breakpoint = "xxs" | "xs" | "sm" | "md" | "lg" | "xl";
+
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+
+export type Tone = "neutral" | "primary" | "success" | "warning" | "danger";

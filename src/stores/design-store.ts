@@ -138,13 +138,18 @@ export const useDesignStore = defineStore("design", () => {
     gesture.value = null;
     if (current?.kind === "move") {
       sheetStore.moveElements(current.elementIds, current.delta, current.pageId === current.fromPageId ? undefined : current.pageId);
+      history.commit(moveKey(current.elementIds));
     } else if (current?.kind === "resize") {
       const element = sheetStore.findElement(current.elementId);
       if (element !== undefined) {
         sheetStore.resizeElement(element.id, resizeRect(element, current.handle, current.delta, sheetStore.grid));
       }
+      history.commit(`resize:${current.elementId}`);
     }
-    history.commit();
+  }
+
+  function moveKey(elementIds: readonly string[]) {
+    return `move:${elementIds.toSorted().join(",")}`;
   }
 
   function cancelGesture() {
@@ -177,7 +182,7 @@ export const useDesignStore = defineStore("design", () => {
 
   function moveSelection(delta: Position) {
     sheetStore.moveElements(selectedIds.value, delta);
-    history.commit();
+    history.commit(moveKey(selectedIds.value));
   }
 
   function removeSelection() {

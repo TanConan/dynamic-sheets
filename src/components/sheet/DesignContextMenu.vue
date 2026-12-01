@@ -6,12 +6,12 @@ import ElementTypeMenuGroups from "@/components/sheet/ElementTypeMenuGroups.vue"
 import MenuItem from "@/components/ui/MenuItem.vue";
 import MenuSeparator from "@/components/ui/MenuSeparator.vue";
 import MenuSubmenu from "@/components/ui/MenuSubmenu.vue";
+import { commandKey, isApplePlatform } from "@/components/ui/shortcut-keys";
 import { useAddElement } from "@/composables/use-add-element";
 import { useElementClipboard } from "@/composables/use-element-clipboard";
 import { isNamedElement, type ElementType } from "@/model/elements";
 import { useDesignStore, type PageCell } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
-import { useSheetStore } from "@/stores/sheet-store";
 import IconBringToFront from "~icons/lucide/bring-to-front";
 import IconClipboardPaste from "~icons/lucide/clipboard-paste";
 import IconCopy from "~icons/lucide/copy";
@@ -33,13 +33,10 @@ const props = defineProps<{
 const { t } = useI18n();
 const design = useDesignStore();
 const dialogs = useDialogStore();
-const sheetStore = useSheetStore();
-const { addAt, addInView } = useAddElement();
+const { addAt, addInView, addLabelFor } = useAddElement();
 const clipboard = useElementClipboard();
 
-const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
-const commandKey = isMac ? "⌘" : "Ctrl+";
-const deleteKey = computed(() => (isMac ? "⌫" : t("design.deleteKey")));
+const deleteKey = computed(() => (isApplePlatform ? "⌫" : t("design.deleteKey")));
 
 const single = computed(() => design.singleSelection);
 const labelTarget = computed(() => (single.value !== undefined && isNamedElement(single.value) ? single.value : undefined));
@@ -51,13 +48,8 @@ function configure() {
 }
 
 function addLabel() {
-  if (labelTarget.value === undefined) {
-    return;
-  }
-  const before = sheetStore.snapshot();
-  const label = design.addLabelFor(labelTarget.value.id);
-  if (label !== undefined) {
-    dialogs.open({ kind: "element", elementId: label.id }, before);
+  if (labelTarget.value !== undefined) {
+    addLabelFor(labelTarget.value.id);
   }
 }
 

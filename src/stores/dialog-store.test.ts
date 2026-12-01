@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { nextTick } from "vue";
 
 import { useDialogStore } from "@/stores/dialog-store";
+import { useHistoryStore } from "@/stores/history-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
 function setup() {
@@ -13,6 +14,7 @@ function setup() {
   if (element === undefined) {
     throw new Error("Element was not added");
   }
+  useHistoryStore().commit();
   return { sheet, dialogs, pageId, element };
 }
 
@@ -60,9 +62,8 @@ describe("dialog store", () => {
 
   it("removes a newly added element when its dialog is discarded", async () => {
     const { sheet, dialogs, pageId } = setup();
-    const before = sheet.snapshot();
     const added = sheet.addElement(pageId, "text", { x: 5, y: 5 });
-    dialogs.open({ kind: "element", elementId: added?.id ?? "" }, before);
+    dialogs.open({ kind: "element", elementId: added?.id ?? "" });
 
     dialogs.requestClose();
     expect(dialogs.confirmingDiscard).toBe(true);

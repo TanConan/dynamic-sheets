@@ -1,12 +1,12 @@
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 
 import { createSheet } from "@/model/sheet";
 import { useDesignStore } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
 import { useEditorStore } from "@/stores/editor-store";
-import { MAX_HISTORY_STEPS, useHistoryStore } from "@/stores/history-store";
+import { MAX_HISTORY_STEPS, MERGE_WINDOW, useHistoryStore } from "@/stores/history-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
 function setup() {
@@ -138,6 +138,81 @@ describe("history store", () => {
     expect(sheet.values[check?.id ?? ""]).toBeUndefined();
   });
 
+  describe("merging", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("merges quick moves of the same selection into one step", () => {
+      const { sheet, history, pageId } = setup();
+      const design = useDesignStore();
+      const element = design.addElement("number", pageId, { x: 0, y: 0 });
+      history.commit();
+
+      design.moveSelection({ x: 1, y: 0 });
+      vi.advanceTimersByTime(MERGE_WINDOW - 1);
+      design.moveSelection({ x: 1, y: 0 });
+      vi.advanceTimersByTime(MERGE_WINDOW - 1);
+      design.moveSelection({ x: 0, y: 1 });
+      expect(sheet.findElement(element?.id ?? "")).toMatchObject({ x: 2, y: 1 });
+
+      history.undo();
+      expect(sheet.findElement(element?.id ?? "")).toMatchObject({ x: 0, y: 0 });
+    });
+
+    it("starts a new step after the merge window", () => {
+      const { sheet, history, pageId } = setup();
+      const design = useDesignStore();
+      const element = design.addElement("number", pageId, { x: 0, y: 0 });
+      history.commit();
+
+      design.moveSelection({ x: 1, y: 0 });
+      vi.advanceTimersByTime(MERGE_WINDOW);
+      design.moveSelection({ x: 1, y: 0 });
+
+      history.undo();
+      expect(sheet.findElement(element?.id ?? "")).toMatchObject({ x: 1, y: 0 });
+    });
+
+    it("keeps different actions as separate steps", () => {
+      const { sheet, history, pageId } = setup();
+      const editor = useEditorStore();
+      const first = sheet.addElement(pageId, "checkbox", { x: 0, y: 0 });
+      const second = sheet.addElement(pageId, "checkbox", { x: 2, y: 0 });
+      history.commit();
+
+      editor.setValue(first?.id ?? "", true);
+      editor.setValue(second?.id ?? "", true);
+
+      history.undo();
+      expect(sheet.values[first?.id ?? ""]).toBe(true);
+      expect(sheet.values[second?.id ?? ""]).toBeUndefined();
+    });
+
+    it("drops a merged step that undid itself without merging into the step before", () => {
+      const { sheet, history, pageId } = setup();
+      const editor = useEditorStore();
+      const check = sheet.addElement(pageId, "checkbox", { x: 0, y: 0 });
+      history.commit();
+
+      editor.setValue(check?.id ?? "", false);
+      vi.advanceTimersByTime(MERGE_WINDOW);
+      editor.setValue(check?.id ?? "", true);
+      editor.setValue(check?.id ?? "", false);
+      editor.setValue(check?.id ?? "", true);
+
+      history.undo();
+      expect(sheet.values[check?.id ?? ""]).toBe(false);
+      history.undo();
+      expect(sheet.values[check?.id ?? ""]).toBeUndefined();
+      expect(sheet.elements).toHaveLength(1);
+    });
+  });
+
   it("keeps a limited number of steps", () => {
     const { sheet, history } = setup();
     for (let step = 1; step <= MAX_HISTORY_STEPS + 5; step++) {
@@ -165,9 +240,8 @@ describe("history store", () => {
   it("records an editing dialog session that ends with Done as one step", () => {
     const { sheet, history, pageId } = setup();
     const dialogs = useDialogStore();
-    const before = sheet.snapshot();
     const element = sheet.addElement(pageId, "number", { x: 0, y: 0 });
-    dialogs.open({ kind: "element", elementId: element?.id ?? "" }, before);
+    dialogs.open({ kind: "element", elementId: element?.id ?? "" });
     sheet.updateElement(element?.id ?? "", { name: "amount" });
     sheet.updateElement(element?.id ?? "", { name: "total" });
     expect(history.canUndo).toBe(false);

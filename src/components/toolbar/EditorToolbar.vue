@@ -3,6 +3,9 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import AddElementMenu from "@/components/toolbar/AddElementMenu.vue";
+import FileMenu from "@/components/toolbar/FileMenu.vue";
+import SaveLocation from "@/components/toolbar/SaveLocation.vue";
+import SaveStatus from "@/components/toolbar/SaveStatus.vue";
 import ZoomControl from "@/components/toolbar/ZoomControl.vue";
 import IconButton from "@/components/ui/IconButton.vue";
 import MenuItem from "@/components/ui/MenuItem.vue";
@@ -51,15 +54,20 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
 
 <template>
   <header class="editor-toolbar">
-    <input
-      class="editor-toolbar__name"
-      type="text"
-      v-model="sheetName"
-      :placeholder="t('toolbar.untitled')"
-      :aria-label="t('toolbar.sheetName')"
-      @change="applySheetName"
-    />
-    <SegmentedControl v-model="mode" class="editor-toolbar__mode" :label="t('toolbar.mode')" :options="modeOptions" />
+    <div class="editor-toolbar__file">
+      <input
+        class="editor-toolbar__name"
+        type="text"
+        v-model="sheetName"
+        :placeholder="t('toolbar.untitled')"
+        :aria-label="t('toolbar.sheetName')"
+        @change="applySheetName"
+      />
+      <SaveLocation />
+      <SaveStatus />
+      <FileMenu />
+    </div>
+    <SegmentedControl v-model="mode" class="editor-toolbar__mode" :label="t('toolbar.mode')" :options="modeOptions" labels-from="xs" />
     <div class="editor-toolbar__end">
       <div class="editor-toolbar__commands">
         <IconButton :icon="IconUndo" :label="t('toolbar.undo')" :disabled="!history.canUndo" @click="history.undo" />
@@ -123,10 +131,15 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
   }
 }
 
+// The sheet name with its save location, save status and the file menu.
+.editor-toolbar__file {
+  @include flex(row, flex-start, center, var(--space-2xs));
+  grid-area: name;
+  min-width: 0;
+}
+
 .editor-toolbar__name {
   @include truncate;
-  grid-area: name;
-  justify-self: start;
   min-width: 0;
   max-width: 20rem;
   min-height: var(--control-height-sm);

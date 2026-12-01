@@ -216,7 +216,7 @@ Dropdowns (select and number elements, inline controls, dialog fields) are not n
 
 ### 6.1 Toolbar
 
-Sheet name, mode switch (Design/Fill), add element (design mode), undo/redo, save status, open/save, sheet settings, variables, app settings, zoom. On narrower screens the toolbar has two rows: the name on the left and the zoom on the right on top; the mode switch on the left and undo/redo, add element, variables and sheet settings on the right below. Segmented controls (like the mode switch) show only their icons when there is not enough room for their labels. Below 340 px the variables and the sheet settings share a menu button (☰), so the toolbar still fits down to 280 px. The sheet name is applied when its field is left (or on Enter), so renaming is one undo step.
+Sheet name with its save location, save status and file menu, mode switch (Design/Fill), add element (design mode), undo/redo, sheet settings, variables, app settings, zoom. On narrower screens the toolbar has two rows: the name on the left and the zoom on the right on top; the mode switch on the left and undo/redo, add element, variables and sheet settings on the right below. Segmented controls show only their icons when there is not enough room for their labels; the mode switch shows its labels from 576 px on (like the save status), so it does not change when the buttons next to it change with the mode. Below 340 px the variables and the sheet settings share a menu button (☰), so the toolbar still fits down to 280 px. The sheet name is applied when its field is left (or on Enter), so renaming is one undo step.
 
 ### 6.2 Adding elements
 
@@ -262,6 +262,7 @@ One timeline for everything – a dialog session that ends with "Done" is a sing
 
 - Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z and Ctrl+Y redo; the toolbar has buttons for both. Inside text fields (including the textarea editor) the shortcuts keep their native meaning for the text.
 - A step is recorded after every change: all changes made by one action form one step (a drag, a paste, a textarea edit, a toggled checkbox). While an editing dialog is open nothing is recorded; "Done" records the whole session as one step, discarding records nothing.
+- **Merging:** the same action on the same target repeated within 2 s of the previous one joins its step: moving the same selection (arrow keys or dragging), resizing the same element, changing the value of the same element or inline control. Different actions always stay separate steps. A merged step that ends where it started (a checkbox toggled twice) disappears.
 - Undoing while the textarea editor is open applies the edit first, then undoes it.
 - A new change after undoing drops the steps that could be redone. Opening another sheet starts a new timeline.
 
@@ -276,6 +277,10 @@ Ctrl/Cmd+C, X, V, D and Delete for elements in design mode; the context menu off
   - Ctrl+V with the mouse over a page: the group's top-left corner at the cell under the mouse.
   - Otherwise: on the most visible page at the copied position. If elements of the same size already sit exactly there (the originals), the group moves one cell down and right until the spot is free, so pasting repeatedly cascades. If the copied position is not in view, the group goes to the top-left of the visible area.
 - Ctrl+V uses the browser's `paste` event, which needs no permission. The context menu reads the clipboard with `navigator.clipboard.readText()`; the browser may ask for permission (Chrome) or show its own paste button (Safari).
+
+### 6.8 Toasts
+
+Runtime messages that need no answer (e.g. a sheet that could not be opened) appear as **toasts**: at the top of the screen on phones (where dialogs are bottom sheets), at the bottom center on larger screens. A toast has a message, an optional icon and a tone that sets its background (`neutral`, `primary`, `success`, `warning`, `danger`; errors use `danger` with an alert icon). It disappears after 6 s or when closed (✕); at most three are shown, and a repeated message replaces the earlier one. Toasts stay above open dialogs, but everything outside a modal dialog is inert, so while one is open a toast can only time out.
 
 ## 7. Theming
 
@@ -315,18 +320,21 @@ All providers implement the same interface (open, save, save as).
 
 | Provider | Technology |
 |---|---|
-| Browser | IndexedDB via `idb-keyval` / `@vueuse/integrations` |
-| Disk | File System Access API (`showOpenFilePicker`, `showSaveFilePicker`); the file handle is kept in IndexedDB to reopen recent files (after a permission prompt) |
+| Browser | IndexedDB via `idb-keyval` (one record per sheet: id, name, text, last use) |
+| Disk | File System Access API (`showOpenFilePicker`, `showSaveFilePicker`, Chromium only); the file handle is kept in IndexedDB to reopen recent files (after a permission prompt). Without the API (Safari, Firefox) "Open file…" uses a file input and the opened sheet becomes the draft; there is no disk location there. |
 | Google Drive | See 8.4 |
 
 ### 8.3 Saving behavior
 
-- On first start, or when the last sheet cannot be found, an empty A4 sheet is open with status **Not saved**.
-- Until the user picks a location via Save, there is no autosave, but the sheet is silently kept as a **draft** in IndexedDB and restored on reload.
-- Once a location is chosen, **autosave** writes ~1.5 s after the last change. The toolbar shows `Saved / Saving… / Unsaved / Error`; Ctrl+S saves immediately.
-- `beforeunload` warns only if there are unsaved changes.
-- Only one sheet is open at a time. The last opened sheet and the recent list are persisted (`pinia-plugin-persistedstate`).
-- The open dialog offers: new sheet, open from browser/disk/Drive, recent sheets.
+- **Start:** the app reopens the last sheet. A browser sheet opens right away. A file opens right away when the browser still grants access; otherwise the sheet area shows a prompt ("Open “Name” again?") with **Open file** (asks for permission – browsers only allow that after a click), **Other sheet…** and **New sheet**. When the last sheet cannot be found, the draft is restored, or an empty A4 sheet opens with status **Not saved**.
+- **Draft:** until the user picks a location, the sheet is silently kept as the **draft** in IndexedDB (written 2 s after the last commit) and restored on reload. There is only one draft; an empty, never edited sheet leaves no draft.
+- **Leaving a draft:** opening another sheet or creating a new one while the draft was edited asks "Save the current sheet?" with **Save…**, **Discard** and **Cancel** (closing the dialog cancels).
+- **Saving:** Save (when the sheet has no location yet) and Save as… ask where to save: **In this browser** (immediately, named after the sheet) or **As a file** (the system save dialog; only with the File System Access API). From then on **autosave** writes 2 s after the last commit (6.6) – also after undo and redo; a commit made while writing is saved right after. Only committed state is ever written (draft and autosave alike): changes in an open dialog are saved only after "Done", and a reload in between drops them. Leaving a sheet writes pending changes first; when that fails (status `Could not save`, e.g. the file access was revoked), it asks "Save the changes?" with **Save** (tries again, asking for permission), **Discard** and **Cancel** instead of dropping the changes.
+- **Status** next to the sheet name: `Not saved` (draft), `Saved`, `Unsaved changes`, `Saving…`, `Could not save`. On phones only its icon is shown. While there is something to save, clicking it saves. A file whose access was revoked cannot be autosaved (`Could not save`); saving by hand asks for permission again. Between the name and the status an icon shows where the sheet is saved (globe: in this browser, file: as a file); a draft has none.
+- **File menu** (next to the status): New sheet, Open… (Ctrl/Cmd+O), Save (Ctrl/Cmd+S), Save as… (Ctrl/Cmd+Shift+S), **Download a copy**. Downloading works in every browser and is not a location: the sheet stays where it is. The shortcuts do nothing while a dialog is open (the browser's own save/open is still suppressed).
+- **Open dialog:** **New sheet**, **Open file…** and one **Recent** list with all sheets stored in this browser and the recently opened files (at most 20), sorted by last use, each with its location and date. Browser sheets can be deleted (after a confirmation), files removed from the list; the open sheet is marked and cannot be removed. Errors while opening (missing sheet, no permission, unreadable or invalid file), also from the reopen prompt, are shown as an error toast (6.8); the current sheet and the dialog stay as they are.
+- **Closing the tab** (`beforeunload`) warns only while a change has not been written yet (pending draft or autosave, saving, error) or is not committed yet (an open dialog with changes). When the page is hidden, pending writes are flushed.
+- Only one sheet is open at a time. The last opened location, the recent files and the editor mode (Design/Fill) are persisted (`pinia-plugin-persistedstate`, validated with zod when read).
 
 ### 8.4 Google Drive
 
@@ -368,13 +376,14 @@ src/
 |---|---|---|
 | `sheet` | the document: layout, pages, elements, palette, values; mutations only; serializable | as the sheet file |
 | `script` | evaluation of the sheet: variables, values, errors, dependency graph (derived) | no |
-| `editor` | mode, zoom, inline-edit state, fill actions (values, sheet name) | no |
+| `editor` | mode, zoom, inline-edit state, fill actions (values, sheet name) | mode (`localStorage`) |
 | `design` | selection, move/resize gestures with preview, design actions (add, duplicate, paste, restack, delete) | no |
 | `dialog` | which dialog is open | no |
+| `toast` | the toasts shown, with their timers | no |
 | `history` | undo/redo timeline; the actions of `design`, `editor` and `dialog` commit its steps | no |
-| `persistence` | current location, save status, autosave, draft | draft in IndexedDB |
+| `persistence` | current location, save status, autosave, draft, open/save flows | draft in IndexedDB |
 | `google-auth` | token and sign-in state | no |
-| `recent` | recently opened sheets | yes |
+| `recent` | the last opened location and the recently opened files | yes |
 | `settings` | editor/sheet theme, later language | yes |
 
 ### 10.3 Libraries
@@ -397,7 +406,7 @@ All user-visible text goes through `vue-i18n` keys. Locale files live in `src/i1
 | 4 | Rendering and fill mode | done |
 | 5 | Design mode, including the sheet settings dialog where the user sets page size and the **grid cell size** (default 5 mm, freely adjustable) | done |
 | 6 | History and clipboard | done |
-| 7 | Local persistence (draft, browser, disk, recent, autosave) | open |
+| 7 | Local persistence (draft, browser, disk, recent, autosave) | done |
 | 8 | Theming | open |
 | 9 | Google Drive | open |
 | 10 | PWA | open |

@@ -1,0 +1,75 @@
+import { SHEET_FILE_EXTENSION } from "@/model/sheet-file";
+
+const SHEET_FILE_TYPES: FilePickerAcceptType[] = [{ description: "Dynamic Sheet", accept: { "application/json": [SHEET_FILE_EXTENSION] } }];
+const UNSAFE_FILE_NAME_CHARACTERS = /[\\/:*?"<>|]+/g;
+
+export function supportsFileSystemAccess() {
+  return typeof window !== "undefined" && typeof window.showOpenFilePicker === "function" && typeof window.showSaveFilePicker === "function";
+}
+
+export function fileNameFor(sheetName: string, fallback: string) {
+  const base = sheetName.replace(UNSAFE_FILE_NAME_CHARACTERS, " ").trim() || fallback;
+  return `${base}${SHEET_FILE_EXTENSION}`;
+}
+
+export async function pickFileToOpen(): Promise<FileSystemFileHandle | undefined> {
+  try {
+    const [handle] = await window.showOpenFilePicker({ types: SHEET_FILE_TYPES });
+    return handle;
+  } catch (error) {
+    return ignoreAbort(error);
+  }
+}
+
+export async function pickFileToSave(suggestedName: string): Promise<FileSystemFileHandle | undefined> {
+  try {
+    return await window.showSaveFilePicker({ suggestedName, types: SHEET_FILE_TYPES });
+  } catch (error) {
+    return ignoreAbort(error);
+  }
+}
+
+export async function hasFilePermission(handle: FileSystemFileHandle, ask: boolean) {
+  const descriptor: FileSystemHandlePermissionDescriptor = { mode: "readwrite" };
+  if ((await handle.queryPermission(descriptor)) === "granted") {
+    return true;
+  }
+  return ask && (await handle.requestPermission(descriptor)) === "granted";
+}
+
+export async function readFileText(handle: FileSystemFileHandle) {
+  return (await handle.getFile()).text();
+}
+
+export async function writeFileText(handle: FileSystemFileHandle, text: string) {
+  const writable = await handle.createWritable();
+  await writable.write(text);
+  await writable.close();
+}
+
+export function pickFileWithInput(): Promise<File | undefined> {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = `${SHEET_FILE_EXTENSION},application/json`;
+    input.addEventListener("change", () => resolve(input.files?.[0]));
+    input.addEventListener("cancel", () => resolve(undefined));
+    input.click();
+  });
+}
+
+export function downloadText(fileName: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url));
+}
+
+function ignoreAbort(error: unknown): undefined {
+  if (error instanceof DOMException && error.name === "AbortError") {
+    return undefined;
+  }
+  throw error;
+}
