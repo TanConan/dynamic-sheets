@@ -78,7 +78,7 @@ Decided:
 - Many **standard colors** are predefined (red, orange, yellow, green, blue, purple, …); they have the same value in light and dark.
 - The **palette becomes part of it**: `primary`, `accent`, `paper`, `ink` and `border` are ordinary colors that the app uses for the sheet's theme. They cannot be removed.
 - `color` is a **value type** in expressions, written as a reference (`#color.red`), so colors can be dynamic: `color: hp < max_hp / 2 ? #color.red : #color.ink`.
-- Files with the old `layout.palette` are migrated (spec 8.1).
+- The old `layout.palette` is replaced; no migration before 1.0.0 (see CLAUDE.md).
 
 Open:
 
@@ -201,29 +201,50 @@ Open:
 
 ### 9.1 Merging select and radio group
 
-- `select` and `radio-group` become **one element type** (a choice). How it is shown is a setting, like the appearance of the checkbox:
-  - `dropdown` (today's `select`),
+- `select` and `radio-group` become **one element type** `choice`. How it is shown is its `display`:
+  - `dropdown` (today's `select`, the default for new elements),
   - `radio` (today's `radio-group`, with its orientation),
   - `segment` (new: a segmented control on the sheet, like the app's `SegmentedControl`).
+- **`display` is the general name** for how an element is shown. Other elements get it the same way later (e.g. the number element gets further displays besides today's dropdown).
 - Value and variable stay the same: the key of the chosen option (spec 3.6).
-- Existing files are migrated.
+- Only `radio` has an orientation. A segment is always horizontal. Switching the display keeps the stored orientation.
+- A choice can be labeled in every display. Clicking the label focuses the chosen option (the first one when none is chosen).
+- **Segment on the sheet:** segments of equal width fill the element; the chosen one is filled with the palette's `primary`, the others have the thin sheet control frame. A label that does not fit is truncated with an ellipsis (no wrapping, no scrolling).
+- **Configuration dialog:** `display` is a segmented control with icons and labels (Dropdown | Radio | Segment), like today's orientation field; the orientation is shown only for `radio`.
+- **New element:** one "Choice" entry in the add menu, display `dropdown`, default name `choice_1`, size 8×2. Switching the display does not change the size.
+- No migration (see CLAUDE.md): old files with `select`/`radio-group` and old clipboard contents become invalid.
 
 ### 9.2 Inline selections with an options map
 
-Inline selections get the same three displays. Their options move into a required `options` map, the display is chosen with `type`:
+Inline selections get the same three displays. Their options move into a required `options` map, the display is chosen with `display`:
 
 ```
-@{size = "m"; type: "segment", options: {s: "Small", m, l: "Large (" + fee + " EUR)"}}
+@{size = "m"; display: "segment", options: {s: "Small", m, l: "Large (" + fee + " EUR)"}}
 ```
 
-- `options` is **required**. An entry is `key: expression` (the label as a plain expression, no `${}`) or `key` alone, which uses the key as label.
-- `type` is optional; the default is probably `dropdown`.
-- **Breaking change:** the current form `@{x = "a"; a, b: "Label"}` is no longer valid. Textarea contents in existing files (in `values`) are rewritten by the migration.
+- `options` is **required**. An entry is `key: expression` (the label) or `key` alone, which uses the key as label.
+- `display` is optional, default `dropdown`. Its value is a fixed string (`"dropdown"`, `"radio"`, `"segment"`), not an expression; another value is a syntax error that lists the allowed ones. Completion offers them after `display:`.
+- Inline radios and segments are always horizontal (they sit in running text); an inline segment is as wide as its content.
+- A text value with options but without `options` is a syntax error ("options required"); so are `@{x = "a";}` and an empty `options: {}`. An `options` expression that evaluates to an empty map (`options: empty`) is an evaluation error ("no options"); like other evaluation errors of inline controls, the value is then rendered as plain text.
+- **Completion:** the ready-made selection in the `@` list becomes `@{… = "a"; options: {a, b}}`. After the `;` of a text declaration it offers `display:` and `options:`, after `display:` the three displays.
+- **Breaking change:** the current form `@{x = "a"; a, b: "Label"}` is no longer valid. No migration (see CLAUDE.md).
 
-Open:
+### 9.3 Map values
 
-- The map literal `{…}` is a new expression syntax – does it exist only in `options`, or as a general value?
-- Default display of inline selections.
+- `map` is a new **value type** (spec 3.2), written as a literal `{key: expression, …}`. It is a general expression, not only syntax of `options`, so later features can use it too. There is no array literal; it can come later when something needs it (loops, picking from a list).
+- **Keys** are identifiers or strings in double quotes, never numbers (`"1"` works). A key listed twice is a syntax error. A trailing comma is allowed. Maps keep the order of their entries (dropdowns list options in that order).
+- **Shorthand:** `{m}` means `{m: "m"}` – the key as a string, not the value of a variable `m` (unlike JavaScript).
+- **Access:** `sizes.s` and `sizes[key]` with any expression that results in a string. A missing key is a regular script error (`unknownKey`, like table lookups in section 7).
+- **Rendering:** like the literal, e.g. `{s: "Small", m: "m"}` – a map declared in a textarea (`@{sizes = {…}}`) is no error, and the Variables dialog shows its content. `+` with a string concatenates this rendering, like for every other value.
+- **Equality:** `==`/`!=` compare structurally: same keys and equal values, regardless of the order. Other operators do not accept maps.
+- **`options` takes any expression with a map result** (e.g. `options: sizes`); another type is an evaluation error. The labels are the rendered values of the entries. Completion of the keys (after `==`/`!=` and inside the value) uses the evaluated map.
+- **Completion:** after `sizes.` the keys of the evaluated map are offered.
+
+### 9.4 `display` for checkboxes
+
+- The checkbox's `appearance` becomes `display` (`square` | `circle`), so every element uses the same name.
+- Inline checkboxes: `display: "circle"` replaces the switch `circle`; `checkmark` stays a separate option. Completion offers `display:` and `checkmark:` after the `;`, and `"square"` and `"circle"` after `display:`.
+- The configuration dialog's appearance field becomes the `display` field.
 
 ## 10. Visibility and groups
 
@@ -342,7 +363,7 @@ A new element type `button`, rendered as a native `<button>`. It has no name and
 
 - **Renaming** (spec 6.5) also covers functions: renaming a sheet variable rewrites `@name` in function bodies and the variable in button arguments and conditions; renaming a function rewrites its calls in other functions and its name in every button; renaming a parameter rewrites it in the body.
 - **Clipboard** (spec 6.7): copying a button also copies the functions it uses and the functions those call. When pasting, a function with the same name and the same definition is reused; otherwise the function is added, with a `_2` suffix if the name is taken, and the pasted buttons and calls follow the rename.
-- **File:** the sheet gets a `functions` list (`{ name, params: { name, ref }[], body }`), migrated like every other format change.
+- **File:** the sheet gets a `functions` list (`{ name, params: { name, ref }[], body }`), no migration before 1.0.0 (see CLAUDE.md).
 
 ### 12.7 Open
 
@@ -413,3 +434,28 @@ Open:
 - Defaults per element type, and whether input elements keep their own frame (`sheet-control-frame`) or it becomes a style.
 - Multiple selection: changing a style for all selected elements at once.
 - Does this make the box element of section 18 redundant (a text element with a border and no content)?
+
+## 20. Progress bar for numbers
+
+A number can be shown as a progress bar instead of a dropdown – e.g. hit points or ammunition – and changed by dragging its fill.
+
+Decided:
+
+- Number elements and inline number controls get a **display**, like the choice element (section 9): `dropdown` (today's behavior, the default) and `progress`.
+  - Element: a setting in the configuration dialog, next to the range fields.
+  - Element and inline use the same name `display` as the choice element (section 9): `@{hp = 7; display: "progress", max: 20}`.
+- The bar is a native `<input type="range">`, styled as a plain filled bar **without a visible thumb**. Dragging changes the value, tapping a position jumps there, arrow keys step; the value snaps to `step` within `min`…`max`. The fill shows the value relative to `min`…`max`.
+- The bar shows **no number**. Whoever wants to see the value writes `${hp}` next to it.
+- **Orientation:** horizontal or vertical (filled from the bottom), a setting of the element. Inline bars are always horizontal.
+- `min`, `max` and `step` stay the same expressions with the same errors (spec 4.2). A value outside the range is shown as an empty or full bar; the stored value is kept as is (spec 4.3).
+- The fallback to `<input type="number">` for more than 1000 values (spec 4.2) does not apply – a range input handles any number of values.
+- Own phase right after the choice element, so it takes over the display concept established there.
+
+Open:
+
+- `stepButtons` / `buttons` with a progress bar: −/+ beside the bar, or not available?
+- What the bar shows when the range has an error (today the element falls back to its plain value).
+- Size of inline bars: a fixed width, or an option like `width`; height relative to the text line.
+- Touch: dragging the bar versus scrolling the page (`touch-action`), especially for a vertical bar in a vertically scrolling page.
+- Bar color: a fixed accent color at first, later from the Colors tab (section 3) or element styling (section 19) – possibly by expression (red when low)?
+- Is there a read-only bar for computed numbers, e.g. as a render option `${hp; display: "progress", max: max_hp}` (section 2), like `${…}` with a boolean result renders a disabled checkbox?

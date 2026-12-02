@@ -9,6 +9,7 @@ Dynamic Sheets is a client-only Vue 3 web app for building and filling in dynami
 - **Before starting a phase**, every open point of its todo section must be settled in a grill-me session with the user (one question round after another until nothing is open). Write the answers into `docs/todo.md`. Then review the section once more for information that is still missing before touching code, and settle that too. Only then implement.
 - **Never commit.** The user reviews and commits themselves.
 - When in doubt about a product decision, ask instead of guessing.
+- **No migrations before 1.0.0.** Until the last phase of the roadmap is done, format changes (sheet file, clipboard, stored drafts) need no migration: the format version stays `1` and old data may simply become invalid. Migrations only matter from version 1.0.0 on.
 
 ## Code style
 
