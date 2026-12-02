@@ -64,6 +64,17 @@ describe("parseTemplate", () => {
     expect(rendered('${"a}b" + "\\"}"}', {})).toBe('a}b"}');
   });
 
+  it("ends a tag at the brace that matches its opening", () => {
+    expect(rendered('${ {a: "}", b: 2}.b } and ${"{"}', {})).toBe("2 and {");
+    const template = parseTemplate('@{size = "m"; options: {s, m}} rest', textarea);
+    expect(template.parts.map((part) => part.kind)).toEqual(["declaration", "text"]);
+    expect(parseTemplate("${ {a: 1 }", textarea).parts).toMatchObject([{ kind: "invalid", error: { code: "unterminatedTemplate" } }]);
+  });
+
+  it("renders maps like their literal", () => {
+    expect(rendered('${ {s: "Small", "two words": 1.256, nested: {ok: true}} }', {})).toBe('{s: "Small", "two words": 1.26, nested: {ok: true}}');
+  });
+
   it("marks unterminated tags as invalid until the end", () => {
     const template = parseTemplate("Sum ${sum + 1", textarea);
     expect(template.parts.at(-1)).toMatchObject({ kind: "invalid", source: "${sum + 1", error: { code: "unterminatedTemplate" } });

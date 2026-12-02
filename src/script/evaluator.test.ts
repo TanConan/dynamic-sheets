@@ -124,6 +124,58 @@ describe("evaluateExpression", () => {
     expect(errorOf(source)).toMatchObject(expected);
   });
 
+  it("evaluates maps in the order of their entries", () => {
+    const map = valueOf('{s: "Small", m, l: "L" + size}', scopeOf({ size: 3 }));
+    expect(map).toEqual(
+      new Map([
+        ["s", "Small"],
+        ["m", "m"],
+        ["l", "L3"],
+      ]),
+    );
+    expect(map instanceof Map && [...map.keys()]).toEqual(["s", "m", "l"]);
+    expect(valueOf("{}")).toEqual(new Map());
+  });
+
+  it("reads map entries by name and by key expression", () => {
+    const scope = scopeOf({
+      sizes: new Map<string, Value>([
+        ["s", "Small"],
+        ["two words", 2],
+        ["nested", new Map([["ok", true]])],
+      ]),
+      key: "s",
+    });
+    expect(valueOf("sizes.s", scope)).toBe("Small");
+    expect(valueOf("sizes[key]", scope)).toBe("Small");
+    expect(valueOf('sizes["two" + " words"] * 2', scope)).toBe(4);
+    expect(valueOf("sizes.nested.ok", scope)).toBe(true);
+    expect(valueOf('{a: 1, b: 2}["b"]', scope)).toBe(2);
+  });
+
+  it("compares maps by their entries, regardless of the order", () => {
+    expect(valueOf("{a: 1, b: {c}} == {b: {c}, a: 1}")).toBe(true);
+    expect(valueOf("{a: 1} == {a: 1, b: 2}")).toBe(false);
+    expect(valueOf('{a: 1} != {a: "1"}')).toBe(true);
+    expect(valueOf("{a: 1} == 1")).toBe(false);
+  });
+
+  it("concatenates the rendered map with strings", () => {
+    expect(valueOf('"Sizes: " + {s: "Small", m: 1}')).toBe('Sizes: {s: "Small", m: 1}');
+  });
+
+  it.each([
+    ["{a: 1}.b", { code: "unknownKey", params: { key: "b" }, span: { start: 7, end: 8 } }],
+    ["{a: 1}[1]", { code: "typeMismatch", params: { operator: "[]", expected: "string", actual: "number" } }],
+    ["(1).a", { code: "expectedType", params: { expected: "map", actual: "number" } }],
+    ["{a: 1} + 1", { code: "typeMismatch", params: { operator: "+", expected: "number", actual: "map" } }],
+    ["{a: 1} < {a: 2}", { code: "typeMismatch", params: { operator: "<", expected: "number", actual: "map" } }],
+    ["floor({})", { code: "invalidArgumentType", params: { name: "floor", expected: "number", actual: "map" } }],
+    ["{a: missing}", { code: "unknownVariable", params: { name: "missing" } }],
+  ])("reports %s for maps", (source, expected) => {
+    expect(errorOf(source)).toMatchObject(expected);
+  });
+
   it("rejects results that are not finite", () => {
     expect(errorOf(`1${"0".repeat(308)} * 10`)).toMatchObject({ code: "invalidNumber" });
   });

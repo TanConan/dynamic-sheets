@@ -8,16 +8,8 @@ export {
   type UnaryOperator,
   walkExpression,
 } from "@/script/ast";
-export {
-  declarationChoiceKeys,
-  fixedValueOf,
-  NUMBER_CONTROL_DEFAULTS,
-  NUMBER_CONTROL_OPTIONS,
-  sourceLiteral,
-  type InlineControl,
-  type NumberControlOption,
-  type SelectChoice,
-} from "@/script/controls";
+export { declarationChoiceKeys, fixedValueOf, NUMBER_CONTROL_DEFAULTS, type InlineControl } from "@/script/controls";
+export { DISPLAYS, type Display, type DisplayKind } from "@/script/displays";
 export { failure, scriptError, scriptErrorKey, success, type Result, type ScriptError, type ScriptErrorCode, type ScriptErrorParams } from "@/script/errors";
 export { evaluateExpression, type Scope } from "@/script/evaluator";
 export { isReservedName, isValidIdentifier } from "@/script/identifiers";
@@ -37,5 +29,5 @@ export {
   type TemplateOptions,
   type TemplatePart,
 } from "@/script/template";
-export { formatValue, typeOf, type Value, type ValueType } from "@/script/values";
+export { formatValue, sourceLiteral, typeOf, type Value, type ValueType } from "@/script/values";
 export { evaluateVariables, type Evaluation, type Variable, type VariableDefinition, type VariableSource } from "@/script/variables";

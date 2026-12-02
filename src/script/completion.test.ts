@@ -1,11 +1,23 @@
 import { describe, expect, it } from "vitest";
 
 import { complete, type CompletionRequest, type CompletionVariable } from "@/script/completion";
+import type { Value } from "@/script/values";
 
 const variables: CompletionVariable[] = [
   { name: "quantity", detail: "2", options: [] },
   { name: "unit_price", detail: "25", options: [] },
   { name: "shipping", detail: "standard", options: ["standard", "express"] },
+  {
+    name: "sizes",
+    detail: "{…}",
+    options: [],
+    value: new Map<string, Value>([
+      ["small", "S"],
+      ["large", new Map([["fee", 2]])],
+      ["two words", 1],
+    ]),
+  },
+  { name: "size", detail: "small", options: ["small", "large"] },
 ];
 
 function at(sourceWithCaret: string, overrides: Partial<CompletionRequest> = {}) {
@@ -18,14 +30,20 @@ const labels = (completion: ReturnType<typeof complete>) => completion?.items.ma
 
 describe("complete", () => {
   it("offers the braces right after typing $ or @", () => {
-    expect(at("Total: $|", { typed: "$" })).toEqual({ from: 7, to: 8, items: [{ kind: "expression", label: "${…}", insert: "${}", caret: 2 }] });
-    expect(at("@|", { typed: "@" })?.items[0]).toMatchObject({ kind: "declaration", insert: "@{}" });
+    expect(at("Total: $|", { typed: "$" })).toEqual({ from: 7, to: 8, items: [{ kind: "expression", label: "${…}", insert: "${}", caret: 2, reopen: true }] });
+    expect(at("@|", { typed: "@" })?.items[0]).toEqual({ kind: "declaration", label: "@{…}", insert: "@{}", caret: 2 });
     expect(at("@|", { typed: "@" })?.items.slice(1)).toEqual([
       { kind: "checkbox", label: "@{… = true}", insert: "@{ = true}", caret: 2 },
       { kind: "number", label: "@{… = 0; min: 0, max: 10}", insert: "@{ = 0; min: 0, max: 10}", caret: 2 },
-      { kind: "select", label: '@{… = "a"; a, b}', insert: '@{ = "a"; a, b}', caret: 2 },
+      { kind: "choice", label: '@{… = "a"; options: {a, b}}', insert: '@{ = "a"; options: {a, b}}', caret: 2 },
     ]);
-    expect(labels(at("|", { explicit: true }))?.slice(0, 5)).toEqual(["${…}", "@{…}", "@{… = true}", "@{… = 0; min: 0, max: 10}", '@{… = "a"; a, b}']);
+    expect(labels(at("|", { explicit: true }))?.slice(0, 5)).toEqual([
+      "${…}",
+      "@{…}",
+      "@{… = true}",
+      "@{… = 0; min: 0, max: 10}",
+      '@{… = "a"; options: {a, b}}',
+    ]);
     expect(labels(at("|", { explicit: true, allowDeclarations: false }))?.slice(0, 2)).toEqual(["${…}", "quantity"]);
     expect(at("mail@|", { typed: "@", allowDeclarations: false })).toBeUndefined();
     expect(at("\\$|", { typed: "$" })).toBeUndefined();
@@ -37,6 +55,7 @@ describe("complete", () => {
     expect(labels(completion)).toEqual(["quantity"]);
     expect(labels(at("${pri|}", { typed: "i" }))).toEqual(["unit_price"]);
     expect(labels(at("${a|}", { typed: "a" }))).toEqual(["abs", "quantity", "max", "false"]);
+    expect(labels(at("${si|}", { typed: "i" }))).toEqual(["sizes", "size", "signed"]);
   });
 
   it("stays closed without a reason in automatic mode", () => {
@@ -47,7 +66,7 @@ describe("complete", () => {
 
   it("lists everything on explicit request and replaces the whole word", () => {
     const completion = at("${|}", { explicit: true });
-    expect(labels(completion)?.slice(0, 4)).toEqual(["quantity", "unit_price", "shipping", "floor"]);
+    expect(labels(completion)?.slice(0, 6)).toEqual(["quantity", "unit_price", "shipping", "sizes", "size", "floor"]);
     expect(labels(completion)).toContain("true");
     expect(at("${quan|tity}", { explicit: true })).toMatchObject({ from: 2, to: 10 });
   });
@@ -58,7 +77,7 @@ describe("complete", () => {
 
   it("wraps variables in braces when requested in plain text", () => {
     const completion = at("Price: |", { explicit: true });
-    expect(labels(completion)?.slice(0, 6)).toEqual(["${…}", "@{…}", "@{… = true}", "@{… = 0; min: 0, max: 10}", '@{… = "a"; a, b}', "quantity"]);
+    expect(labels(completion)?.slice(0, 6)).toEqual(["${…}", "@{…}", "@{… = true}", "@{… = 0; min: 0, max: 10}", '@{… = "a"; options: {a, b}}', "quantity"]);
     const word = at("Price: unit|", { explicit: true });
     expect(word).toMatchObject({ from: 7, to: 11, items: [{ label: "unit_price", insert: "${unit_price}", caret: 13 }] });
   });
@@ -93,33 +112,82 @@ describe("complete", () => {
     expect(labels(at("@{amount = -3; min: 0, |}", { typed: " " }))).toEqual(["max", "step", "buttons"]);
     expect(labels(at("@{amount = 3; min: 0, bu|}", { typed: "u" }))).toEqual(["buttons"]);
     expect(at("@{amount = 3; buttons |}", { typed: " " })).toBeUndefined();
-    expect(at('@{size = "a"; |}', { typed: " " })).toBeUndefined();
     expect(at("@{gift = true;|}", { typed: ";" })).toMatchObject({
       items: [
-        { kind: "checkboxOption", label: "circle", insert: "circle", caret: 6 },
+        { kind: "checkboxOption", label: "display", insert: "display: ", caret: 9, reopen: true },
         { kind: "checkboxOption", label: "checkmark", insert: "checkmark: false", caret: 16 },
       ],
     });
-    expect(labels(at("@{gift = false; circle, |}", { typed: " " }))).toEqual(["checkmark"]);
+    expect(labels(at('@{gift = false; display: "circle", |}', { typed: " " }))).toEqual(["checkmark"]);
+    expect(at('@{size = "a"; |}', { typed: " " })).toMatchObject({
+      items: [
+        { kind: "choiceOption", label: "display", insert: "display: ", reopen: true },
+        { kind: "choiceOption", label: "options", insert: "options: {}", caret: 10 },
+      ],
+    });
     expect(at("@{amount = other; |}", { typed: " " })).toBeUndefined();
   });
 
   it("suggests expressions for option values", () => {
     expect(labels(at("@{amount = 3; max: qu|}", { typed: "u" }))).toEqual(["quantity"]);
-    expect(labels(at('@{size = "a"; a: "A" + qu|}', { typed: "u" }))).toEqual(["quantity"]);
+    expect(labels(at('@{size = "a"; options: {a: "A" + qu|}}', { typed: "u" }))).toEqual(["quantity"]);
     expect(labels(at("@{amount = 3; max: max(1, qu|)}", { typed: "u" }))).toEqual(["quantity"]);
   });
 
   it("offers the option list right after a fixed value on request", () => {
-    expect(at("@{amount = 3|}", { explicit: true })).toEqual({ from: 12, to: 12, items: [{ kind: "optionList", label: "; …", insert: "; ", caret: 2 }] });
+    expect(at("@{amount = 3|}", { explicit: true })).toEqual({
+      from: 12,
+      to: 12,
+      items: [{ kind: "optionList", label: "; …", insert: "; ", caret: 2, reopen: true }],
+    });
     expect(at("@{gift = true|}", { explicit: true })).toMatchObject({ items: [{ kind: "optionList" }] });
     expect(labels(at('@{size = "m" |}', { explicit: true }))).toEqual(["; …"]);
     expect(labels(at("@{amount = qu|}", { explicit: true }))).toContain("quantity");
   });
 
   it("offers the keys of a selection inside its own value", () => {
-    expect(labels(at('@{size = "|"; small, medium: "M"}', { explicit: true }))).toEqual(["small", "medium"]);
-    expect(labels(at('@{size = "me|"; small, medium: "M"}', { typed: "e" }))).toEqual(["medium"]);
+    expect(labels(at('@{choice = "|"; options: {small, medium: "M"}}', { explicit: true }))).toEqual(["small", "medium"]);
+    expect(labels(at('@{choice = "me|"; options: {small, medium: "M"}}', { typed: "e" }))).toEqual(["medium"]);
+    expect(labels(at('@{size = "|"; options: sizes}', { explicit: true }))).toEqual(["small", "large"]);
+  });
+
+  it("offers the displays of the control after display:", () => {
+    expect(at('@{size = "a"; display: |, options: {a}}', { explicit: true })).toMatchObject({
+      from: 23,
+      to: 23,
+      items: [
+        { kind: "display", label: '"dropdown"', insert: '"dropdown"', caret: 10 },
+        { kind: "display", label: '"radio"' },
+        { kind: "display", label: '"segment"' },
+      ],
+    });
+    expect(labels(at("@{gift = true; display:|}", { typed: ":" }))).toEqual(['"square"', '"circle"']);
+    expect(labels(at("@{gift = true; display: ci|}", { typed: "i" }))).toEqual(['"circle"']);
+    expect(labels(at('@{size = "a"; display: "s|"}', { typed: "s" }))).toEqual(["segment"]);
+    expect(at('@{size = "a"; display: |}', { typed: "(" })).toBeUndefined();
+    expect(at("@{amount = 3; min: |}", { typed: " " })).toBeUndefined();
+  });
+
+  it("offers the keys of a map after a dot", () => {
+    expect(at("${sizes.|}", { typed: "." })).toEqual({
+      from: 8,
+      to: 8,
+      items: [
+        { kind: "key", label: "small", insert: "small", caret: 5 },
+        { kind: "key", label: "large", insert: "large", caret: 5 },
+      ],
+    });
+    expect(labels(at("${sizes.la|}", { typed: "a" }))).toEqual(["large"]);
+    expect(labels(at("${sizes.large.|}", { typed: "." }))).toEqual(["fee"]);
+    expect(at("${quantity.|}", { typed: "." })).toBeUndefined();
+    expect(at("${sizes.small.|}", { typed: "." })).toBeUndefined();
+  });
+
+  it("does not suggest names for the keys of a map literal", () => {
+    expect(at("${ {sm|} }", { typed: "m" })).toBeUndefined();
+    expect(at('@{size = "a"; options: {a, qu|}}', { typed: "u" })).toBeUndefined();
+    expect(labels(at("${ {a: qu|} }", { typed: "u" }))).toEqual(["quantity"]);
+    expect(labels(at("${ {a: max(1, qu|)} }", { typed: "u" }))).toEqual(["quantity"]);
   });
 
   it("treats the whole field as expression in expression mode", () => {

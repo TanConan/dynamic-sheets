@@ -1,0 +1,33 @@
+<script lang="ts" setup>
+import { computed } from "vue";
+import { useI18n } from "vue-i18n";
+
+import { displayIcons } from "@/components/sheet/element-icons";
+import ChoiceField from "@/components/ui/ChoiceField.vue";
+import type { ChoiceOption } from "@/components/ui/types";
+import type { DisplayElement, ElementPatch } from "@/model/elements";
+import { DISPLAYS, type Display } from "@/script";
+import { useSheetStore } from "@/stores/sheet-store";
+
+const props = defineProps<{
+  element: DisplayElement;
+}>();
+
+const { t } = useI18n();
+const sheetStore = useSheetStore();
+
+const display = computed({
+  get: (): Display => props.element.display,
+  set: (value: Display) => sheetStore.updateElement(props.element.id, { display: value } as ElementPatch),
+});
+
+const options = computed((): ChoiceOption<Display>[] => {
+  const kind = props.element.type;
+  const icons: Record<string, ChoiceOption<Display>["icon"]> = displayIcons[kind];
+  return (DISPLAYS[kind] as readonly Display[]).map((value) => ({ value, label: t(`displays.${kind}.${value}`), icon: icons[value] }));
+});
+</script>
+
+<template>
+  <ChoiceField v-model="display" :label="t('elementDialog.display')" :options="options" />
+</template>

@@ -1,7 +1,7 @@
 import type { Expression, Span } from "@/script/ast";
 import { builtins } from "@/script/builtins";
 import { capture, raise, type Result } from "@/script/errors";
-import { formatValue, typeOf, type Value } from "@/script/values";
+import { formatValue, isMapValue, typeOf, valuesEqual, type MapValue, type Value } from "@/script/values";
 
 export interface Scope {
   lookup(name: string): Result<Value> | undefined;
@@ -27,7 +27,21 @@ function evaluate(expression: Expression, scope: Scope): Value {
         : evaluate(expression.alternate, scope);
     case "call":
       return evaluateCall(expression, scope);
+    case "map":
+      return new Map(expression.entries.map((entry) => [entry.key, evaluate(entry.value, scope)]));
+    case "access":
+      return evaluateAccess(expression, scope);
   }
+}
+
+function evaluateAccess(expression: Extract<Expression, { kind: "access" }>, scope: Scope): Value {
+  const target = expectMap(evaluate(expression.target, scope), expression.target.span);
+  const key = evaluate(expression.key, scope);
+  if (typeof key !== "string") {
+    return raise("typeMismatch", { operator: "[]", expected: "string", actual: typeOf(key) }, expression.key.span);
+  }
+  const value = target.get(key);
+  return value === undefined ? raise("unknownKey", { key }, expression.key.span) : value;
 }
 
 function lookupVariable(name: string, span: Span, scope: Scope): Value {
@@ -64,9 +78,9 @@ function evaluateBinary(expression: BinaryExpression, scope: Scope): Value {
 
   switch (operator) {
     case "==":
-      return left === right;
+      return valuesEqual(left, right);
     case "!=":
-      return left !== right;
+      return !valuesEqual(left, right);
     case "+":
       if (typeof left === "string" || typeof right === "string") {
         return formatValue(left) + formatValue(right);
@@ -136,6 +150,13 @@ function evaluateCall(expression: Extract<Expression, { kind: "call" }>, scope: 
 function expectNumber(value: Value, operator: string, span: Span): number {
   if (typeof value !== "number") {
     return raise("typeMismatch", { operator, expected: "number", actual: typeOf(value) }, span);
+  }
+  return value;
+}
+
+function expectMap(value: Value, span: Span): MapValue {
+  if (!isMapValue(value)) {
+    return raise("expectedType", { expected: "map", actual: typeOf(value) }, span);
   }
   return value;
 }

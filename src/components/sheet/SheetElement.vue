@@ -6,9 +6,8 @@ import ElementErrorBadge from "@/components/sheet/ElementErrorBadge.vue";
 import ElementOverflowBadge from "@/components/sheet/ElementOverflowBadge.vue";
 import CheckboxElement from "@/components/sheet/elements/CheckboxElement.vue";
 import LabelElement from "@/components/sheet/elements/LabelElement.vue";
+import ChoiceElement from "@/components/sheet/elements/ChoiceElement.vue";
 import NumberElement from "@/components/sheet/elements/NumberElement.vue";
-import RadioGroupElement from "@/components/sheet/elements/RadioGroupElement.vue";
-import SelectElement from "@/components/sheet/elements/SelectElement.vue";
 import TextareaElement from "@/components/sheet/elements/TextareaElement.vue";
 import TextElement from "@/components/sheet/elements/TextElement.vue";
 import { useContentOverflow } from "@/composables/use-content-overflow";
@@ -96,8 +95,7 @@ function configure() {
       <TextareaElement v-else-if="element.type === 'textarea'" :element="element" />
       <NumberElement v-else-if="element.type === 'number'" :element="element" />
       <CheckboxElement v-else-if="element.type === 'checkbox'" :element="element" />
-      <SelectElement v-else-if="element.type === 'select'" :element="element" />
-      <RadioGroupElement v-else-if="element.type === 'radio-group'" :element="element" />
+      <ChoiceElement v-else-if="element.type === 'choice'" :element="element" />
     </div>
     <ElementErrorBadge v-if="errors.length > 0" :element-id="element.id" :count="errors.length" />
     <ElementOverflowBadge v-if="overflowing" />

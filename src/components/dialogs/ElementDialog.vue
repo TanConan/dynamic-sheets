@@ -3,12 +3,12 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import CheckboxLookSettings from "@/components/dialogs/element/CheckboxLookSettings.vue";
+import ChoiceLookSettings from "@/components/dialogs/element/ChoiceLookSettings.vue";
 import ElementProblems from "@/components/dialogs/element/ElementProblems.vue";
 import LayoutSettings from "@/components/dialogs/element/LayoutSettings.vue";
 import NameField from "@/components/dialogs/element/NameField.vue";
 import NumberRangeSettings from "@/components/dialogs/element/NumberRangeSettings.vue";
 import OptionsEditor from "@/components/dialogs/element/OptionsEditor.vue";
-import OrientationField from "@/components/dialogs/element/OrientationField.vue";
 import TextContentSettings from "@/components/dialogs/element/TextContentSettings.vue";
 import TextStyleSettings from "@/components/dialogs/element/TextStyleSettings.vue";
 import AppButton from "@/components/ui/AppButton.vue";
@@ -62,11 +62,11 @@ function remove() {
         <NameField :element="element" />
         <NumberRangeSettings v-if="element.type === 'number'" :element="element" />
         <CheckboxLookSettings v-if="element.type === 'checkbox'" :element="element" />
+        <ChoiceLookSettings v-if="element.type === 'choice'" :element="element" />
       </FieldGroup>
 
-      <FieldGroup v-if="element.type === 'select' || element.type === 'radio-group'" :legend="t('elementDialog.options')">
+      <FieldGroup v-if="element.type === 'choice'" :legend="t('elementDialog.options')">
         <OptionsEditor :element="element" />
-        <OrientationField v-if="element.type === 'radio-group'" :element="element" />
       </FieldGroup>
 
       <FieldGroup v-if="'style' in element" :legend="t('elementDialog.textStyle')" :columns="2">

@@ -448,8 +448,7 @@ function renameInLayout(element: SheetElement, rename: Rename) {
       element.max = renameInExpressionField(element.max, rename);
       element.step = renameInExpressionField(element.step, rename);
       break;
-    case "select":
-    case "radio-group":
+    case "choice":
       for (const option of element.options) {
         option.label = renameInTemplate(option.label, { allowDeclarations: false }, rename);
       }

@@ -15,7 +15,15 @@ export type Expression =
   | { kind: "unary"; operator: UnaryOperator; operand: Expression; span: Span }
   | { kind: "binary"; operator: BinaryOperator; left: Expression; right: Expression; span: Span }
   | { kind: "conditional"; condition: Expression; consequent: Expression; alternate: Expression; span: Span }
-  | { kind: "call"; name: string; arguments: Expression[]; span: Span };
+  | { kind: "call"; name: string; arguments: Expression[]; span: Span }
+  | { kind: "map"; entries: MapEntry[]; span: Span }
+  | { kind: "access"; target: Expression; key: Expression; span: Span };
+
+export interface MapEntry {
+  key: string;
+  keySpan: Span;
+  value: Expression;
+}
 
 export interface DeclarationOption {
   name: string;
@@ -61,5 +69,9 @@ function childrenOf(expression: Expression): Expression[] {
       return [expression.condition, expression.consequent, expression.alternate];
     case "call":
       return expression.arguments;
+    case "map":
+      return expression.entries.map((entry) => entry.value);
+    case "access":
+      return [expression.target, expression.key];
   }
 }

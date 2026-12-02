@@ -50,10 +50,10 @@ export function createDemoSheet(): Sheet {
   });
   add(firstPage, "label", { x: 2, y: 10, w: 11, h: 2, content: "Unit price (EUR)", for: unitPrice.id, style: style(11) });
 
-  const member = add(firstPage, "checkbox", { x: 14, y: 13, w: 2, h: 2, name: "member", appearance: "circle" });
+  const member = add(firstPage, "checkbox", { x: 14, y: 13, w: 2, h: 2, name: "member", display: "circle" });
   add(firstPage, "label", { x: 2, y: 13, w: 11, h: 2, content: "Member (-10%)", for: member.id, style: style(11) });
 
-  const shipping = add(firstPage, "select", {
+  const shipping = add(firstPage, "choice", {
     x: 14,
     y: 16,
     w: 14,
@@ -64,12 +64,13 @@ export function createDemoSheet(): Sheet {
   });
   add(firstPage, "label", { x: 2, y: 16, w: 11, h: 2, content: "Shipping", for: shipping.id, style: style(11) });
 
-  const payment = add(firstPage, "radio-group", {
+  const payment = add(firstPage, "choice", {
     x: 14,
     y: 19,
-    w: 26,
+    w: 18,
     h: 2,
     name: "payment",
+    display: "segment",
     orientation: "horizontal",
     options: [createOption("invoice", "Invoice"), createOption("card", "Card"), createOption("cash", "Cash")],
     style: style(11),
@@ -89,8 +90,9 @@ export function createDemoSheet(): Sheet {
       "Discount: ${member ? signed(-quantity * unit_price * 0.1) : 0} EUR",
       'Shipping: ${free_shipping ? 0 : shipping == "express" ? 15 : 5} EUR',
       'Gift wrap: ${gift ? ribbon + " ribbon, " + gift_wrap + " EUR" : "none"}',
+      "Greeting card: ${card_fee[card]} EUR",
       "Candles: ${candles} × 2 EUR",
-      'Total: ${quantity * unit_price * (member ? 0.9 : 1) + (free_shipping ? 0 : shipping == "express" ? 15 : 5) + gift_wrap + candles * 2} EUR',
+      'Total: ${quantity * unit_price * (member ? 0.9 : 1) + (free_shipping ? 0 : shipping == "express" ? 15 : 5) + gift_wrap + card_fee[card] + candles * 2} EUR',
       'Paid by ${payment == "card" ? "card" : payment}.',
     ].join("\n"),
     style: style(12),
@@ -104,7 +106,9 @@ export function createDemoSheet(): Sheet {
   sheet.values[unitPrice.id] = 25;
   sheet.values[notes.id] = [
     "Wrap as a gift: @{gift = true} (@{gift_wrap = gift ? 3 : 0} EUR)",
-    'Ribbon: @{ribbon = "red"; red: "Red", gold: "Gold", silver: "Silver"}',
+    'Ribbon: @{ribbon = "red"; display: "radio", options: {red: "Red", gold: "Gold", silver: "Silver"}}',
+    "Card prices: @{card_fee = {none: 0, small: 1, large: 2}}",
+    'Greeting card: @{card = "none"; display: "segment", options: {none: "None", small: "Small", large: "Large (" + card_fee.large + " EUR)"}}',
     "Candles: @{candles = 2; min: 0, max: 10, buttons}",
     "Free shipping from 100 EUR: @{free_shipping = quantity * unit_price >= 100}",
     "Deliver after 5 pm.",

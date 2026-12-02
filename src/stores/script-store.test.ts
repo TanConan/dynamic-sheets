@@ -82,12 +82,12 @@ describe("script store", () => {
     const textual = add("number", { name: "textual", max: '"many"' });
 
     expect(script.rangeOf(inverted.id)).toMatchObject({ ok: false, error: { code: "maxBelowMin", params: { min: "10" } } });
-    expect(script.rangeOf(textual.id)).toMatchObject({ ok: false, error: { code: "expectedNumber", params: { actual: "string" } } });
+    expect(script.rangeOf(textual.id)).toMatchObject({ ok: false, error: { code: "expectedType", params: { expected: "number", actual: "string" } } });
   });
 
   it("falls back to the first option when the stored key no longer exists", () => {
     const { sheet, script, add } = setup();
-    const size = add("select", {
+    const size = add("choice", {
       name: "size",
       options: [createOption("small", "Small"), createOption("large", "Large (${2 * 2} kg)")],
     });
@@ -128,7 +128,7 @@ describe("script store", () => {
     const { sheet, script, add } = setup();
     const amount = add("number", { name: "amount", min: "unknown", max: "5", step: "0" });
     const total = add("text");
-    const choice = add("select", { name: "choice" });
+    const choice = add("choice", { name: "choice" });
     sheet.updateElement(total.id, { content: "Sum: ${amount +}" });
     sheet.updateElement(choice.id, {
       options: [createOption("a", "A"), createOption("b", "${missing}")],
@@ -143,5 +143,25 @@ describe("script store", () => {
     expect(script.fieldErrorsOf(amount.id)).toMatchObject({ min: [], max: [{ code: "maxBelowMin" }], step: [] });
     expect(script.fieldErrorsOf(total.id).content.map((error) => error.code)).toEqual(["unexpectedEnd"]);
     expect(script.fieldErrorsOf(choice.id).optionLabels.map((errors) => errors.map((error) => error.code))).toEqual([[], ["unknownVariable"]]);
+  });
+
+  it("lists the keys of inline selections, also when their options come from a variable", () => {
+    const { sheet, script, add } = setup();
+    const notes = add("textarea");
+    sheet.setValue(notes.id, '@{sizes = {s: "Small", m: "Medium"}} @{size = "m"; display: "segment", options: sizes} @{color = "red"; options: {red, blue}}');
+
+    expect(script.choiceKeysOf("size")).toEqual(["s", "m"]);
+    expect(script.choiceKeysOf("color")).toEqual(["red", "blue"]);
+    expect(script.choiceKeysOf("sizes")).toEqual([]);
+    expect(script.contentOf(notes.id).find((part) => part.kind === "value" && part.control?.kind === "choice")).toMatchObject({
+      control: {
+        name: "size",
+        display: "segment",
+        choices: [
+          { key: "s", label: "Small" },
+          { key: "m", label: "Medium" },
+        ],
+      },
+    });
   });
 });

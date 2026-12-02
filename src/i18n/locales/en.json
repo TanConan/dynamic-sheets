@@ -41,8 +41,7 @@
       "textarea": "Textarea",
       "number": "Number",
       "checkbox": "Checkbox",
-      "select": "Dropdown",
-      "radio-group": "Radio group"
+      "choice": "Choice"
     },
     "groups": {
       "static": "Static",
@@ -79,9 +78,7 @@
     "max": "Maximum",
     "step": "Step",
     "rangeHint": "A number or an expression, for example {plain} or {wrapped}.",
-    "appearance": "Appearance",
-    "square": "Square",
-    "circle": "Circle",
+    "display": "Display",
     "checkmark": "Show a checkmark",
     "options": "Options",
     "noOptions": "No options yet.",
@@ -109,6 +106,17 @@
     "height": "Height",
     "cells": "cells",
     "stepButtons": "Show − and + buttons"
+  },
+  "displays": {
+    "checkbox": {
+      "square": "Square",
+      "circle": "Circle"
+    },
+    "choice": {
+      "dropdown": "Dropdown",
+      "radio": "Radio",
+      "segment": "Segment"
+    }
   },
   "sheetSettings": {
     "title": "Sheet settings",
@@ -178,13 +186,17 @@
       "tooFewArguments": "Too few arguments for {name}, expected at least {minimum}",
       "typeMismatch": "\"{operator}\" expects a {expected} but got a {actual}",
       "invalidArgumentType": "{name} expects a {expected} but got a {actual}",
-      "expectedNumber": "Expected a number but got a {actual}",
-      "expectedBoolean": "Expected true or false but got a {actual}",
+      "expectedType": "Expected a {expected} but got a {actual}",
+      "duplicateKey": "The key \"{key}\" is listed more than once",
+      "unknownKey": "There is no key \"{key}\"",
       "optionsNeedFixedValue": "Options need a fixed value like 3 or \"a\"",
       "unknownOption": "Unknown option \"{name}\" – use {options}",
       "duplicateOption": "\"{name}\" is listed more than once",
       "optionNeedsValue": "The option \"{name}\" needs a value, e.g. {name}: 10",
       "notAnOption": "\"{value}\" is not one of the options",
+      "optionsRequired": "A selection needs its options, e.g. options: {'{'}a, b{'}'}",
+      "noOptions": "A selection needs at least one option",
+      "invalidDisplay": "display must be one of {displays}",
       "maxBelowMin": "The maximum must not be below the minimum ({min})",
       "stepNotPositive": "The step must be greater than 0",
       "divisionByZero": "Division by zero",
@@ -228,14 +240,17 @@
       "declaration": "Declaration",
       "checkbox": "Checkbox",
       "number": "Number with options",
-      "select": "Selection",
+      "choice": "Choice",
       "optionList": "Options",
       "numberOption": "Number option",
       "checkboxOption": "Checkbox option",
+      "choiceOption": "Choice option",
+      "display": "Display",
       "variable": "Variable",
       "function": "Function",
       "boolean": "Boolean",
-      "option": "Option"
+      "option": "Option",
+      "key": "Key"
     }
   },
   "discardDialog": {

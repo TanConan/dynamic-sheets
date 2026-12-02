@@ -188,7 +188,7 @@ Armor: @{"light"; options: {light, medium, heavy}}
 
 Decided:
 
-- All three kinds exist without a name: checkbox, number and selection, with the same options as named inline controls (spec 3.10; selections with the syntax of section 9.2).
+- All three kinds exist without a name: checkbox, number and selection, with the same options as named inline controls (spec 3.10, including `display` and the `options` map).
 - Only **literal values** (`true`, `3`, `"a"`) can be anonymous. `@{x}` and `@{a + 1}` stay errors; the message points to `${…}` and `@{name = …}`.
 - Anonymous values are **local**: they declare no variable and cannot be read, counted or written by functions from anywhere else. Whoever needs that gives them a name.
 - Completion offers **both forms**: e.g. "Checkbox" as `@{true}` and "Named checkbox" as `@{… = true}`, likewise for number and selection.
@@ -196,55 +196,6 @@ Decided:
 Open:
 
 - The exact wording of the error for `@{x}`.
-
-## 9. Choice element
-
-### 9.1 Merging select and radio group
-
-- `select` and `radio-group` become **one element type** `choice`. How it is shown is its `display`:
-  - `dropdown` (today's `select`, the default for new elements),
-  - `radio` (today's `radio-group`, with its orientation),
-  - `segment` (new: a segmented control on the sheet, like the app's `SegmentedControl`).
-- **`display` is the general name** for how an element is shown. Other elements get it the same way later (e.g. the number element gets further displays besides today's dropdown).
-- Value and variable stay the same: the key of the chosen option (spec 3.6).
-- Only `radio` has an orientation. A segment is always horizontal. Switching the display keeps the stored orientation.
-- A choice can be labeled in every display. Clicking the label focuses the chosen option (the first one when none is chosen).
-- **Segment on the sheet:** segments of equal width fill the element; the chosen one is filled with the palette's `primary`, the others have the thin sheet control frame. A label that does not fit is truncated with an ellipsis (no wrapping, no scrolling).
-- **Configuration dialog:** `display` is a segmented control with icons and labels (Dropdown | Radio | Segment), like today's orientation field; the orientation is shown only for `radio`.
-- **New element:** one "Choice" entry in the add menu, display `dropdown`, default name `choice_1`, size 8×2. Switching the display does not change the size.
-- No migration (see CLAUDE.md): old files with `select`/`radio-group` and old clipboard contents become invalid.
-
-### 9.2 Inline selections with an options map
-
-Inline selections get the same three displays. Their options move into a required `options` map, the display is chosen with `display`:
-
-```
-@{size = "m"; display: "segment", options: {s: "Small", m, l: "Large (" + fee + " EUR)"}}
-```
-
-- `options` is **required**. An entry is `key: expression` (the label) or `key` alone, which uses the key as label.
-- `display` is optional, default `dropdown`. Its value is a fixed string (`"dropdown"`, `"radio"`, `"segment"`), not an expression; another value is a syntax error that lists the allowed ones. Completion offers them after `display:`.
-- Inline radios and segments are always horizontal (they sit in running text); an inline segment is as wide as its content.
-- A text value with options but without `options` is a syntax error ("options required"); so are `@{x = "a";}` and an empty `options: {}`. An `options` expression that evaluates to an empty map (`options: empty`) is an evaluation error ("no options"); like other evaluation errors of inline controls, the value is then rendered as plain text.
-- **Completion:** the ready-made selection in the `@` list becomes `@{… = "a"; options: {a, b}}`. After the `;` of a text declaration it offers `display:` and `options:`, after `display:` the three displays.
-- **Breaking change:** the current form `@{x = "a"; a, b: "Label"}` is no longer valid. No migration (see CLAUDE.md).
-
-### 9.3 Map values
-
-- `map` is a new **value type** (spec 3.2), written as a literal `{key: expression, …}`. It is a general expression, not only syntax of `options`, so later features can use it too. There is no array literal; it can come later when something needs it (loops, picking from a list).
-- **Keys** are identifiers or strings in double quotes, never numbers (`"1"` works). A key listed twice is a syntax error. A trailing comma is allowed. Maps keep the order of their entries (dropdowns list options in that order).
-- **Shorthand:** `{m}` means `{m: "m"}` – the key as a string, not the value of a variable `m` (unlike JavaScript).
-- **Access:** `sizes.s` and `sizes[key]` with any expression that results in a string. A missing key is a regular script error (`unknownKey`, like table lookups in section 7).
-- **Rendering:** like the literal, e.g. `{s: "Small", m: "m"}` – a map declared in a textarea (`@{sizes = {…}}`) is no error, and the Variables dialog shows its content. `+` with a string concatenates this rendering, like for every other value.
-- **Equality:** `==`/`!=` compare structurally: same keys and equal values, regardless of the order. Other operators do not accept maps.
-- **`options` takes any expression with a map result** (e.g. `options: sizes`); another type is an evaluation error. The labels are the rendered values of the entries. Completion of the keys (after `==`/`!=` and inside the value) uses the evaluated map.
-- **Completion:** after `sizes.` the keys of the evaluated map are offered.
-
-### 9.4 `display` for checkboxes
-
-- The checkbox's `appearance` becomes `display` (`square` | `circle`), so every element uses the same name.
-- Inline checkboxes: `display: "circle"` replaces the switch `circle`; `checkmark` stays a separate option. Completion offers `display:` and `checkmark:` after the `;`, and `"square"` and `"circle"` after `display:`.
-- The configuration dialog's appearance field becomes the `display` field.
 
 ## 10. Visibility and groups
 
@@ -441,9 +392,9 @@ A number can be shown as a progress bar instead of a dropdown – e.g. hit point
 
 Decided:
 
-- Number elements and inline number controls get a **display**, like the choice element (section 9): `dropdown` (today's behavior, the default) and `progress`.
+- Number elements and inline number controls get a **display**, like the choice element (spec 4.2): `dropdown` (today's behavior, the default) and `progress`.
   - Element: a setting in the configuration dialog, next to the range fields.
-  - Element and inline use the same name `display` as the choice element (section 9): `@{hp = 7; display: "progress", max: 20}`.
+  - Element and inline use the same name `display` as the choice element (spec 3.10): `@{hp = 7; display: "progress", max: 20}`.
 - The bar is a native `<input type="range">`, styled as a plain filled bar **without a visible thumb**. Dragging changes the value, tapping a position jumps there, arrow keys step; the value snaps to `step` within `min`…`max`. The fill shows the value relative to `min`…`max`.
 - The bar shows **no number**. Whoever wants to see the value writes `${hp}` next to it.
 - **Orientation:** horizontal or vertical (filled from the bottom), a setting of the element. Inline bars are always horizontal.

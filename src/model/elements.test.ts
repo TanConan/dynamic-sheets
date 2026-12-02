@@ -12,7 +12,7 @@ describe("createElement", () => {
 
   it("gives input elements a unique default name", () => {
     expect(createElement("number", { x: 0, y: 0 }, ["number_1", "number_2"]).name).toBe("number_3");
-    expect(createElement("radio-group", { x: 0, y: 0 }).name).toBe("choice_1");
+    expect(createElement("choice", { x: 0, y: 0 }).name).toBe("choice_1");
   });
 
   it("leaves textareas without a variable name", () => {

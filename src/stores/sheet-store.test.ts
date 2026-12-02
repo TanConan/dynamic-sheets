@@ -229,13 +229,13 @@ describe("sheet store", () => {
 
   it("gives duplicated options new ids", () => {
     const store = useSheetStore();
-    const select = store.addElement(firstPageId(store), "select", { x: 0, y: 0 });
+    const select = store.addElement(firstPageId(store), "choice", { x: 0, y: 0 });
     store.updateElement(select?.id ?? "", { options: [createOption("a", "A"), createOption("b", "B")] });
 
     const [copyId] = store.duplicateElements([select?.id ?? ""]);
     const original = store.findElement(select?.id ?? "");
     const copy = store.findElement(copyId ?? "");
-    if (original?.type !== "select" || copy?.type !== "select") {
+    if (original?.type !== "choice" || copy?.type !== "choice") {
       throw new Error("Select was not duplicated");
     }
 
@@ -274,11 +274,11 @@ describe("sheet store", () => {
 
   it("manages options and forgets the stored value of a removed option", () => {
     const store = useSheetStore();
-    const select = store.addElement(firstPageId(store), "select", { x: 0, y: 0 });
+    const select = store.addElement(firstPageId(store), "choice", { x: 0, y: 0 });
     const id = select?.id ?? "";
     store.addOption(id, "First");
     store.addOption(id, "Second");
-    const options = () => (store.findElement(id) as ElementOfType<"select">).options;
+    const options = () => (store.findElement(id) as ElementOfType<"choice">).options;
     const [first, second] = options();
     expect(options().map((option) => option.key)).toEqual(["option_1", "option_2"]);
 
@@ -302,7 +302,7 @@ describe("sheet store", () => {
     const pageId = firstPageId(store);
     const label = store.addElement(pageId, "label", { x: 0, y: 0 });
     const number = store.addElement(pageId, "number", { x: 0, y: 5 });
-    const select = store.addElement(pageId, "select", { x: 0, y: 10 });
+    const select = store.addElement(pageId, "choice", { x: 0, y: 10 });
     const notes = store.addElement(pageId, "textarea", { x: 0, y: 15 });
     store.updateElement(label?.id ?? "", { content: "Level ${level}" });
     store.updateElement(number?.id ?? "", { min: "level", max: "${level * 2}", step: "1" });

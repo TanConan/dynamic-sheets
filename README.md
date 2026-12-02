@@ -21,12 +21,12 @@ Work happens in phases: one phase is finished before the next one starts. When a
 | 5 | Design mode and sheet settings (page size, grid cell size, pages) | [5](docs/spec.md#5-layout), [6](docs/spec.md#6-editor-ux) |
 | 6 | History and clipboard | [6.6](docs/spec.md#66-undoredo), [6.7](docs/spec.md#67-clipboard-and-shortcuts) |
 | 7 | Local persistence (draft, browser, disk, recent, autosave) | [8](docs/spec.md#8-persistence) |
+| 8 | Choice element (dropdown, radio, segment), `display` for elements and inline controls, map values | [3.2](docs/spec.md#32-values-and-types), [3.10](docs/spec.md#310-inline-controls), [4.2](docs/spec.md#42-element-types) |
 
 ### Next
 
 | Phase | Scope | Todo |
 |---|---|---|
-| 8 | Choice element (dropdown, radio, segment) and the inline options map | [9](docs/todo.md#9-choice-element) |
 | 9 | Progress bar display for numbers (element and inline) | [20](docs/todo.md#20-progress-bar-for-numbers) |
 | 10 | Resources tab with the Variables tab (replaces the Variables dialog) | [1](docs/todo.md#1-resources-tab) |
 | 11 | Colors tab; the palette becomes part of it | [3](docs/todo.md#3-colors) |

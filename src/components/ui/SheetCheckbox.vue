@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { useForwardedAttrs } from "@/composables/use-forwarded-attrs";
+import type { Display } from "@/script";
 import IconCheck from "~icons/lucide/check";
 
 defineOptions({ inheritAttrs: false });
@@ -7,11 +8,11 @@ defineOptions({ inheritAttrs: false });
 withDefaults(
   defineProps<{
     checked: boolean;
-    shape?: "square" | "circle";
+    display?: Display<"checkbox">;
     checkmark?: boolean;
     disabled?: boolean;
   }>(),
-  { shape: "square", checkmark: true, disabled: false },
+  { display: "square", checkmark: true, disabled: false },
 );
 
 const emit = defineEmits<{
@@ -26,7 +27,7 @@ function toggle(event: Event) {
 </script>
 
 <template>
-  <span class="sheet-checkbox" :class="[`sheet-checkbox--${shape}`, { 'sheet-checkbox--checkmark': checkmark }, rootClass]" :style="rootStyle">
+  <span class="sheet-checkbox" :class="[`sheet-checkbox--${display}`, { 'sheet-checkbox--checkmark': checkmark }, rootClass]" :style="rootStyle">
     <input v-bind="controlAttrs" type="checkbox" class="sheet-checkbox__input" :checked="checked" :disabled="disabled" @change="toggle" />
     <IconCheck v-if="checkmark" class="sheet-checkbox__checkmark" aria-hidden="true" />
   </span>

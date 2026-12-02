@@ -17,6 +17,10 @@ function print(expression: Expression): string {
       return `(${print(expression.condition)} ? ${print(expression.consequent)} : ${print(expression.alternate)})`;
     case "call":
       return `${expression.name}(${expression.arguments.map(print).join(", ")})`;
+    case "map":
+      return `{${expression.entries.map((entry) => `${entry.key}: ${print(entry.value)}`).join(", ")}}`;
+    case "access":
+      return `${print(expression.target)}[${print(expression.key)}]`;
   }
 }
 
@@ -52,6 +56,14 @@ describe("parseExpression", () => {
     ["floor((price - 10) / 3)", "floor(((price - 10) / 3))"],
     ['max(1, a, "x")', 'max(1, a, "x")'],
     ["now()", "now()"],
+    ["{}", "{}"],
+    ['{s: "Small", m, "two words": 1 + 2,}', '{s: "Small", m: "m", two words: (1 + 2)}'],
+    ["{a: {b: x}}", "{a: {b: x}}"],
+    ["sizes.s", 'sizes["s"]'],
+    ["sizes[key].label", 'sizes[key]["label"]'],
+    ["-a.b * 2", '((-a["b"]) * 2)'],
+    ["{a: 1}.a == 1", '({a: 1}["a"] == 1)'],
+    ["floor(x).y", 'floor(x)["y"]'],
   ])("parses %s", (source, expected) => {
     expect(parsed(source)).toBe(expected);
   });
@@ -70,8 +82,30 @@ describe("parseExpression", () => {
     ["* 2", "unexpectedToken"],
     ["floor(1,)", "unexpectedToken"],
     ["a = 1", "unexpectedToken"],
+    ["{a b}", "unexpectedToken"],
+    ["{1: 2}", "unexpectedToken"],
+    ["{true}", "unexpectedToken"],
+    ["{a: 1", "unexpectedEnd"],
+    ["{,}", "unexpectedToken"],
+    ["a.", "unexpectedEnd"],
+    ["a.1", "unexpectedToken"],
+    ['a."b"', "unexpectedToken"],
+    ["a[1", "unexpectedEnd"],
   ])("rejects %j with %s", (source, code) => {
     expect(parseError(source).code).toBe(code);
+  });
+
+  it("rejects a key listed twice in a map, also when quoted", () => {
+    expect(parseError('{a: 1, "a": 2}')).toMatchObject({ code: "duplicateKey", params: { key: "a" }, span: { start: 7, end: 10 } });
+  });
+
+  it("gives shorthand entries the key as a string at the position of the key", () => {
+    const result = parseExpression("{ m }");
+    expect(result.ok && result.value).toMatchObject({
+      kind: "map",
+      span: { start: 0, end: 5 },
+      entries: [{ key: "m", keySpan: { start: 2, end: 3 }, value: { kind: "literal", value: "m", span: { start: 2, end: 3 } } }],
+    });
   });
 
   it("points at the unexpected token", () => {
@@ -128,6 +162,14 @@ describe("parseDeclaration", () => {
   it("parses conditional option values up to the next comma", () => {
     const result = parseDeclaration("amount = 3; max: big ? 10 : 5, step: 1");
     expect(result.ok && result.value.options?.map((option) => option.name)).toEqual(["max", "step"]);
+  });
+
+  it("parses a map as the value of an option", () => {
+    const result = parseDeclaration('size = "m"; display: "segment", options: {s: "Small", m}');
+    expect(result.ok && result.value.options?.map((option) => [option.name, option.value === undefined ? undefined : print(option.value)])).toEqual([
+      ["display", '"segment"'],
+      ["options", '{s: "Small", m: "m"}'],
+    ]);
   });
 
   it("rejects options that are no names", () => {

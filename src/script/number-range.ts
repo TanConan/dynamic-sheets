@@ -53,7 +53,7 @@ export function evaluateNumber(parsed: Result<Expression>, scope: Scope): Result
     return result;
   }
   if (typeof result.value !== "number") {
-    return failure(scriptError("expectedNumber", { actual: typeOf(result.value) }, parsed.value.span));
+    return failure(scriptError("expectedType", { expected: "number", actual: typeOf(result.value) }, parsed.value.span));
   }
   return success(result.value);
 }

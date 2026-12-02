@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { uniqueName } from "@/model/names";
+import { DEFAULT_DISPLAYS, DISPLAYS, type DisplayKind } from "@/script/displays";
 
 const cellIndexSchema = z.int().nonnegative();
 const cellCountSchema = z.int().positive();
@@ -60,21 +61,15 @@ export const numberElementSchema = baseElementSchema.extend({
 export const checkboxElementSchema = baseElementSchema.extend({
   type: z.literal("checkbox"),
   name: z.string(),
-  appearance: z.enum(["square", "circle"]),
+  display: z.enum(DISPLAYS.checkbox),
   checkmark: z.boolean(),
 });
 
-export const selectElementSchema = baseElementSchema.extend({
-  type: z.literal("select"),
+export const choiceElementSchema = baseElementSchema.extend({
+  type: z.literal("choice"),
   name: z.string(),
   options: optionsSchema,
-  style: textStyleSchema,
-});
-
-export const radioGroupElementSchema = baseElementSchema.extend({
-  type: z.literal("radio-group"),
-  name: z.string(),
-  options: optionsSchema,
+  display: z.enum(DISPLAYS.choice),
   orientation: z.enum(["horizontal", "vertical"]),
   style: textStyleSchema,
 });
@@ -85,8 +80,7 @@ export const elementSchema = z.discriminatedUnion("type", [
   textareaElementSchema,
   numberElementSchema,
   checkboxElementSchema,
-  selectElementSchema,
-  radioGroupElementSchema,
+  choiceElementSchema,
 ]);
 
 export type TextStyle = z.infer<typeof textStyleSchema>;
@@ -96,15 +90,16 @@ export type ElementType = SheetElement["type"];
 export type ElementOfType<Type extends ElementType> = Extract<SheetElement, { type: Type }>;
 export type NamedElement = Extract<SheetElement, { name: string }>;
 export type ElementPatch = Partial<SheetElement extends infer Element ? (Element extends SheetElement ? Omit<Element, "id" | "type"> : never) : never>;
-export type ChoiceElement = ElementOfType<"select" | "radio-group">;
+export type ChoiceElement = ElementOfType<"choice">;
+export type DisplayElement = Extract<SheetElement, { type: DisplayKind }>;
 export type OptionKeyProblem = "required" | "duplicate";
-export type InputElement = ElementOfType<"number" | "checkbox" | "select" | "radio-group">;
+export type InputElement = ElementOfType<"number" | "checkbox" | "choice">;
 
-export const elementTypes = ["text", "label", "textarea", "number", "checkbox", "select", "radio-group"] as const satisfies readonly ElementType[];
+export const elementTypes = ["text", "label", "textarea", "number", "checkbox", "choice"] as const satisfies readonly ElementType[];
 
 export const elementTypeGroups = [
   { kind: "static", types: ["text", "label"] },
-  { kind: "fillable", types: ["textarea", "number", "checkbox", "select", "radio-group"] },
+  { kind: "fillable", types: ["textarea", "number", "checkbox", "choice"] },
 ] as const satisfies readonly { kind: string; types: readonly ElementType[] }[];
 
 export const defaultElementSizes: Record<ElementType, { w: number; h: number }> = {
@@ -113,18 +108,16 @@ export const defaultElementSizes: Record<ElementType, { w: number; h: number }> 
   textarea: { w: 12, h: 8 },
   number: { w: 3, h: 2 },
   checkbox: { w: 1, h: 1 },
-  select: { w: 8, h: 2 },
-  "radio-group": { w: 8, h: 4 },
+  choice: { w: 8, h: 2 },
 };
 
 const defaultNameBases: Partial<Record<ElementType, string>> = {
   number: "number",
   checkbox: "checkbox",
-  select: "select",
-  "radio-group": "choice",
+  choice: "choice",
 };
 
-export const labelableTypes = ["textarea", "number", "checkbox", "select"] as const satisfies readonly ElementType[];
+export const labelableTypes = ["textarea", "number", "checkbox", "choice"] as const satisfies readonly ElementType[];
 
 export function isLabelable(element: SheetElement) {
   return (labelableTypes as readonly ElementType[]).includes(element.type);
@@ -139,7 +132,7 @@ export function isNameOptional(element: NamedElement) {
 }
 
 export function isChoiceElement(element: SheetElement): element is ChoiceElement {
-  return element.type === "select" || element.type === "radio-group";
+  return element.type === "choice";
 }
 
 export function optionKeyProblem(options: readonly Option[], optionId: string, key: string): OptionKeyProblem | undefined {
@@ -193,9 +186,8 @@ export function createElement<Type extends ElementType>(
       stepButtons: false,
       style: { ...defaultTextStyle(), textAlign: "center" },
     }),
-    checkbox: () => ({ ...base, type: "checkbox", name, appearance: "square", checkmark: true }),
-    select: () => ({ ...base, type: "select", name, options: [], style: defaultTextStyle() }),
-    "radio-group": () => ({ ...base, type: "radio-group", name, options: [], orientation: "vertical", style: defaultTextStyle() }),
+    checkbox: () => ({ ...base, type: "checkbox", name, display: DEFAULT_DISPLAYS.checkbox, checkmark: true }),
+    choice: () => ({ ...base, type: "choice", name, options: [], display: DEFAULT_DISPLAYS.choice, orientation: "vertical", style: defaultTextStyle() }),
   };
 
   return elements[type]() as ElementOfType<Type>;

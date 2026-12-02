@@ -1,0 +1,155 @@
+<script lang="ts" setup>
+import { useId } from "vue";
+
+import ListboxSelect, { type ListboxOption } from "@/components/ui/ListboxSelect.vue";
+import { useForwardedAttrs } from "@/composables/use-forwarded-attrs";
+import type { Display } from "@/script";
+
+defineOptions({ inheritAttrs: false });
+
+withDefaults(
+  defineProps<{
+    value: string;
+    options: readonly ListboxOption[];
+    display: Display<"choice">;
+    orientation?: "horizontal" | "vertical";
+    label?: string;
+  }>(),
+  { orientation: "horizontal", label: undefined },
+);
+
+const emit = defineEmits<{
+  change: [key: string];
+}>();
+
+const { rootClass, rootStyle, controlAttrs } = useForwardedAttrs();
+const name = useId();
+</script>
+
+<template>
+  <ListboxSelect
+    v-if="display === 'dropdown'"
+    v-bind="controlAttrs"
+    class="sheet-choice sheet-choice--dropdown"
+    :class="rootClass"
+    :style="rootStyle"
+    variant="sheet"
+    :model-value="value"
+    :options="options"
+    :disabled="options.length === 0"
+    :aria-label="label"
+    @update:model-value="emit('change', $event)"
+  />
+  <fieldset
+    v-else
+    v-bind="controlAttrs"
+    class="sheet-choice"
+    :class="[`sheet-choice--${display}`, `sheet-choice--${display === 'segment' ? 'horizontal' : orientation}`, rootClass]"
+    :style="rootStyle"
+    :aria-label="label"
+  >
+    <label v-for="option in options" :key="option.value" class="sheet-choice__option" :title="display === 'segment' ? option.label : undefined">
+      <input
+        type="radio"
+        class="sheet-choice__input"
+        :name="name"
+        :value="option.value"
+        :checked="option.value === value"
+        @change="emit('change', option.value)"
+      />
+      <span class="sheet-choice__label">{{ option.label }}</span>
+    </label>
+  </fieldset>
+</template>
+
+<style lang="scss" scoped>
+// The choice of the sheet – used by choice elements and inline selections in textareas. It is shown as a dropdown,
+// as radio buttons or as a segmented control (`display`); the parent sets its size. Gaps and the radio size are in em,
+// so the control follows the font size of the element or of the running text around it.
+.sheet-choice {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  vertical-align: middle;
+}
+
+.sheet-choice--dropdown {
+  --listbox-select-padding: 0 0.3em;
+  --listbox-select-focus-ring: none;
+  @include sheet-control-frame;
+
+  &:has(:focus-visible) {
+    @include focus-ring(1px);
+  }
+}
+
+.sheet-choice__option {
+  min-width: 0;
+  cursor: pointer;
+}
+
+.sheet-choice--radio {
+  display: inline-flex;
+  gap: 0.25em 0.8em;
+
+  &.sheet-choice--vertical {
+    flex-direction: column;
+    align-items: var(--text-align, start);
+  }
+
+  &.sheet-choice--horizontal {
+    flex-flow: row wrap;
+    justify-content: var(--text-align, start);
+    align-items: center;
+  }
+
+  .sheet-choice__option {
+    @include flex(row, flex-start, center, 0.3em);
+  }
+
+  .sheet-choice__input {
+    flex-shrink: 0;
+    @include sheet-choice-input(0.2em, $round: true);
+    width: 1em;
+    height: 1em;
+    border-radius: 50%;
+  }
+}
+
+// One frame around equal segments; the chosen one is filled. The radio buttons are hidden, the focus ring goes
+// around the whole control. Labels that do not fit are truncated.
+.sheet-choice--segment {
+  display: inline-grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  @include sheet-control-frame;
+  overflow: clip;
+
+  &:has(:focus-visible) {
+    @include focus-ring(1px);
+  }
+
+  .sheet-choice__option {
+    @include flex(row, center, center);
+    padding: 0 0.4em;
+
+    & + .sheet-choice__option {
+      border-inline-start: 0.2mm solid var(--sheet-border);
+    }
+
+    &:has(:checked) {
+      background: var(--sheet-primary);
+      color: var(--sheet-paper);
+    }
+  }
+
+  .sheet-choice__input {
+    @include visually-hidden;
+  }
+
+  .sheet-choice__label {
+    @include truncate;
+  }
+}
+</style>

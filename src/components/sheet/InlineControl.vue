@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { computed } from "vue";
 
-import ListboxSelect from "@/components/ui/ListboxSelect.vue";
 import SheetCheckbox from "@/components/ui/SheetCheckbox.vue";
+import SheetChoice from "@/components/ui/SheetChoice.vue";
 import SheetNumberInput from "@/components/ui/SheetNumberInput.vue";
 import type { InlineControl, Span, Value } from "@/script";
 
@@ -21,11 +21,11 @@ function toggle(checked: boolean) {
   }
 }
 
-const choices = computed(() => (props.control.kind === "select" ? props.control.choices.map((choice) => ({ value: choice.key, label: choice.label })) : []));
+const choices = computed(() => (props.control.kind === "choice" ? props.control.choices.map((choice) => ({ value: choice.key, label: choice.label })) : []));
 
 function choose(key: string) {
   const { control } = props;
-  if (control.kind === "select") {
+  if (control.kind === "choice") {
     emit("change", control.valueSpan, key);
   }
 }
@@ -35,8 +35,9 @@ function choose(key: string) {
   <SheetCheckbox
     v-if="control.kind === 'checkbox'"
     class="inline-control inline-control--checkbox"
+    data-control
     :checked="control.checked"
-    :shape="control.circle ? 'circle' : 'square'"
+    :display="control.display"
     :checkmark="control.checkmark"
     :disabled="control.valueSpan === undefined"
     :aria-label="control.name"
@@ -46,6 +47,7 @@ function choose(key: string) {
   <SheetNumberInput
     v-else-if="control.kind === 'number'"
     class="inline-control inline-control--number"
+    data-control
     :value="control.value"
     :range="control.range"
     :buttons="control.buttons"
@@ -53,14 +55,16 @@ function choose(key: string) {
     @change="emit('change', control.valueSpan, $event)"
   />
 
-  <ListboxSelect
+  <SheetChoice
     v-else
-    class="inline-control inline-control--select inline-control__select"
-    variant="sheet"
-    :model-value="control.value"
+    class="inline-control"
+    :class="`inline-control--${control.display}`"
+    data-control
+    :value="control.value"
     :options="choices"
-    :aria-label="control.name"
-    @update:model-value="choose"
+    :display="control.display"
+    :label="control.name"
+    @change="choose"
   />
 </template>
 
@@ -76,23 +80,18 @@ function choose(key: string) {
 }
 
 .inline-control--number,
-.inline-control--select {
+.inline-control--dropdown,
+.inline-control--segment {
   height: 1.25em;
   line-height: 1;
 }
 
-.inline-control--select {
-  @include sheet-control-frame;
-
-  &:has(:focus-visible) {
-    @include focus-ring(1px);
-  }
+.inline-control--dropdown {
+  --listbox-select-align: center;
+  min-width: 1.5em;
 }
 
-.inline-control__select {
-  --listbox-select-padding: 0 0.3em;
-  --listbox-select-align: center;
-  --listbox-select-focus-ring: none;
-  min-width: 1.5em;
+.inline-control--radio {
+  margin: 0 0.1em;
 }
 </style>

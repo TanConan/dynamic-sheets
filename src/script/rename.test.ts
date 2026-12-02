@@ -55,6 +55,12 @@ describe("renaming several variables at once", () => {
     );
   });
 
+  it("leaves map keys and access keys alone, also in shorthand entries", () => {
+    expect(renameInTemplate("${ {quantity, quantity_2: quantity}.quantity + m[quantity] }", plain, { kind: "variable", from: "quantity", to: "amount" })).toBe(
+      "${ {quantity, quantity_2: amount}.quantity + m[amount] }",
+    );
+  });
+
   it("lists the names a template declares", () => {
     expect(declaredNames("@{damage = 3} ${damage} @{rolls = 1; max: 6} @{broken =}")).toEqual(["damage", "rolls"]);
   });

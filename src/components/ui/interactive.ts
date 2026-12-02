@@ -1,7 +1,7 @@
 export const INTERACTIVE_CONTROLS = "input, select, textarea, button, a[href], [contenteditable]";
 
 export function isOnInteractiveControl(target: EventTarget | null) {
-  return target instanceof Element && target.closest(INTERACTIVE_CONTROLS) !== null;
+  return target instanceof Element && target.closest(`${INTERACTIVE_CONTROLS}, [data-control]`) !== null;
 }
 
 export function preventLabelActivation(event: MouseEvent) {

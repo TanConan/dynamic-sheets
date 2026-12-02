@@ -1,5 +1,5 @@
 import { walkExpression, type Declaration, type Expression, type Span } from "@/script/ast";
-import { sourceLiteral } from "@/script/controls";
+import { sourceLiteral } from "@/script/values";
 import { parseExpressionField, parseTemplate, templateDeclarations, templateExpressions, type TemplateOptions } from "@/script/template";
 
 export type Rename =

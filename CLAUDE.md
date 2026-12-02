@@ -33,7 +33,8 @@ Dynamic Sheets is a client-only Vue 3 web app for building and filling in dynami
 - SCSS is only used for compile-time things: breakpoints (`_variables.scss`), mixins (`_mixins.scss`) and nesting. Both are injected into every SFC automatically.
 - Use the shared mixins instead of repeating their declarations: `floating-surface` (anything floating above the page), `popover-surface` (menus/popovers with animation), `control`, `menu-item-button`, `focus-ring($offset)`, `sheet-control-frame` (the thin frame of controls on the sheet) and `sheet-choice-input($ring)` (checkboxes and radio buttons on the sheet).
 - Runtime messages (errors that need no answer) are toasts: `useToastStore().showError(message)` or `show({ message, icon, tone })`, rendered by `ToastStack` with the `AppToast` UI component. Do not add inline error paragraphs for them.
-- Controls that appear both as sheet elements and inline in textareas share one component: `SheetCheckbox` and `SheetNumberInput` (`src/components/ui`); the element and the inline control only set its size.
+- Controls that appear both as sheet elements and inline in textareas share one component: `SheetCheckbox`, `SheetNumberInput` and `SheetChoice` (`src/components/ui`); the element and the inline control only set its size. Inline controls mark their root with `data-control`, so a tap on them (or on the label of an inline radio button) never starts the textarea editor.
+- **`display`** is how an element or inline control is shown. The allowed values per kind live in one place, `DISPLAYS` in `src/script/displays.ts`; the model schemas, the inline option validation, the completion and the dialog's `DisplayField` all read it. A new display (or a display for another element) is added there, not as a parallel setting.
 
 ## Gotchas (learned the hard way)
 

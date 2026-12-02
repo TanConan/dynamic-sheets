@@ -11,6 +11,8 @@ import { formatValue } from "@/script";
 import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import IconBraces from "~icons/lucide/braces";
+import IconKey from "~icons/lucide/key-round";
+import IconLayoutTemplate from "~icons/lucide/layout-template";
 import IconList from "~icons/lucide/list";
 import IconSlidersHorizontal from "~icons/lucide/sliders-horizontal";
 import IconSquareFunction from "~icons/lucide/square-function";
@@ -38,14 +40,17 @@ const kindIcons: Record<CompletionKind, Component> = {
   declaration: IconBraces,
   checkbox: elementIcons.checkbox,
   number: elementIcons.number,
-  select: elementIcons.select,
+  choice: elementIcons.choice,
   optionList: IconSlidersHorizontal,
   numberOption: IconSlidersHorizontal,
   checkboxOption: IconSlidersHorizontal,
+  choiceOption: IconSlidersHorizontal,
+  display: IconLayoutTemplate,
   variable: IconVariable,
   function: IconSquareFunction,
   boolean: IconToggleLeft,
   option: IconList,
+  key: IconKey,
 };
 
 export function textControlTarget(element: HTMLInputElement | HTMLTextAreaElement): CompletionTarget {
@@ -124,10 +129,11 @@ export function useTemplateCompletion(target: () => CompletionTarget | undefined
         detail: variable.result.ok ? formatValue(variable.result.value) : "?",
         options: [
           ...sheetStore.elements.flatMap((element) =>
-            (element.type === "select" || element.type === "radio-group") && element.name === variable.name ? element.options.map((option) => option.key) : [],
+            element.type === "choice" && element.name === variable.name ? element.options.map((option) => option.key) : [],
           ),
           ...script.choiceKeysOf(variable.name),
         ],
+        ...(variable.result.ok ? { value: variable.result.value } : {}),
       })),
   );
 
@@ -183,8 +189,8 @@ export function useTemplateCompletion(target: () => CompletionTarget | undefined
     current.replace(completion.value.from, completion.value.to, item.insert, item.caret);
     applying = false;
     close();
-    if (item.kind === "expression" || item.kind === "declaration" || item.kind === "optionList") {
-      update(item.kind !== "declaration");
+    if (item.reopen) {
+      update(true);
     }
   }
 

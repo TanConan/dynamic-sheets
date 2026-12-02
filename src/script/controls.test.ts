@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { declarationChoiceKeys, sourceLiteral } from "@/script/controls";
+import { declarationChoiceKeys } from "@/script/controls";
 import { success } from "@/script/errors";
 import type { Scope } from "@/script/evaluator";
 import { parseTemplate, renderTemplate, templateDeclarations } from "@/script/template";
@@ -29,20 +29,20 @@ describe("inline controls", () => {
   it("renders a literal boolean as an editable checkbox", () => {
     expect(renderedPart("@{gift = true}", { gift: true })).toMatchObject({
       kind: "value",
-      control: { kind: "checkbox", checked: true, valueSpan: { start: 9, end: 13 }, circle: false, checkmark: true },
+      control: { kind: "checkbox", checked: true, valueSpan: { start: 9, end: 13 }, display: "square", checkmark: true },
     });
   });
 
-  it("takes circle and checkmark as checkbox options", () => {
-    expect(renderedPart("@{gift = true; circle, checkmark: false}", { gift: true })).toMatchObject({
-      control: { kind: "checkbox", checked: true, valueSpan: { start: 9, end: 13 }, circle: true, checkmark: false },
+  it("takes display and checkmark as checkbox options", () => {
+    expect(renderedPart('@{gift = true; display: "circle", checkmark: false}', { gift: true })).toMatchObject({
+      control: { kind: "checkbox", checked: true, valueSpan: { start: 9, end: 13 }, display: "circle", checkmark: false },
     });
-    expect(renderedPart("@{gift = false; circle: round}", { gift: false, round: false })).toMatchObject({
-      control: { kind: "checkbox", circle: false, checkmark: true },
+    expect(renderedPart("@{gift = false; checkmark: off}", { gift: false, off: false })).toMatchObject({
+      control: { kind: "checkbox", display: "square", checkmark: false },
     });
     expect(renderedPart("@{gift = false; checkmark: 1}", { gift: false })).toMatchObject({
       kind: "value",
-      errors: [{ code: "expectedBoolean" }],
+      errors: [{ code: "expectedType", params: { expected: "boolean", actual: "number" } }],
     });
     expect(renderedPart("@{gift = false; checkmark: 1}", { gift: false })).not.toHaveProperty("control");
   });
@@ -86,11 +86,12 @@ describe("inline controls", () => {
     });
   });
 
-  it("renders text with options as a selection with labels", () => {
-    expect(renderedPart('@{size = "m"; s, m: "Medium", l: "L" + 1}', { size: "m" })).toMatchObject({
+  it("renders text with an options map as a dropdown selection with labels", () => {
+    expect(renderedPart('@{size = "m"; options: {s, m: "Medium", l: "L" + 1}}', { size: "m" })).toMatchObject({
       control: {
-        kind: "select",
+        kind: "choice",
         value: "m",
+        display: "dropdown",
         choices: [
           { key: "s", label: "s" },
           { key: "m", label: "Medium" },
@@ -100,24 +101,54 @@ describe("inline controls", () => {
     });
   });
 
+  it("takes the display of a selection and options from any expression with a map result", () => {
+    expect(renderedPart('@{size = "m"; display: "segment", options: sizes}', { size: "m", sizes: new Map([["m", "Medium"]]) })).toMatchObject({
+      control: { kind: "choice", display: "segment", choices: [{ key: "m", label: "Medium" }] },
+    });
+    expect(renderedPart('@{size = "b"; options: big ? {a, b} : {a}, display: "radio"}', { size: "b", big: true })).toMatchObject({
+      control: { kind: "choice", display: "radio", choices: [{ key: "a" }, { key: "b" }] },
+    });
+  });
+
   it("reports invalid options as syntax errors", () => {
     expect(syntaxError("@{amount = other; max: 3}")).toBe("optionsNeedFixedValue");
     expect(syntaxError("@{gift = true; buttons}")).toBe("unknownOption");
+    expect(syntaxError("@{gift = true; circle}")).toBe("unknownOption");
     expect(syntaxError("@{amount = 3; maxx: 3}")).toBe("unknownOption");
     expect(syntaxError("@{amount = 3; min: 1, min: 2}")).toBe("duplicateOption");
-    expect(syntaxError('@{size = "a"; a, a}')).toBe("duplicateOption");
+    expect(syntaxError('@{size = "a"; options: {a}, options: {b}}')).toBe("duplicateOption");
+    expect(syntaxError('@{size = "a"; a, b}')).toBe("unknownOption");
     expect(syntaxError("@{amount = 3; min}")).toBe("optionNeedsValue");
+    expect(syntaxError('@{size = "a"; options}')).toBe("optionNeedsValue");
     expect(syntaxError("@{gift = true;}")).toBeUndefined();
+  });
+
+  it("requires a non-empty options map for selections", () => {
+    expect(syntaxError('@{size = "a";}')).toBe("optionsRequired");
+    expect(syntaxError('@{size = "a"; display: "radio"}')).toBe("optionsRequired");
+    expect(syntaxError('@{size = "a"; options: {}}')).toBe("noOptions");
+  });
+
+  it("accepts only the displays of the control, written as text", () => {
+    expect(syntaxError('@{size = "a"; display: "segment", options: {a}}')).toBeUndefined();
+    expect(syntaxError('@{size = "a"; display: "circle", options: {a}}')).toBe("invalidDisplay");
+    expect(syntaxError('@{size = "a"; display: segment, options: {a}}')).toBe("invalidDisplay");
+    expect(syntaxError('@{gift = true; display: "dropdown"}')).toBe("invalidDisplay");
+    expect(syntaxError('@{amount = 3; display: "dropdown"}')).toBe("unknownOption");
+    const [part] = parseTemplate('@{size = "a"; display: "x", options: {a}}', { allowDeclarations: true }).parts;
+    expect(part).toMatchObject({ kind: "invalid", error: { code: "invalidDisplay", params: { displays: '"dropdown", "radio", "segment"' } } });
   });
 
   it("keeps the value but drops the control on evaluation errors", () => {
     const cases: [string, Record<string, Value>, string][] = [
       ["@{amount = 3; max: 1, min: 2}", { amount: 3 }, "maxBelowMin"],
       ["@{amount = 3; step: 0}", { amount: 3 }, "stepNotPositive"],
-      ['@{amount = 3; max: "x"}', { amount: 3 }, "expectedNumber"],
-      ["@{amount = 3; buttons: 1}", { amount: 3 }, "expectedBoolean"],
-      ['@{size = "x"; a, b}', { size: "x" }, "notAnOption"],
-      ['@{size = "a"; a: missing}', { size: "a" }, "unknownVariable"],
+      ['@{amount = 3; max: "x"}', { amount: 3 }, "expectedType"],
+      ["@{amount = 3; buttons: 1}", { amount: 3 }, "expectedType"],
+      ['@{size = "x"; options: {a, b}}', { size: "x" }, "notAnOption"],
+      ['@{size = "a"; options: {a: missing}}', { size: "a" }, "unknownVariable"],
+      ['@{size = "a"; options: sizes}', { size: "a", sizes: "a" }, "expectedType"],
+      ['@{size = "a"; options: empty}', { size: "a", empty: new Map() }, "noOptions"],
     ];
     for (const [source, values, code] of cases) {
       const part = renderedPart(source, values);
@@ -126,16 +157,14 @@ describe("inline controls", () => {
     }
   });
 
-  it("lists the keys of a selection", () => {
-    const [declaration] = templateDeclarations(parseTemplate('@{size = "m"; s, m, l}', { allowDeclarations: true }));
-    expect(declaration === undefined ? undefined : declarationChoiceKeys(declaration)).toEqual(["s", "m", "l"]);
-  });
-});
-
-describe("sourceLiteral", () => {
-  it("writes values back as script literals", () => {
-    expect(sourceLiteral(true)).toBe("true");
-    expect(sourceLiteral(-2.5)).toBe("-2.5");
-    expect(sourceLiteral('say "hi"\\\n')).toBe('"say \\"hi\\"\\\\\\n"');
+  it("lists the keys of a selection, from its literal or from the evaluated options", () => {
+    const declarationOf = (source: string) => templateDeclarations(parseTemplate(source, { allowDeclarations: true }))[0];
+    const literal = declarationOf('@{size = "m"; options: {s, m: "M", l}}');
+    expect(literal && declarationChoiceKeys(literal)).toEqual(["s", "m", "l"]);
+    const variable = declarationOf('@{size = "m"; options: sizes}');
+    expect(variable && declarationChoiceKeys(variable)).toBeUndefined();
+    expect(variable && declarationChoiceKeys(variable, scopeOf({ sizes: new Map([["x", 1]]) }))).toEqual(["x"]);
+    const number = declarationOf("@{amount = 3; min: 1}");
+    expect(number && declarationChoiceKeys(number)).toBeUndefined();
   });
 });

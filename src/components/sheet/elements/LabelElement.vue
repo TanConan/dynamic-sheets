@@ -17,16 +17,18 @@ const script = useScriptStore();
 const sheetStore = useSheetStore();
 
 const target = computed(() => (props.element.for === null ? undefined : sheetStore.findElement(props.element.for)));
-const labelFor = computed(() =>
-  target.value !== undefined && isLabelable(target.value) && target.value.type !== "textarea" ? controlId(target.value.id) : undefined,
-);
+const labelFor = computed(() => (target.value !== undefined && hasLabelableControl(target.value) ? controlId(target.value.id) : undefined));
+
+function hasLabelableControl(element: SheetElement) {
+  return isLabelable(element) && element.type !== "textarea" && !(element.type === "choice" && element.display !== "dropdown");
+}
 
 function focusableControlOf(element: SheetElement) {
-  if (element.type === "radio-group") {
-    const radios = [...document.querySelectorAll<HTMLInputElement>(`input[name="${CSS.escape(controlId(element.id))}"]`)];
-    return radios.find((radio) => radio.checked) ?? radios[0];
+  const control = document.getElementById(controlId(element.id));
+  if (control instanceof HTMLFieldSetElement) {
+    return control.querySelector<HTMLInputElement>("input:checked") ?? control.querySelector<HTMLInputElement>("input") ?? undefined;
   }
-  return document.getElementById(controlId(element.id)) ?? undefined;
+  return control ?? undefined;
 }
 
 function focusTarget(event: MouseEvent) {

@@ -59,7 +59,7 @@ describe("sheet files", () => {
   it("rejects empty and duplicate option keys", () => {
     for (const keys of [[""], ["a", "a"]]) {
       const sheet = sampleSheet();
-      const select = createElement("select", { x: 1, y: 10 });
+      const select = createElement("choice", { x: 1, y: 10 });
       select.options = keys.map((key) => createOption(key, key));
       sheet.layout.pages[0]?.elements.push(select);
       expect(readSheet(sheet)).toMatchObject({ ok: false, error: { code: "invalidSheet" } });
@@ -68,7 +68,7 @@ describe("sheet files", () => {
 
   it("rejects duplicate option ids", () => {
     const sheet = sampleSheet();
-    const select = createElement("select", { x: 1, y: 10 });
+    const select = createElement("choice", { x: 1, y: 10 });
     const option = createOption("a", "A");
     select.options = [option, { ...option, key: "b" }];
     sheet.layout.pages[0]?.elements.push(select);

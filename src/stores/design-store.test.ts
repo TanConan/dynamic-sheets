@@ -206,7 +206,7 @@ describe("design store", () => {
 
   it("renames an option key in the stored value and in comparisons", () => {
     const { sheet, design, pageId } = setup();
-    const size = sheet.addElement(pageId, "select", { x: 0, y: 0 });
+    const size = sheet.addElement(pageId, "choice", { x: 0, y: 0 });
     const text = sheet.addElement(pageId, "text", { x: 0, y: 5 });
     if (size === undefined || text === undefined) {
       throw new Error("Elements were not added");

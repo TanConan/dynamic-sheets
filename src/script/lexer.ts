@@ -1,7 +1,34 @@
 import type { Span } from "@/script/ast";
 import { raise } from "@/script/errors";
 
-const OPERATORS = ["==", "!=", "<=", ">=", "&&", "||", "+", "-", "*", "/", "%", "<", ">", "!", "?", ":", "(", ")", ",", ";", "="] as const;
+const OPERATORS = [
+  "==",
+  "!=",
+  "<=",
+  ">=",
+  "&&",
+  "||",
+  "+",
+  "-",
+  "*",
+  "/",
+  "%",
+  "<",
+  ">",
+  "!",
+  "?",
+  ":",
+  "(",
+  ")",
+  "{",
+  "}",
+  "[",
+  "]",
+  ".",
+  ",",
+  ";",
+  "=",
+] as const;
 
 export type Operator = (typeof OPERATORS)[number];
 

@@ -164,6 +164,7 @@ function isTagStart(source: string, index: number) {
 
 function findClosingBrace(source: string, from: number): number | undefined {
   let inString = false;
+  let depth = 0;
 
   for (let index = from; index < source.length; index++) {
     const char = source.charAt(index);
@@ -175,8 +176,13 @@ function findClosingBrace(source: string, from: number): number | undefined {
       }
     } else if (char === '"') {
       inString = true;
+    } else if (char === "{") {
+      depth++;
     } else if (char === "}") {
-      return index;
+      if (depth === 0) {
+        return index;
+      }
+      depth--;
     }
   }
 

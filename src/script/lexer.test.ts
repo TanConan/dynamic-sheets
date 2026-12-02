@@ -59,6 +59,10 @@ describe("tokenize", () => {
     expect(errorOf(() => tokenize('1 + "abc'))).toMatchObject({ code: "unterminatedString", span: { start: 4, end: 8 } });
   });
 
+  it("tokenizes braces, brackets and dots, but keeps decimal points in numbers", () => {
+    expect(tokenize("{a: m.b[1.5]}").map((token) => token.text)).toEqual(["{", "a", ":", "m", ".", "b", "[", "1.5", "]", "}", ""]);
+  });
+
   it("reports unexpected characters", () => {
     expect(errorOf(() => tokenize("a # b"))).toMatchObject({ code: "unexpectedCharacter", params: { character: "#" }, span: { start: 2, end: 3 } });
   });

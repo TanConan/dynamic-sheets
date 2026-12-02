@@ -61,7 +61,7 @@ export const useScriptStore = defineStore("script", () => {
     const keys = new Map<string, string[]>();
     for (const { content } of parsedElements.value) {
       for (const declaration of content === undefined ? [] : templateDeclarations(content)) {
-        const choiceKeys = declarationChoiceKeys(declaration);
+        const choiceKeys = declarationChoiceKeys(declaration, evaluation.value);
         if (choiceKeys !== undefined) {
           keys.set(declaration.name, choiceKeys);
         }
@@ -220,8 +220,7 @@ function parseElement(element: SheetElement, values: Values): ParsedElement {
       return { element, content: parseTemplate(storedString(values, element.id) ?? "", { allowDeclarations: true }) };
     case "number":
       return { element, range: { min: parseExpressionField(element.min), max: parseExpressionField(element.max), step: parseExpressionField(element.step) } };
-    case "select":
-    case "radio-group":
+    case "choice":
       return { element, optionLabels: element.options.map((option) => parseTemplate(option.label, { allowDeclarations: false })) };
     case "checkbox":
       return { element };
@@ -261,8 +260,7 @@ function definitionsOf({ element, content, range }: ParsedElement, values: Value
     }
     case "checkbox":
       return [{ name: element.name, source: { kind: "value", value: storedBoolean(values, element.id) ?? false }, origin }];
-    case "select":
-    case "radio-group":
+    case "choice":
       return [{ name: element.name, source: { kind: "value", value: selectedKey(element, values) }, origin }];
   }
 }
@@ -278,13 +276,12 @@ function inputValueOf(element: SheetElement, values: Values, range: Result<Numbe
       return storedNumber(values, element.id) ?? (range?.ok ? range.value.min : 0);
     case "checkbox":
       return storedBoolean(values, element.id) ?? false;
-    case "select":
-    case "radio-group":
+    case "choice":
       return selectedKey(element, values);
   }
 }
 
-function selectedKey(element: ElementOfType<"select" | "radio-group">, values: Values) {
+function selectedKey(element: ElementOfType<"choice">, values: Values) {
   const stored = storedString(values, element.id);
   const isOption = element.options.some((option) => option.key === stored);
   return isOption && stored !== undefined ? stored : (element.options[0]?.key ?? "");

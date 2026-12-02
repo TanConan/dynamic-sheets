@@ -10,7 +10,7 @@ There is no backend. The app creates, edits, renders and stores `*.sheet.json` f
 |---|---|
 | **Sheet** | One document: page settings, pages with elements, palette, and the filled-in values. Serialized as a single `*.sheet.json`. |
 | **Page** | One physical page. All pages of a sheet share the same size and grid. |
-| **Element** | A box on a page grid: static text, label, textarea, number, checkbox, select, or radio group. |
+| **Element** | A box on a page grid: static text, label, textarea, number, checkbox, or choice. |
 | **Variable** | A named value that can be used in expressions. Declared via `@{name = …}` inside a textarea or by an input element's `name`. |
 | **Template** | Text that can contain `${expression}` and `@{name = expression}` parts. |
 
@@ -28,9 +28,9 @@ Who may change what:
 | Text (static) | Raw text visible, edited in the configuration dialog | Rendered only |
 | Label | Raw text visible, edited in the configuration dialog | Rendered only |
 | Textarea | Raw text visible, **not** editable | Editable (see below) |
-| Number / Checkbox / Select / Radio group | Not interactive, configurable | Interactive |
+| Number / Checkbox / Choice | Not interactive, configurable | Interactive |
 
-**Textarea editing in fill mode:** tapping/clicking a textarea switches it to its raw text (expressions visible and highlighted) and focuses it. Like every other input it has no extra buttons: the text is applied when the field is left (click/tap elsewhere, Tab) – the native `change` semantics – and the content renders again. Switching to another tab or app does not end the edit.
+**Textarea editing in fill mode:** tapping/clicking a textarea switches it to its raw text (expressions visible and highlighted) and focuses it. Like every other input it has no extra buttons: the text is applied when the field is left (click/tap elsewhere, Tab) – the native `change` semantics – and the content renders again. Switching to another tab or app does not end the edit. A tap on an inline control (3.10) – also on the label of an inline radio button or segment – operates the control and never starts editing.
 
 - Editing is inline on all viewports. If the text would render smaller than 12 px, the view zooms in (at most until the element fills the viewport width) and returns to the previous zoom afterwards. On touch screens the text being edited is always rendered at least 16 px.
 
@@ -49,10 +49,19 @@ Example (weapon text): `Dagger, piercing: 2D6 + ${strength * 2}` renders `Dagger
 
 ### 3.2 Values and types
 
-- Types: `number`, `string`, `boolean`.
-- Literals: `12`, `1.5`, `"text"` (double quotes, `\"` and `\\` escapes), `true`, `false`.
+- Types: `number`, `string`, `boolean`, `map`.
+- Literals: `12`, `1.5`, `"text"` (double quotes, `\"` and `\\` escapes), `true`, `false`, and maps `{key: expression, …}`.
 - No implicit coercion except `+` with a string operand, which concatenates the rendered values.
-- Rendering: numbers with at most 2 fraction digits (trailing zeros trimmed), booleans as `true`/`false`, strings as is. In fill mode, a boolean in text, labels and textareas is shown as a checkbox (see 3.10); where only text is possible (option labels, the value of a named textarea) it stays `true`/`false`.
+- Rendering: numbers with at most 2 fraction digits (trailing zeros trimmed), booleans as `true`/`false`, strings as is, maps like their literal (`{s: "Small", m: "m"}`). In fill mode, a boolean in text, labels and textareas is shown as a checkbox (see 3.10); where only text is possible (option labels, the value of a named textarea) it stays `true`/`false`.
+
+**Maps** are a general value, e.g. `@{fees = {none: 0, small: 1, large: 2}}`:
+
+- **Keys** are identifiers or strings in double quotes, never numbers (`"1"` works). A key listed twice is a syntax error. A trailing comma is allowed. Maps keep the order of their entries (dropdowns list options in that order). `{}` is an empty map.
+- **Shorthand:** `{m}` means `{m: "m"}` – the key as a string, not the value of a variable `m` (unlike JavaScript).
+- **Access:** `fees.small` and `fees[size]` with any expression that results in a string. A missing key is an error (`unknownKey`); reading from a value that is no map is a type error.
+- **Equality:** `==`/`!=` compare maps structurally: same keys and equal values, regardless of the order. Other operators do not accept maps; `+` with a string concatenates the rendering.
+- Map keys and access keys are no variable references: renaming a variable never touches them.
+- There is no array literal yet.
 
 ### 3.3 Operators (lowest to highest precedence)
 
@@ -61,12 +70,12 @@ Example (weapon text): `Dagger, piercing: 2D6 + ${strength * 2}` renders `Dagger
 | 1 | `? :` (right-associative) | condition must be boolean |
 | 2 | `\|\|` | boolean |
 | 3 | `&&` | boolean |
-| 4 | `==` `!=` | any; strict, values of different types are unequal |
+| 4 | `==` `!=` | any; strict, values of different types are unequal, maps are compared by their entries |
 | 5 | `<` `<=` `>` `>=` | number |
 | 6 | `+` `-` | number; `+` concatenates if either side is a string |
 | 7 | `*` `/` `%` | number; division or modulo by zero is an error |
 | 8 | unary `!` `-` | boolean / number |
-| 9 | calls, parentheses | |
+| 9 | calls, parentheses, map access `.key` and `[key]` | access needs a map and a string key |
 
 ### 3.4 Built-in functions
 
@@ -87,7 +96,7 @@ There are no user-defined functions in expressions and no dice rolling in expres
 | `@{name = expr}` in a textarea | type of `expr` | evaluated expression |
 | Number element | number | selected number |
 | Checkbox element | boolean | checked state |
-| Select / radio group element | string | **key** of the selected option |
+| Choice element | string | **key** of the selected option |
 | Textarea element with a `name` | string | the fully rendered text of the textarea |
 
 Example: `${athletics_proficient ? strength_mod + 2 : strength_mod}`.
@@ -118,10 +127,10 @@ Available in every field that takes script: the textarea editor in fill mode, th
 
 - **Ctrl+Space** opens the suggestions at any time. The list also opens by itself: right after typing `$` (or `@` in textareas) it offers the braces, and while typing a name inside `${…}` it offers matching names. On touch screens suggestions are tapped.
 - **Braces:** accepting `${…}` inserts `${}` with the caret inside and immediately lists the variables; `@{…}` inserts `@{}` for a new declaration.
-- **Inside `${…}`** (and after the `=` of `@{name = …}`): all variables with their current value, the built-in functions (inserted as `name()` with the caret between the parentheses) and `true`/`false`. After `==` or `!=` following a select or radio group variable, its option keys are offered as strings (`"express"`).
+- **Inside `${…}`** (and after the `=` of `@{name = …}`): all variables with their current value, the built-in functions (inserted as `name()` with the caret between the parentheses) and `true`/`false`. After `==` or `!=` following a choice variable (element or inline selection), its option keys are offered as strings (`"express"`). After `name.` the keys of the map in `name` are offered (also nested: `fees.large.`). Inside a map literal, no names are suggested for the keys.
 - **In plain text**, Ctrl+Space lists the braces and the variables; a variable is inserted wrapped as `${name}`, replacing the word before the caret.
 - Matches are case-insensitive, names starting with the typed text first. Arrow keys choose, Enter or Tab accepts, Escape closes the list (without closing a dialog).
-- **Inline controls** (textareas only): after `@` the list also offers ready-made declarations – `@{… = true}` (checkbox), `@{… = 0; min: 0, max: 10}` (number) and `@{… = "a"; a, b}` (selection) – inserted with the caret where the name goes. After the `;` of a number declaration it lists the options not used yet (`min:`, `max:`, `step:`, `buttons`), after the `;` of a checkbox `circle` and `checkmark: false`; after an option's `:` the usual expression suggestions apply. Ctrl+Space right after a fixed number, boolean or text value offers `; …` to start the option list. Inside the value of a selection (`@{size = "|"; s, m, l}`) its keys are offered, and the keys of inline selections are offered after `==`/`!=` like those of select elements.
+- **Inline controls** (textareas only): after `@` the list also offers ready-made declarations – `@{… = true}` (checkbox), `@{… = 0; min: 0, max: 10}` (number) and `@{… = "a"; options: {a, b}}` (selection) – inserted with the caret where the name goes. After the `;` it lists the options of the control not used yet: `min:`, `max:`, `step:`, `buttons` for a number, `display:` and `checkmark: false` for a checkbox, `display:` and `options: {}` (caret inside the braces) for a selection. Accepting `display:` lists the displays of the control right away (`"dropdown"`, `"radio"`, `"segment"`, or `"square"`, `"circle"`); after another option's `:` the usual expression suggestions apply. Ctrl+Space right after a fixed number, boolean or text value offers `; …` to start the option list. Inside the value of a selection (`@{size = "|"; options: {s, m, l}}`) its keys are offered – from the literal, or from the evaluated map when the options come from an expression.
 - The logic is pure TypeScript (`src/script/completion.ts`); the list is a `CompletionList` popover in the top layer.
 
 ### 3.10 Inline controls
@@ -130,19 +139,20 @@ A declaration inside a textarea can render as a small control in fill mode, so a
 
 | Declaration | Rendered in fill mode |
 |---|---|
-| `@{gift = true}` / `@{gift = false}` | checkbox; `@{gift = true; circle, checkmark: false}` changes its look |
+| `@{gift = true}` / `@{gift = false}` | checkbox; `@{gift = true; display: "circle", checkmark: false}` changes its look |
 | `@{gift = other}` – any other expression with a boolean result | disabled checkbox showing the result (derived, not editable) |
 | `${gift}`, `${total > 100}` – any `${…}` with a boolean result, also in text and label elements | disabled checkbox showing the result |
 | `@{amount = 3; min: 0, max: 100, step: 2, buttons}` | number: tapping the number lists all values from `min` to `max` in `step`s; `buttons` adds −/+ |
-| `@{shipping = "standard"; standard: "Standard (5 EUR)", express: "Express"}` | selection of the keys, showing their labels |
+| `@{size = "m"; display: "segment", options: {s: "Small", m, l: "Large (" + fee + " EUR)"}}` | selection of the keys, showing their labels, as a dropdown (default), radio buttons or a segmented control |
 | `@{amount = 3}`, `@{name = "Bob"}`, other expressions | plain value (as before) |
 
-- **Syntax:** options follow a `;` inside the braces: `@{name = value; entry, entry, …}`. Each entry is `name` or `name: expression`; a name is an identifier or a string in double quotes. A trailing comma is allowed. The value's type decides the control: a number value takes number options, a boolean value checkbox options, a text value takes selection entries. Positional arguments or options after the closing brace are not supported – `@{x = 3} (approx.)` stays plain text.
+- **Syntax:** options follow a `;` inside the braces: `@{name = value; entry, entry, …}`. Each entry is `name` or `name: expression`; a name is an identifier or a string in double quotes. A trailing comma is allowed. The value's type decides the control and its options: a number value takes number options, a boolean value checkbox options, a text value selection options. Positional arguments or options after the closing brace are not supported – `@{x = 3} (approx.)` stays plain text.
 - **Fixed value:** options require a literal value (`3`, `-3`, `true`, `"a"`). `true`/`false` always render as a checkbox, options only change its look.
-- **Checkbox options:** `circle` (round instead of square) and `checkmark` (a checked box shows a checkmark instead of a filled inner square or circle), both booleans that may be written alone (`circle` means `circle: true`). Defaults like the checkbox element: square, with checkmark. Checkboxes from expressions (`@{gift = other}`, `${…}`) always use the defaults.
+- **`display`** chooses how a control is shown, with the same name and values as the `display` of the elements (4.2): `"square"` or `"circle"` for checkboxes, `"dropdown"`, `"radio"` or `"segment"` for selections. Its value is a fixed string, not an expression; another value is a syntax error that lists the allowed ones. Without it the control uses the element's default (`"square"`, `"dropdown"`). Numbers have no `display` yet.
+- **Checkbox options:** `display` and `checkmark` (a checked box shows a checkmark instead of a filled inner square or circle; a boolean that may be written alone, `checkmark` means `checkmark: true`). Defaults like the checkbox element: square, with checkmark. Checkboxes from expressions (`@{gift = other}`, `${…}`) always use the defaults.
 - **Number options:** `min`, `max`, `step` (expressions with a number result, like the fields of a number element) and `buttons` (shown −/+ buttons; `buttons` alone means `buttons: true`). Missing options use the number element's defaults: `min: 0`, `max: 20`, `step: 1`, no buttons. `@{amount = 3;}` with an empty list is a number control with all defaults. The −/+ buttons step within the range.
-- **Selection entries:** `key: label` – the label is an expression whose rendered value is shown (`"Express (" + fee + " EUR)"`); `key` alone uses the key as label. The variable's value is the selected **key** (a string), like for select elements.
-- **Errors** (syntax, reported like other template errors): options without a fixed value, unknown option (the message lists the options of that control), an option listed twice, `min`/`max`/`step` without a value. **Evaluation errors:** `min`/`max`/`step` not numbers, maximum below minimum, step not positive, `buttons`, `circle` or `checkmark` not boolean, a selection value that is none of its keys. On an evaluation error the value is still declared and rendered as plain text; the error shows in the element's error badge.
+- **Selection options:** `display` and the required `options` – any expression with a map result (3.2), usually a literal: `options: {s: "Small", m}` or `options: sizes`. The keys are the choices, the rendered values of the entries their labels (`m` alone uses the key as label). The variable's value is the selected **key** (a string), like for choice elements. Inline radio buttons and segments are always horizontal (they sit in running text); an inline segment is as wide as its content needs, with equal segments.
+- **Errors** (syntax, reported like other template errors): options without a fixed value, unknown option (the message lists the options of that control), an option listed twice, an option without its value (`min`, `max`, `step`, `display`, `options`), an invalid `display`, a selection without `options` (also `@{x = "a";}`), an empty `options: {}`. **Evaluation errors:** `min`/`max`/`step` not numbers, maximum below minimum, step not positive, `buttons` or `checkmark` not boolean, `options` not a map or an empty map, a selection value that is none of its keys. On an evaluation error the value is still declared and rendered as plain text; the error shows in the element's error badge.
 - In design mode and in the textarea editor the declaration is shown as text.
 
 ## 4. Elements
@@ -167,14 +177,19 @@ Elements may overlap. Content that does not fit scrolls inside the element; in d
 | `label` | `content` (template, `${}` only), `for` (element id or `null`) | – |
 | `textarea` | `name` (`""` = no variable) | raw content (template, `${}` and `@{}`) |
 | `number` | `name`, `min`, `max`, `step` (expression strings, defaults `0`, `20`, `1`), `stepButtons` (default `false`) | number |
-| `checkbox` | `name`, appearance (square or circle), `checkmark` | boolean |
-| `select` | `name`, `options: { id, key, label }[]` (`label` is a template) | selected key |
-| `radio-group` | `name`, `options` (same model as `select`), orientation | selected key |
+| `checkbox` | `name`, `display` (`square` or `circle`), `checkmark` | boolean |
+| `choice` | `name`, `options: { id, key, label }[]` (`label` is a template), `display` (`dropdown`, `radio` or `segment`), `orientation` (`vertical` or `horizontal`, only used by `radio`) | selected key |
 
 - **Label** renders a real `<label for>`, so the target is named by it. Clicking it in fill mode only **focuses** the target (with a visible focus ring) to show what it belongs to – it never toggles a checkbox, opens a dropdown or starts editing a textarea, because a label looks like empty space and must not change anything by accident. It is positioned independently and does **not** move with its target.
 - **Number** renders a dropdown listing every value of the range; its list has a maximum height, scrolls and opens with the current value centered. Optional −/+ buttons (`stepButtons`, off by default) sit left and right of the value as an extra; they are hidden when the element is too narrow for them. Only absurdly large ranges (more than 1000 values) fall back to `<input type="number">` to keep the page responsive.
-- **Checkbox** is a native `<input type="checkbox">` styled via `appearance: none`. Checked, it shows a filled inner square or circle; with `checkmark` (on by default) it is filled completely and shows a checkmark instead. Inline checkboxes in textareas share this look.
-- `name` is required for number, checkbox, select and radio group, optional for textarea. New input elements get a unique default name (`number_1`, `checkbox_1`, `select_1`, `choice_1`, …) so they work right away.
+- **`display`** is the general name for how an element is shown. Elements and inline controls (3.10) use the same name and values, and each kind has one shared component for both (`SheetCheckbox`, `SheetChoice`). Switching the display never changes the size of the element. Other elements get displays the same way later (the number element next).
+- **Checkbox** is a native `<input type="checkbox">` styled via `appearance: none`. Checked, it shows a filled inner square or circle (`display`); with `checkmark` (on by default) it is filled completely and shows a checkmark instead. Inline checkboxes in textareas share this look.
+- **Choice** (default `dropdown`) chooses one of its options:
+  - `dropdown`: a dropdown listing the option labels.
+  - `radio`: radio buttons, stacked or in a row (`orientation`, wrapping when the row is full). Switching to another display keeps the stored orientation.
+  - `segment`: a segmented control – one frame around segments of equal width that fill the element; the chosen one is filled with the palette's `primary`. A label that does not fit is truncated with an ellipsis (no wrapping, no scrolling). Always horizontal.
+  - A label may target a choice in every display; clicking the label focuses the chosen option (the first one when none is chosen).
+- `name` is required for number, checkbox and choice, optional for textarea. New input elements get a unique default name (`number_1`, `checkbox_1`, `choice_1`) so they work right away.
 - Option keys are required and unique within their element; every option also has a stable `id`.
 - `min`/`max`/`step` are expressions evaluated with all variables (e.g. `strength * 2`), so ranges can depend on other inputs. Like in templates they may also be written as `${strength * 2}`. They must evaluate to numbers, `max >= min` and `step > 0`; otherwise the element has an error (shown by its error badge) and displays its current value without dropdown and buttons – the value itself is not marked with `?`.
 
@@ -187,7 +202,7 @@ Elements may overlap. Content that does not fit scrolls inside the element; in d
 | Textarea | `""` |
 | Number | the evaluated `min` (`0` if `min` is invalid) |
 | Checkbox | `false` |
-| Select / radio group | the first option's key, or `""` without options; a stored key that no longer exists also falls back (removing an option also removes its stored value) |
+| Choice | the first option's key, or `""` without options; a stored key that no longer exists also falls back (removing an option also removes its stored value) |
 
 Number values are not clamped to their range in the data; ranges may depend on other variables, and a value outside the current range is kept as is.
 
@@ -210,7 +225,7 @@ Number values are not clamped to their range in the data; ranges may depend on o
 
 The editor is the only page. Everything else happens in dialogs, popovers and context menus.
 
-Dropdowns (select and number elements, inline controls, dialog fields) are not native `<select>`s: their list is placed inside the content next to the dropdown, so it scrolls with the page instead of trailing behind it on iOS. It opens below the dropdown, or above it when there is no room, and stays within the visible area. Keyboard: arrows, Home/End, Page Up/Down and typing move through the list, Enter/Space choose, Escape and Tab close it; a tap or click outside closes it, scrolling does not.
+Dropdowns (choice elements shown as `dropdown`, number elements, inline controls, dialog fields) are not native `<select>`s: their list is placed inside the content next to the dropdown, so it scrolls with the page instead of trailing behind it on iOS. It opens below the dropdown, or above it when there is no room, and stays within the visible area. Keyboard: arrows, Home/End, Page Up/Down and typing move through the list, Enter/Space choose, Escape and Tab close it; a tap or click outside closes it, scrolling does not.
 
 ### 6.1 Toolbar
 
@@ -249,7 +264,7 @@ All configuration happens in modal `<dialog>`s (styled as a bottom sheet on smal
 - On small viewports the bottom sheet grows with its content up to the bottom edge of the app header (CSS anchor positioning on the toolbar), never above it. Only the body scrolls; header and footer stay put. On open the dialog itself is focused, not its first button.
 - Field labels in dialogs only name their fields (for assistive technology too): clicking a label does nothing – no focus, no toggled checkbox, no opened dropdown. The layout makes clear which label belongs to which field. iOS Safari still focuses the field of a tapped label; that browser default is accepted. On touch screens checkboxes and switches get a larger invisible hit area of their own instead.
 - **Done applies, closing discards:** changes in the element configuration and the sheet settings are shown on the sheet right away (live preview, including errors), but only "Done" keeps them. Closing the dialog any other way (X, Escape, click outside) with changes asks "Discard changes?" – "Discard" restores the sheet as it was when the dialog opened, "Keep editing" returns to the dialog. Without changes the dialog simply closes. For a newly added element the dialog remembers the sheet from before the element was added, so discarding removes it again. "Delete" in the element dialog is applied immediately. The variables overview is read-only and closes without asking.
-- **Element configuration:** problems of the element, content and "label for" (text, label), variable name with validation (input elements, optional for textareas), min/max/step expressions (number), appearance and checkmark (checkbox), options with key and label template, reorder and remove (select, radio group), orientation (radio group), text style, position and size in cells. "Delete" removes the element.
+- **Element configuration:** problems of the element, content and "label for" (text, label), variable name with validation (input elements, optional for textareas), min/max/step expressions (number), display and checkmark (checkbox), display – a segmented control with icons and labels (Dropdown, Radio, Segment) – and the orientation, shown only for `radio` (choice), options with key and label template, reorder and remove (choice), text style, position and size in cells. "Delete" removes the element.
 - **Renaming:** variable names and option keys are applied when their field is left (or on Enter), and only when they are valid – while typing the field shows the problem, an invalid value snaps back to the stored one. A rename updates every reference: renaming a variable rewrites its identifiers in all expressions (texts, labels, option labels, min/max/step and textarea contents, including inline control options); renaming an option key updates the stored value and every `variable == "key"` / `!=` comparison with that variable. References are only rewritten while the old name has exactly one definition, so ambiguous names never steal references. Templates with syntax errors are only rewritten in their valid parts.
 - **Sheet settings:** size preset (A4, A5, US Letter, custom) and orientation, width/height in mm, grid cell size in mm, pages (reorder, add, remove – removing a page with elements asks first), palette colors. Page size and cell size apply when the field is left, so intermediate values while typing never squeeze the layout.
 - **Variables:** every variable with name, current value or error, and source. A button scrolls to its element: in design mode it selects it; in fill mode the element lights up briefly, and a variable declared inside a textarea opens the textarea's editor with the caret right after the declared value (`@{name = value|}`). The variable of a named textarea itself only lights up, like every other element.
@@ -343,7 +358,7 @@ src/
     sheet/       page and element renderers
     dialogs/     feature dialogs
     toolbar/
-  script/        lexer, parser, evaluator, dependency graph, inline controls, completion – pure TypeScript, no Vue
+  script/        lexer, parser, evaluator, dependency graph, inline controls, displays, completion – pure TypeScript, no Vue
   model/         zod schemas, inferred types, defaults, migrations
   persistence/   storage providers
   stores/

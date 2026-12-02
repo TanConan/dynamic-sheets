@@ -1,4 +1,4 @@
-import type { BinaryOperator, Declaration, DeclarationOption, Expression, Span } from "@/script/ast";
+import type { BinaryOperator, Declaration, DeclarationOption, Expression, MapEntry, Span } from "@/script/ast";
 import { capture, raise, type Result } from "@/script/errors";
 import { tokenize, type Operator, type Token } from "@/script/lexer";
 
@@ -69,16 +69,12 @@ class Parser {
   }
 
   private parseOption(): DeclarationOption {
-    const token = this.next();
-    if (token.kind !== "identifier" && token.kind !== "string") {
-      return token.kind === "end" ? raise("unexpectedEnd", {}, token.span) : raise("unexpectedToken", { token: token.text }, token.span);
-    }
-    const name = token.kind === "string" ? token.value : token.text;
+    const { name, span } = this.parseKey();
     if (!this.consumeOperator(":")) {
-      return { name, nameSpan: token.span, span: token.span };
+      return { name, nameSpan: span, span };
     }
     const value = this.parseExpression();
-    return { name, nameSpan: token.span, value, span: joinSpans(token.span, value.span) };
+    return { name, nameSpan: span, value, span: joinSpans(span, value.span) };
   }
 
   parseExpression(minBindingPower = 0): Expression {
@@ -120,6 +116,23 @@ class Parser {
   }
 
   private parsePrefix(): Expression {
+    let expression = this.parsePrimary();
+    for (;;) {
+      if (this.consumeOperator(".")) {
+        const key = this.expectIdentifier();
+        const keyLiteral: Expression = { kind: "literal", value: key.text, span: key.span };
+        expression = { kind: "access", target: expression, key: keyLiteral, span: joinSpans(expression.span, key.span) };
+      } else if (this.consumeOperator("[")) {
+        const key = this.parseExpression();
+        const closing = this.expectOperator("]");
+        expression = { kind: "access", target: expression, key, span: joinSpans(expression.span, closing.span) };
+      } else {
+        return expression;
+      }
+    }
+  }
+
+  private parsePrimary(): Expression {
     const token = this.next();
 
     switch (token.kind) {
@@ -142,11 +155,44 @@ class Parser {
       this.expectOperator(")");
       return expression;
     }
+    if (token.text === "{") {
+      return this.parseMap(token);
+    }
     if (token.text === "!" || token.text === "-") {
       const operand = this.parseExpression(UNARY_BINDING_POWER);
       return { kind: "unary", operator: token.text, operand, span: joinSpans(token.span, operand.span) };
     }
     return raise("unexpectedToken", { token: token.text }, token.span);
+  }
+
+  private parseMap(opening: Token): Expression {
+    const entries: MapEntry[] = [];
+    while (!this.isOperator(this.peek(), "}")) {
+      const entry = this.parseMapEntry();
+      if (entries.some((existing) => existing.key === entry.key)) {
+        raise("duplicateKey", { key: entry.key }, entry.keySpan);
+      }
+      entries.push(entry);
+      if (!this.consumeOperator(",")) {
+        break;
+      }
+    }
+    const closing = this.expectOperator("}");
+    return { kind: "map", entries, span: joinSpans(opening.span, closing.span) };
+  }
+
+  private parseMapEntry(): MapEntry {
+    const { name, span } = this.parseKey();
+    const value: Expression = this.consumeOperator(":") ? this.parseExpression() : { kind: "literal", value: name, span };
+    return { key: name, keySpan: span, value };
+  }
+
+  private parseKey(): { name: string; span: Span } {
+    const token = this.next();
+    if (token.kind === "identifier" || token.kind === "string") {
+      return { name: token.kind === "string" ? token.value : token.text, span: token.span };
+    }
+    return unexpected(token);
   }
 
   private parseCall(name: Extract<Token, { kind: "identifier" }>): Expression {
@@ -194,11 +240,17 @@ class Parser {
 
   private expectOperator(operator: Operator): Token {
     const token = this.next();
-    if (this.isOperator(token, operator)) {
-      return token;
-    }
-    return token.kind === "end" ? raise("unexpectedEnd", {}, token.span) : raise("unexpectedToken", { token: token.text }, token.span);
+    return this.isOperator(token, operator) ? token : unexpected(token);
   }
+
+  private expectIdentifier(): Extract<Token, { kind: "identifier" }> {
+    const token = this.next();
+    return token.kind === "identifier" ? token : unexpected(token);
+  }
+}
+
+function unexpected(token: Token): never {
+  return token.kind === "end" ? raise("unexpectedEnd", {}, token.span) : raise("unexpectedToken", { token: token.text }, token.span);
 }
 
 function joinSpans(first: Span, second: Span): Span {
