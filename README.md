@@ -1,8 +1,50 @@
 # Dynamic Sheets
 
-Build and fill in dynamic sheets – fixed-size pages with freely placed inputs that react to each other through a small template language. Runs entirely in the browser; sheets are stored as `.sheet.json` in the browser, on disk or in Google Drive.
+Build and fill in dynamic sheets – fixed-size pages with freely placed inputs that react to each other through a small template language. Runs entirely in the browser; sheets are stored as `.sheet.json` in the browser or on disk.
 
-See [docs/spec.md](docs/spec.md) for the full specification.
+- [docs/spec.md](docs/spec.md) – what the app does today.
+- [docs/todo.md](docs/todo.md) – planned features, with what is decided and what is open.
+
+## Roadmap
+
+Work happens in phases: one phase is finished before the next one starts. When a phase is done, its todo section moves into the spec.
+
+### Done
+
+| Phase | Scope | Spec |
+|---|---|---|
+| 0 | Foundation: cleanup, dependencies, structure, tokens, i18n, docs | [9](docs/spec.md#9-architecture) |
+| 1 | Script language with tests | [3](docs/spec.md#3-template-and-expression-language) |
+| 2 | Model (zod, migrations) and `sheet` / `script` stores | [8.1](docs/spec.md#81-file-format), [9.2](docs/spec.md#92-stores-pinia-setup-stores) |
+| 3 | UI component library | [9.1](docs/spec.md#91-folder-structure) |
+| 4 | Rendering and fill mode | [2](docs/spec.md#2-modes), [4](docs/spec.md#4-elements) |
+| 5 | Design mode and sheet settings (page size, grid cell size, pages) | [5](docs/spec.md#5-layout), [6](docs/spec.md#6-editor-ux) |
+| 6 | History and clipboard | [6.6](docs/spec.md#66-undoredo), [6.7](docs/spec.md#67-clipboard-and-shortcuts) |
+| 7 | Local persistence (draft, browser, disk, recent, autosave) | [8](docs/spec.md#8-persistence) |
+
+### Next
+
+| Phase | Scope | Todo |
+|---|---|---|
+| 8 | Choice element (dropdown, radio, segment) and the inline options map | [9](docs/todo.md#9-choice-element) |
+| 9 | Resources tab with the Variables tab (replaces the Variables dialog) | [1](docs/todo.md#1-resources-tab) |
+| 10 | Colors tab; the palette becomes part of it | [3](docs/todo.md#3-colors) |
+| 11 | Resource references `#tab.key` and render options for `${…}` | [2](docs/todo.md#2-resource-references) |
+| 12 | Settings dialog (app and sheet settings combined) and themes (sheet in dark mode) | [11](docs/todo.md#11-app-settings-and-themes) |
+| 13 | Icons (Icons tab, colorable) | [4](docs/todo.md#4-icons) |
+| 14 | Text markup (bold, italic, color, marker, tag) | [6](docs/todo.md#6-text-markup) |
+| 15 | Images (image element, Images tab) | [5](docs/todo.md#5-images) |
+| 16 | Tables and lookups | [7](docs/todo.md#7-tables) |
+| 17 | Anonymous inline controls | [8](docs/todo.md#8-anonymous-inline-controls) |
+| 18 | Visibility conditions and groups | [10](docs/todo.md#10-visibility-and-groups) |
+| 19 | Functions and buttons | [12](docs/todo.md#12-functions-and-buttons) |
+| 20 | Number formatting | [16](docs/todo.md#16-number-formatting) |
+| 21 | Element styling (border, background, …) | [19](docs/todo.md#19-element-styling) |
+| 22 | Boxes and dividers | [18](docs/todo.md#18-boxes-and-dividers) |
+| 23 | Google Drive | [13](docs/todo.md#13-google-drive) |
+| 24 | PWA | [14](docs/todo.md#14-pwa) |
+| 25 | More languages | [17](docs/todo.md#17-more-languages) |
+| 26 | Printing and PDF export | [15](docs/todo.md#15-printing-and-pdf-export) |
 
 ## Development
 

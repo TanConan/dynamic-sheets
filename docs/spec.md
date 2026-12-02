@@ -2,7 +2,7 @@
 
 Dynamic Sheets is a client-only web app for building and filling in **dynamic sheets**: fixed-size pages (A4, custom, …) with freely placed input elements whose content reacts to other inputs through a small template language. A typical use case is a tabletop RPG character sheet, but nothing in the app is specific to any game.
 
-There is no backend. The app creates, edits, renders and stores `*.sheet.json` files in the browser, on disk or in Google Drive.
+There is no backend. The app creates, edits, renders and stores `*.sheet.json` files in the browser or on disk.
 
 ## 1. Core concepts
 
@@ -52,7 +52,7 @@ Example (weapon text): `Dagger, piercing: 2D6 + ${strength * 2}` renders `Dagger
 - Types: `number`, `string`, `boolean`.
 - Literals: `12`, `1.5`, `"text"` (double quotes, `\"` and `\\` escapes), `true`, `false`.
 - No implicit coercion except `+` with a string operand, which concatenates the rendered values.
-- Rendering: numbers with at most 2 fraction digits (trailing zeros trimmed), booleans as `true`/`false`, strings as is. Richer formatting comes later. In fill mode, a boolean in text, labels and textareas is shown as a checkbox (see 3.10); where only text is possible (option labels, the value of a named textarea) it stays `true`/`false`.
+- Rendering: numbers with at most 2 fraction digits (trailing zeros trimmed), booleans as `true`/`false`, strings as is. In fill mode, a boolean in text, labels and textareas is shown as a checkbox (see 3.10); where only text is possible (option labels, the value of a named textarea) it stays `true`/`false`.
 
 ### 3.3 Operators (lowest to highest precedence)
 
@@ -72,7 +72,7 @@ Example (weapon text): `Dagger, piercing: 2D6 + ${strength * 2}` renders `Dagger
 
 `floor(x)`, `ceil(x)`, `round(x)`, `abs(x)`, `min(a, b, …)`, `max(a, b, …)`, `signed(x)` (renders numbers with an explicit sign like a modifier: `+3`, `+0`, `-1`; returns a string).
 
-There are no user-defined functions in expressions and no dice rolling in expressions – dice are rolled in real life. (Planned after the MVP: functions run by buttons, which change values and may use random numbers – see 11.3.)
+There are no user-defined functions in expressions and no dice rolling in expressions – dice are rolled in real life.
 
 ### 3.5 Identifiers and scope
 
@@ -96,7 +96,7 @@ Example: `${athletics_proficient ? strength_mod + 2 : strength_mod}`.
 
 - The sheet is evaluated as a whole: all declarations form a **dependency graph**, evaluated in topological order and recomputed reactively when a value changes.
 - Cycles (`a = b + 1`, `b = a + 1`) are detected; every variable in the cycle is an error.
-- The language is implemented as a hand-written lexer and Pratt parser in `src/script`. **No `eval`, no `Function`** – sheets are shared via Drive and must never execute code.
+- The language is implemented as a hand-written lexer and Pratt parser in `src/script`. **No `eval`, no `Function`** – sheets are shared as files and must never execute code.
 
 ### 3.8 Errors
 
@@ -159,7 +159,7 @@ Every element has:
 
 Elements may overlap. Content that does not fit scrolls inside the element; in design mode an overflowing element shows a warning indicator in its bottom-right corner (measured on what design mode shows, i.e. the raw text).
 
-### 4.2 Element types (MVP)
+### 4.2 Element types
 
 | Type | Configuration | Value (in `values`) |
 |---|---|---|
@@ -191,8 +191,6 @@ Elements may overlap. Content that does not fit scrolls inside the element; in d
 
 Number values are not clamped to their range in the data; ranges may depend on other variables, and a value outside the current range is kept as is.
 
-Later: image, box/frame, divider.
-
 ## 5. Layout
 
 - **Page size** in millimeters: presets A4, A5, Letter, or custom width/height.
@@ -216,7 +214,7 @@ Dropdowns (select and number elements, inline controls, dialog fields) are not n
 
 ### 6.1 Toolbar
 
-Sheet name with its save location, save status and file menu, mode switch (Design/Fill), add element (design mode), undo/redo, sheet settings, variables, app settings, zoom. On narrower screens the toolbar has two rows: the name on the left and the zoom on the right on top; the mode switch on the left and undo/redo, add element, variables and sheet settings on the right below. Segmented controls show only their icons when there is not enough room for their labels; the mode switch shows its labels from 576 px on (like the save status), so it does not change when the buttons next to it change with the mode. Below 340 px the variables and the sheet settings share a menu button (☰), so the toolbar still fits down to 280 px. The sheet name is applied when its field is left (or on Enter), so renaming is one undo step.
+Sheet name with its save location, save status and file menu, mode switch (Design/Fill), add element (design mode), undo/redo, sheet settings, variables, zoom. On narrower screens the toolbar has two rows: the name on the left and the zoom on the right on top; the mode switch on the left and undo/redo, add element, variables and sheet settings on the right below. Segmented controls show only their icons when there is not enough room for their labels; the mode switch shows its labels from 576 px on (like the save status), so it does not change when the buttons next to it change with the mode. Below 340 px the variables and the sheet settings share a menu button (☰), so the toolbar still fits down to 280 px. The sheet name is applied when its field is left (or on Enter), so renaming is one undo step.
 
 ### 6.2 Adding elements
 
@@ -246,7 +244,7 @@ Opened by right click or long press (~500 ms). Built with `popover` and CSS anch
 
 ### 6.5 Dialogs
 
-All configuration happens in modal `<dialog>`s (styled as a bottom sheet on small viewports): element configuration, sheet settings (page size, grid, pages, palette), variables overview, open/save, app settings.
+All configuration happens in modal `<dialog>`s (styled as a bottom sheet on small viewports): element configuration, sheet settings (page size, grid, pages, palette), variables overview, open/save, save target, leaving a sheet.
 
 - On small viewports the bottom sheet grows with its content up to the bottom edge of the app header (CSS anchor positioning on the toolbar), never above it. Only the body scrolls; header and footer stay put. On open the dialog itself is focused, not its first button.
 - Field labels in dialogs only name their fields (for assistive technology too): clicking a label does nothing – no focus, no toggled checkbox, no opened dropdown. The layout makes clear which label belongs to which field. iOS Safari still focuses the field of a tapped label; that browser default is accepted. On touch screens checkboxes and switches get a larger invisible hit area of their own instead.
@@ -284,10 +282,9 @@ Runtime messages that need no answer (e.g. a sheet that could not be opened) app
 
 ## 7. Theming
 
-- **User settings** (persisted in the browser, not in the sheet): autosave on/off (8.3); editor theme and sheet theme, each `system | light | dark`. Both dark means everything is dark.
-- **Sheet palette** (stored in the sheet): a few base colors – `primary`, `accent`, `paper`, `ink`, `border`. Dark variants are derived automatically with relative color syntax (`oklch(from …)`) and applied via `light-dark()` / `color-scheme` on the sheet container; each dark variant can be overridden manually. Example: a vampire character uses a red primary.
-- No per-element colors in the MVP.
-- Editor tokens are CSS custom properties (`src/assets/styles/_tokens.scss`).
+- **Editor:** follows the system color scheme (`color-scheme: light dark`); all editor colors are CSS custom properties with `light-dark()` values (`src/assets/styles/_tokens.scss`).
+- **Sheet palette** (stored in the sheet, edited in the sheet settings): five base colors – `primary`, `accent`, `paper`, `ink`, `border` – applied as custom properties on the sheet container. Only the light values are used; the sheet always renders light. Example: a vampire character uses a red primary.
+- There are no per-element colors.
 
 ## 8. Persistence
 
@@ -310,7 +307,7 @@ Runtime messages that need no answer (e.g. a sheet that could not be opened) app
 
 - `values` is keyed by element id, so renaming a variable keeps its value.
 - All element, page and option ids must be unique within the file.
-- Palette colors are `#rrggbb` hex values: `{ "light": "#…", "dark"?: "#…" }`.
+- Palette colors are `#rrggbb` hex values: `{ "light": "#…", "dark"?: "#…" }`. The dark value is accepted but not edited or used yet.
 - Schemas, validation and inferred types are defined with **zod**. Loading runs a migration chain from the file's `version` to the current one, then validates.
 - File extension: `.sheet.json`.
 
@@ -322,7 +319,6 @@ All providers implement the same interface (open, save, save as).
 |---|---|
 | Browser | IndexedDB via `idb-keyval` (one record per sheet: id, name, text, last use) |
 | Disk | File System Access API (`showOpenFilePicker`, `showSaveFilePicker`, Chromium only); the file handle is kept in IndexedDB to reopen recent files (after a permission prompt). Without the API (Safari, Firefox) "Open file…" uses a file input and the opened sheet becomes the draft; there is no disk location there. |
-| Google Drive | See 8.4 |
 
 ### 8.3 Saving behavior
 
@@ -332,27 +328,13 @@ All providers implement the same interface (open, save, save as).
 - **Saving:** Save (when the sheet has no location yet) and Save as… ask where to save: **In this browser** (immediately, named after the sheet) or **As a file** (the system save dialog; only with the File System Access API). From then on **autosave** writes 2 s after the last commit (6.6) – also after undo and redo; a commit made while writing is saved right after. Only committed state is ever written (draft and autosave alike): changes in an open dialog are saved only after "Done", and a reload in between drops them. Leaving a sheet writes pending changes first; when that fails (status `Could not save`, e.g. the file access was revoked), it asks "Save the changes?" with **Save** (tries again, asking for permission), **Discard** and **Cancel** instead of dropping the changes. With **autosave off**, commits only mark the sheet `Unsaved changes`; Save (or clicking the status) writes it, leaving it asks "Save the changes?" (Save, Discard, Cancel), and turning autosave on again saves pending changes. Drafts are kept either way.
 - **Status** next to the sheet name: `Not saved` (draft), `Saved`, `Unsaved changes`, `Saving…`, `Could not save`. On phones only its icon is shown. While there is something to save, clicking it saves. A file whose access was revoked cannot be autosaved (`Could not save`); saving by hand asks for permission again. Between the name and the status an icon shows where the sheet is saved (globe: in this browser, file: as a file); a draft has none.
 - **File menu** (next to the status): New sheet (Alt/⌥+N – Ctrl/Cmd+N is reserved by the browsers for a new window; ignored while typing in a text field, where ⌥N types characters on a Mac), Open… (Ctrl/Cmd+O), Save (Ctrl/Cmd+S), Save as… (Ctrl/Cmd+Shift+S), **Autosave** (a check item, on by default, a user setting), **Download a copy**. Downloading works in every browser and is not a location: the sheet stays where it is. The shortcuts do nothing while a dialog is open (the browser's own save/open is still suppressed).
-- **Open dialog:** **Open file…** and one **Recent** list with all sheets stored in this browser and the recently opened files (at most 20), sorted by last use, each with its location and date. A segmented control filters the list: **All**, **Browser**, **Disk** (shown only where files can be opened; later Google Drive). New sheet is only in the file menu. Browser sheets can be deleted (after a confirmation), files removed from the list; the open sheet is marked and cannot be removed. Errors while opening (missing sheet, no permission, unreadable or invalid file), also from the reopen prompt, are shown as an error toast (6.8); the current sheet and the dialog stay as they are.
+- **Open dialog:** **Open file…** and one **Recent** list with all sheets stored in this browser and the recently opened files (at most 20), sorted by last use, each with its location and date. A segmented control filters the list: **All**, **Browser**, **Disk** (shown only where files can be opened). New sheet is only in the file menu. Browser sheets can be deleted (after a confirmation), files removed from the list; the open sheet is marked and cannot be removed. Errors while opening (missing sheet, no permission, unreadable or invalid file), also from the reopen prompt, are shown as an error toast (6.8); the current sheet and the dialog stay as they are.
 - **Closing the tab** (`beforeunload`) warns only while a change has not been written yet (pending draft or autosave, saving, error) or is not committed yet (an open dialog with changes). When the page is hidden, pending writes are flushed.
 - Only one sheet is open at a time. The last opened location, the recent files and the editor mode (Design/Fill) are persisted (`pinia-plugin-persistedstate`, validated with zod when read).
 
-### 8.4 Google Drive
+## 9. Architecture
 
-- The user sees the usual "Sign in with Google / allow Dynamic Sheets to access …" consent.
-- Auth via Google Identity Services token client (script from Google, not an npm package); REST calls via plain `fetch` against Drive API v3.
-- Scope `drive.file`: the app only sees files it created or the user explicitly opened with it. Non-sensitive scope, no Google verification process.
-- The **Google Picker** is used to open files and to choose the target folder on save – the user decides where files go.
-- No backend means no refresh token: after ~1 h a new token is requested, usually silently.
-- A Google Cloud project with an OAuth client ID is required; setup steps are documented in phase 9.
-- Later: `?drive=<fileId>` links to open a shared sheet directly.
-
-## 9. PWA
-
-Installable and usable offline via `vite-plugin-pwa`.
-
-## 10. Architecture
-
-### 10.1 Folder structure
+### 9.1 Folder structure
 
 ```
 src/
@@ -370,7 +352,7 @@ src/
   assets/styles/
 ```
 
-### 10.2 Stores (Pinia setup stores)
+### 9.2 Stores (Pinia setup stores)
 
 | Store | Responsibility | Persisted |
 |---|---|---|
@@ -383,140 +365,13 @@ src/
 | `settings` | user settings (autosave) | `localStorage` |
 | `history` | undo/redo timeline; the actions of `design`, `editor` and `dialog` commit its steps | no |
 | `persistence` | current location, save status, autosave, draft, open/save flows | draft in IndexedDB |
-| `google-auth` | token and sign-in state | no |
 | `recent` | the last opened location and the recently opened files | yes |
-| `settings` | editor/sheet theme, later language | yes |
 
-### 10.3 Libraries
+### 9.3 Libraries
 
 Runtime: `vue`, `pinia`, `pinia-plugin-persistedstate`, `@vueuse/core`, `@vueuse/components`, `@vueuse/integrations`, `idb-keyval`, `vue-i18n`, `zod`.
-Build/dev: `vite`, `unplugin-icons` with `@iconify-json/lucide` and `@iconify-json/logos`, `vitest`, `vite-plugin-qrcode` and `@vitejs/plugin-basic-ssl` (`pnpm dev:phone`: HTTPS dev server with QR code for testing on phones), `vite-plugin-pwa` (phase 10), plus the existing lint/format tooling.
+Build/dev: `vite`, `unplugin-icons` with `@iconify-json/lucide` and `@iconify-json/logos`, `vitest`, `vite-plugin-qrcode` and `@vitejs/plugin-basic-ssl` (`pnpm dev:phone`: HTTPS dev server with QR code for testing on phones), `vite-plugin-vue-devtools`, plus the existing lint/format tooling.
 
-### 10.4 Internationalization
+### 9.4 Internationalization
 
 All user-visible text goes through `vue-i18n` keys. Locale files live in `src/i18n/locales/*.json` and are picked up automatically; currently only `en.json` exists.
-
-## 11. Roadmap
-
-| Phase | Scope | Status |
-|---|---|---|
-| 0 | Foundation: cleanup, dependencies, structure, tokens, i18n, docs | done |
-| 1 | Script language with tests | done |
-| 2 | Model (zod v1, migrations) and `sheet` / `script` stores | done |
-| 3 | UI component library | done |
-| 4 | Rendering and fill mode | done |
-| 5 | Design mode, including the sheet settings dialog where the user sets page size and the **grid cell size** (default 5 mm, freely adjustable) | done |
-| 6 | History and clipboard | done |
-| 7 | Local persistence (draft, browser, disk, recent, autosave) | done |
-| 8 | Theming | open |
-| 9 | Google Drive | open |
-| 10 | PWA | open |
-
-The **MVP is complete after phase 10**.
-
-Later: images, icons, functions and buttons, boxes/dividers, PDF export and printing, `?drive=` links, text formatting (markdown-lite), number formatting, more languages.
-
-### 11.1 After the MVP: images
-
-Images come in two flavors that share one mechanism: the image element only ever holds a **URL**.
-
-- **Image element:** its single source property is a URL. The sheet renders whatever the URL points to; the element never stores image data itself. Size and position work like every other element (grid cells).
-- **External images:** an `https://…` URL is loaded directly by the browser. Nothing is copied into the sheet, so the sheet file stays small.
-- **Embedded images:** inserting an image file (picking a file, pasting, drag & drop) stores the file in the sheet's new **Resources** tab and fills the element's URL with an internal URL that points there (resolved by the app's own routing, e.g. `resource:<id>`). Embedded images are part of the sheet file, so they travel with it (disk, Drive) and always work offline.
-- **Resources tab:** lists the sheet's embedded files with preview, name and size, and shows which elements use them; unused files can be removed.
-- **Offline and broken links:** when an external image cannot be loaded – offline, or the link is dead – the element shows a placeholder with an offline/unavailable warning instead. Nothing else breaks: layout, values and scripts are unaffected, and the image appears as soon as it can be loaded again.
-- **To decide later:** the exact internal URL scheme, size limits and compression for embedded files, supported formats, how the image fills its box (contain/cover), and alt text for accessibility.
-
-### 11.2 After the images: icons
-
-A small, built-in icon set that works everywhere text does.
-
-- **Icon set:** a curated list of about 100 icons suited to tabletop sheets (heart, shield, sword, arrows, dice, …), taken from Lucide and game-icons. Each icon has a stable `snake_case` key (`heart`, `shield`, `arrow_up`). The icons are bundled with the app, so they always work offline; there is no way to add custom icons (images cover that).
-- **Syntax:** `#{key}` is part of the template syntax next to `${}` and `@{}` and works in **every template**: text and label content, textareas, option labels of select and radio group elements, and the label of the button element (11.3). `\#{` renders the literal characters.
-- **Rendering:** an icon is drawn inline at the size of the surrounding text and in its color (`currentColor`), so it follows the text style and the theme. Dropdown lists show the icons of their option labels, since they are rendered by the app (`ListboxSelect`).
-- **Errors:** an unknown key is a template error (`unknownIcon`) with a span, reported like other template errors.
-- **Editing:** after `#{` the completion lists the icon keys with a preview of each icon. Dialog fields that edit templates (content, option labels, button label) get an icon picker that inserts `#{key}` at the caret.
-- **To decide later:** the exact list of icons, and what an icon becomes where a template is reduced to plain text (the value of a named textarea).
-
-### 11.3 After the images: functions and buttons
-
-Functions are named procedures, written by the sheet author, that **change values** of the sheet. They run only when a **button element** is pressed in fill mode – never while the sheet is evaluated. Expressions stay pure: user functions cannot be called from `${}` or `@{}`, and the built-in functions of 3.4 are unaffected. Functions change values only, never the layout or the configuration of elements.
-
-Example: a sheet declares `HP: @{health = 12}` in a textarea and has a button "Take 3 damage" that runs `take_damage(health, 3)`:
-
-```
-function take_damage(ref target, amount) {
-  target -= amount
-  if (target <= 0) {
-    target = 0
-    @unconscious = true
-  }
-}
-```
-
-Pressing the button rewrites the textarea text to `HP: @{health = 9}`.
-
-#### Language
-
-A small statement language in the style of JavaScript/C, built on the expression language (3.2–3.4): the same literals, operators, types and built-in functions. One statement per line.
-
-| Statement | Meaning |
-|---|---|
-| `let name = expression` | declares a local variable, visible in its block |
-| `name = expression`, `+=`, `-=`, `*=`, `/=` | assigns a local variable or a `ref` parameter |
-| `@name = expression`, `@name += …` | assigns a sheet variable |
-| `if (condition) { … } else if (condition) { … } else { … }` | the condition must be a boolean |
-| `other_function(argument, …)` | runs another function (functions return no value) |
-
-- **Names:** `@name` always means a **sheet variable** – for reading (`let total = @strength_mod + bonus`) and for writing. Names without `@` are only parameters and local variables. Nothing shadows anything, and a function shows at a glance what it reads from and writes to the sheet.
-- **Assignable sheet variables:** only values that can also be changed by hand – number, checkbox, select and radio group elements, and declarations with a fixed value in textareas (`@{health = 3}`, the same as inline controls in 3.10). Assigning a computed declaration (`@{max_hp = con * 2}`), a named textarea or an unknown variable is an error. Writing a declaration rewrites its literal in the textarea text; writing an element sets its stored value.
-- **Types when writing:** the new value must have the type of the current one (number, boolean, string). A select or radio group only accepts one of its keys. Numbers are not clamped to a range, like stored values (4.3).
-- **Random numbers:** `random(min, max)` returns a random integer between `min` and `max` (both included). It is available only inside functions – expressions stay deterministic – and the result is usually stored in a variable shown on the sheet, e.g. `@last_roll = random(1, 20) + @attack_bonus`.
-- **No loops** for now, and no return values. There is no other output than changed values: results that should be seen are written to a variable on the sheet.
-
-#### Parameters
-
-- A parameter list like `(ref target, amount)` has two kinds of parameters:
-  - **Value parameters** (`amount`) receive a value. The argument can be any expression, evaluated when the button is pressed (`3`, `@level * 2`, `"fire"`). Assigning a value parameter is an error.
-  - **Reference parameters** (`ref target`) stand for an assignable sheet variable: reading `target` reads that variable, assigning `target` writes it. The argument must name an assignable sheet variable, or – when one function calls another – a `ref` parameter of the calling function.
-- Parameters are untyped; type errors show up when the function runs.
-- `@name` and reference parameters do the same thing; a reference parameter makes a function reusable for several variables (`decrease(health, 1)`, `decrease(arrows, 1)`).
-
-#### Running
-
-- **When:** a function runs when its button is pressed in fill mode. In design mode pressing a button selects it, like every element.
-- **Sequential:** statements run in order, and every assignment is visible to the following statements right away – including values derived from it (the dependency graph is evaluated again on the function's working copy).
-- **All or nothing:** a function runs on a working copy of the values. Only when it finishes without an error are all changes applied at once, as **one undo step**. On an error nothing changes.
-- **Calls:** functions may call other functions. Direct and indirect recursion is detected while editing and is an error, so a function always ends.
-- **Errors while editing** (shown in the function editor like template errors, and as an error badge on every button that uses the function): syntax errors, unknown sheet variables, parameters or functions, assigning something that is not assignable, wrong argument counts, recursion.
-- **Errors while running** (type errors, division by zero, a value that is none of a select's keys): nothing changes, the button shakes briefly and a short message names the function, the line and the error.
-
-#### Resources tab: functions
-
-- The Resources tab (11.1) gets a **Functions** section: a list of the sheet's functions, each with its own editor and its own errors. Functions can be added, removed (when buttons use a function, they are listed first) and renamed.
-- **Editor:** the author never types the frame `function …(…) { … }`. It is shown greyed out; the editable parts are a **name** field, a **parameter list** field (`ref target, amount`) and the **body**, a code field indented one level between the greyed-out braces. The body has syntax highlighting and completion: `@` lists the sheet variables (assignable ones first when assigning), plain names list parameters, locals and functions.
-- **Names:** a function is identified by its name alone, like a variable – there is no separate id. Names are identifiers, unique among the functions and not reserved (built-in functions, `true`, `false`, `let`, `if`, `else`, `ref`, `function`). Functions have their own namespace, separate from variables, because they are only called as statements. A new name is applied like a variable name (6.4): only when it is valid and not taken, so two functions never share a name.
-
-#### Button element
-
-A new element type `button`, rendered as a native `<button>`. It has no name and no value; it is not a variable source.
-
-| Setting | Meaning |
-|---|---|
-| Label | a template: may use `${…}` and icons `#{…}` (11.2), e.g. `#{heart} Heal (${heal_amount})` |
-| Function | picked from the list of the sheet's functions |
-| Arguments | one field per parameter: a dropdown of the assignable variables for `ref` parameters, an expression field for value parameters |
-| Enabled when | optional expression (normal expression syntax, without `@`) with a boolean result; the button is disabled while it is `false`, e.g. `arrows > 0` |
-| Confirmation | optional question; when set, pressing the button asks it in a confirmation dialog before running (e.g. "Take a long rest?") |
-
-- The button stores its function by name and its arguments by parameter name. Renaming the function rewrites the name in every button (see below); a button whose function no longer exists shows an error, like an expression with an unknown variable. When the parameter list changes, a missing argument is an error on the button until it is configured; arguments of removed parameters are dropped.
-
-#### Renaming, clipboard, file
-
-- **Renaming** (6.4) also covers functions: renaming a sheet variable rewrites `@name` in function bodies and the variable in button arguments and conditions; renaming a function rewrites its calls in other functions and its name in every button; renaming a parameter rewrites it in the body.
-- **Clipboard** (6.7): copying a button also copies the functions it uses and the functions those call. When pasting, a function with the same name and the same definition is reused; otherwise the function is added, with a `_2` suffix if the name is taken, and the pasted buttons and calls follow the rename.
-- **File:** the sheet gets a `functions` list (`{ name, params: { name, ref }[], body }`), migrated like every other format change (8.1).
-
-#### To decide later
-
-Loops (with a limit on iterations), comments in function bodies, a limit on executed statements, descriptions for functions shown in the button dialog, and how comfortable the body editor is on phones.

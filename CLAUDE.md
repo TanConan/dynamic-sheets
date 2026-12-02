@@ -1,11 +1,12 @@
 # CLAUDE.md
 
-Dynamic Sheets is a client-only Vue 3 web app for building and filling in dynamic sheets. The full product and technical specification lives in [docs/spec.md](docs/spec.md) – read it before working on a feature.
+Dynamic Sheets is a client-only Vue 3 web app for building and filling in dynamic sheets. [docs/spec.md](docs/spec.md) describes what the app does today, [docs/todo.md](docs/todo.md) the planned features – read both before working on a feature.
 
 ## Working agreement
 
 - The user communicates in German; everything that lands in the repository (code, identifiers, i18n keys, docs) is **American English**.
-- Work happens in the phases listed in the spec roadmap. Finish one phase, then stop and wait for the user to start the next one.
+- Work happens in the phases listed in the roadmap in [README.md](README.md). Finish one phase, then stop and wait for the user to start the next one. When a phase is done, move its section from `docs/todo.md` into `docs/spec.md`, so the spec only describes what exists.
+- **Before starting a phase**, every open point of its todo section must be settled in a grill-me session with the user (one question round after another until nothing is open). Write the answers into `docs/todo.md`. Then review the section once more for information that is still missing before touching code, and settle that too. Only then implement.
 - **Never commit.** The user reviews and commits themselves.
 - When in doubt about a product decision, ask instead of guessing.
 
@@ -16,6 +17,7 @@ Dynamic Sheets is a client-only Vue 3 web app for building and filling in dynami
 - Use the semantically correct element instead of `div` soup (`button`, `menu`, `label`, `fieldset`, `output`, `section`, …).
 - **Mobile first**: base styles target phones, larger viewports via `@include respond-to(sm)` etc. (min-width only).
 - Keep components small. Anything reusable goes into `src/components/ui` as part of the app's own component library. Only the main editor view may be large.
+- **Unify similar concepts.** Before implementing, look for existing logic that does something similar and extend it into one shared system (store action, composable, function, component) instead of adding a parallel variant. Similar things should work the same way and be found in one place – to a healthy degree, without forcing unrelated things into one abstraction.
 - Logic lives in **Pinia setup stores** (`src/stores/*-store.ts`, exported as `useXStore`). Components stay thin and mostly bind store state and actions.
 - Pure logic without Vue (the script language) lives in `src/script`.
 - Types are inferred from **zod** schemas in `src/model` – one source of truth.
@@ -58,7 +60,7 @@ Dynamic Sheets is a client-only Vue 3 web app for building and filling in dynami
 
 ## Dependencies
 
-Installed libraries are listed in the spec (section 10.3). Do not add new dependencies without asking the user first and explaining why.
+Installed libraries are listed in the spec (section 9.3). Do not add new dependencies without asking the user first and explaining why.
 
 ## Testing
 
