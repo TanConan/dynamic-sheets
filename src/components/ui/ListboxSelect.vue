@@ -293,7 +293,7 @@ useTap(
 .listbox-select--sheet {
   &:has(.listbox-select__trigger:focus-visible) {
     outline: var(--listbox-select-focus-ring, 2px solid var(--color-focus-ring));
-    outline-offset: 2px;
+    outline-offset: var(--listbox-select-focus-ring-offset, 2px);
   }
 
   .listbox-select__trigger:focus-visible {

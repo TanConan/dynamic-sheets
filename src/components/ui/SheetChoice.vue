@@ -74,14 +74,11 @@ const name = useId();
   vertical-align: middle;
 }
 
+// ListboxSelect draws the focus ring itself: this root is its root, so a ring set here would compete with its rule.
 .sheet-choice--dropdown {
   --listbox-select-padding: 0 0.3em;
-  --listbox-select-focus-ring: none;
+  --listbox-select-focus-ring-offset: 1px;
   @include sheet-control-frame;
-
-  &:has(:focus-visible) {
-    @include focus-ring(1px);
-  }
 }
 
 .sheet-choice__option {
