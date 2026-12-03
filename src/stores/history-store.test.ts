@@ -195,18 +195,37 @@ describe("history store", () => {
 
     it("drops a merged step that undid itself without merging into the step before", () => {
       const { sheet, history, pageId } = setup();
+      const design = useDesignStore();
+      const element = design.addElement("number", pageId, { x: 0, y: 0 });
+      history.commit();
+
+      design.moveSelection({ x: 1, y: 0 });
+      vi.advanceTimersByTime(MERGE_WINDOW);
+      design.moveSelection({ x: 1, y: 0 });
+      design.moveSelection({ x: -1, y: 0 });
+      design.moveSelection({ x: 1, y: 0 });
+
+      history.undo();
+      expect(sheet.findElement(element?.id ?? "")).toMatchObject({ x: 1, y: 0 });
+      history.undo();
+      expect(sheet.findElement(element?.id ?? "")).toMatchObject({ x: 0, y: 0 });
+      expect(sheet.elements).toHaveLength(1);
+    });
+
+    it("never merges value changes, however quickly they follow each other", () => {
+      const { sheet, history, pageId } = setup();
       const editor = useEditorStore();
       const check = sheet.addElement(pageId, "checkbox", { x: 0, y: 0 });
       history.commit();
 
-      editor.setValue(check?.id ?? "", false);
-      vi.advanceTimersByTime(MERGE_WINDOW);
       editor.setValue(check?.id ?? "", true);
       editor.setValue(check?.id ?? "", false);
       editor.setValue(check?.id ?? "", true);
 
       history.undo();
       expect(sheet.values[check?.id ?? ""]).toBe(false);
+      history.undo();
+      expect(sheet.values[check?.id ?? ""]).toBe(true);
       history.undo();
       expect(sheet.values[check?.id ?? ""]).toBeUndefined();
       expect(sheet.elements).toHaveLength(1);

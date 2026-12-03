@@ -137,12 +137,12 @@ export const useEditorStore = defineStore(
 
     function setValue(elementId: string, value: SheetValue) {
       sheetStore.setValue(elementId, value);
-      history.commit(`value:${elementId}`);
+      history.commit();
     }
 
     function replaceInValue(elementId: string, span: Span, value: Value) {
       sheetStore.replaceInValue(elementId, span, value);
-      history.commit(`value:${elementId}:${span.start}`);
+      history.commit();
     }
 
     function renameSheet(name: string) {

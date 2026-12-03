@@ -278,7 +278,7 @@ One timeline for everything – a dialog session that ends with "Done" is a sing
 
 - Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z and Ctrl+Y redo; the toolbar has buttons for both. Inside text fields (including the textarea editor) the shortcuts keep their native meaning for the text.
 - A step is recorded after every change: all changes made by one action form one step (a drag, a paste, a textarea edit, a toggled checkbox). While an editing dialog is open nothing is recorded; "Done" records the whole session as one step, discarding records nothing.
-- **Merging:** the same action on the same target repeated within 2 s of the previous one joins its step: moving the same selection (arrow keys or dragging), resizing the same element, changing the value of the same element or inline control. Different actions always stay separate steps. A merged step that ends where it started (a checkbox toggled twice) disappears.
+- **Merging:** in design mode, the same action on the same target repeated within 2 s of the previous one joins its step: moving the same selection (arrow keys or dragging), resizing the same element. Different actions always stay separate steps. A merged step that ends where it started disappears. Values never merge: every toggled checkbox, chosen option and number step is a step of its own, however quickly they follow each other.
 - Undoing while the textarea editor is open applies the edit first, then undoes it.
 - A new change after undoing drops the steps that could be redone. Opening another sheet starts a new timeline.
 
