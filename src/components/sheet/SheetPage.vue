@@ -125,8 +125,11 @@ const gridStyle = computed(() => ({
 // A selected label lightly marks the element it belongs to, and a selected element its labels. The mark sits below the
 // selection frames but above all elements.
 .sheet-page__linked {
+  $outline-width: screen-px(1.5px);
+
   z-index: 2147483645;
-  outline: screen-px(1.5px) dashed color-mix(in oklch, var(--color-primary) 70%, transparent);
+  outline: $outline-width dashed color-mix(in oklch, var(--color-primary) 70%, transparent);
+  outline-offset: calc(-1 * #{$outline-width});
   background: color-mix(in oklch, var(--color-primary) 8%, transparent);
   pointer-events: none;
 }

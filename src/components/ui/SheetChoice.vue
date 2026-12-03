@@ -85,9 +85,10 @@ const name = useId();
   cursor: pointer;
 }
 
+// Rows of radio buttons have no gap: the line height of the sheet already spaces them on the grid.
 .sheet-choice--radio {
   display: inline-flex;
-  gap: 0.25em 0.8em;
+  gap: 0 0.8em;
 
   &.sheet-choice--vertical {
     flex-direction: column;

@@ -1,19 +1,19 @@
-// Inter is shipped with the app, so text looks the same on every device and in print. Only the Latin subsets are
-// loaded; other scripts fall back to the system font. Its own line metrics center the capitals in a line.
+// Figtree is shipped with the app, so text looks the same on every device and in print. Only the Latin subsets are
+// loaded; other scripts fall back to the system font.
 
-@mixin inter-face($file, $unicode-range) {
+@mixin figtree-face($file, $unicode-range) {
   @font-face {
-    font-family: "Inter";
+    font-family: "Figtree";
     font-style: normal;
-    font-weight: 100 900;
+    font-weight: 300 900;
     font-display: swap;
     src: url($file) format("woff2-variations");
     unicode-range: $unicode-range;
   }
 }
 
-@include inter-face(
-  "@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2",
+@include figtree-face(
+  "@fontsource-variable/figtree/files/figtree-latin-ext-wght-normal.woff2",
   (
     U+0100-02BA,
     U+02BD-02C5,
@@ -35,8 +35,8 @@
   )
 );
 
-@include inter-face(
-  "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
+@include figtree-face(
+  "@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2",
   (
     U+0000-00FF,
     U+0131,

@@ -95,7 +95,7 @@ export function createDemoSheet(): Sheet {
       'Total: ${quantity * unit_price * (member ? 0.9 : 1) + (free_shipping ? 0 : shipping == "express" ? 15 : 5) + gift_wrap + card_fee[card] + candles * 2} EUR',
       'Paid by ${payment == "card" ? "card" : payment}.',
     ].join("\n"),
-    style: style(12),
+    style: style(11),
   });
 
   add(firstPage, "text", { x: 2, y: 44, w: 38, h: 2, content: "This line has a typo: ${quantiy * 2}", style: style(10) });

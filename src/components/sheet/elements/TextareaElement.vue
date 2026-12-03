@@ -108,11 +108,13 @@ const source = computed(() => {
   height: 100%;
 }
 
+// No vertical padding: the line height already leaves room above and below the text, like in text elements. With it,
+// as many lines as fit into the height by their line height would overflow by a fraction and show a scrollbar.
 .textarea-element__box {
   width: 100%;
   height: 100%;
   @include sheet-control-frame;
-  padding: 0.5mm 1mm;
+  padding: 0 1mm;
   white-space: pre-wrap;
   overflow: auto;
 

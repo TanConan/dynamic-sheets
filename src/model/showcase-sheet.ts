@@ -314,15 +314,19 @@ function addChoicePage(sheet: Sheet) {
   page.subheading("Inline in a textarea");
   page.row(
     inline("Dropdown (default)", 'Size: @{ch_size = "m"; options: {s: "Small", m: "Medium", l: "Large"}}'),
-    inline('display: "radio"', 'Tea: @{ch_tea = "mint"; display: "radio", options: {green: "Green", black: "Black", mint: "Mint"}}'),
-  );
-  page.row(
     inline('display: "segment"', 'Side: @{ch_side = "left"; display: "segment", options: {left: "Left", right: "Right"}}'),
+  );
+  page.row(inline('display: "radio"', 'Tea: @{ch_tea = "mint"; display: "radio", options: {green: "Green", black: "Black", mint: "Mint"}}', CONTENT_WIDTH));
+  page.row(
     inline('Shorthand: {a} means {a: "a"}', 'Letter: @{ch_letter = "b"; options: {a, b, c}}'),
+    inline("Options from a map variable", 'Cups: @{ch_cups = {s: "Small", l: "Large"}} @{ch_cup = "l"; options: ch_cups}'),
   );
   page.row(
-    inline("Options from a map variable", 'Cups: @{ch_cups = {s: "Small", l: "Large"}} @{ch_cup = "l"; options: ch_cups}'),
-    inline("Labels from expressions", 'Delivery: @{ch_delivery = "fast"; display: "segment", options: {std: "Standard", fast: "Express +" + ch_fee}}'),
+    inline(
+      "Labels from expressions",
+      'Delivery: @{ch_delivery = "fast"; display: "segment", options: {std: "Standard", fast: "Express +" + ch_fee}}',
+      CONTENT_WIDTH,
+    ),
   );
   page.row(inline("Error: not one of the keys", 'Pick: @{ch_wrong = "z"; options: {a, b}}'), inline("Error: options missing", 'Pick: @{ch_missing = "a";}'));
 }

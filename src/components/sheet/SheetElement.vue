@@ -33,6 +33,10 @@ const root = useTemplateRef("root");
 const isDesign = computed(() => editor.mode === "design");
 const isSelected = computed(() => isDesign.value && design.isSelected(props.element.id));
 const errors = computed(() => script.errorsOf(props.element.id));
+const framed = computed(() => {
+  const { element } = props;
+  return element.type === "textarea" || element.type === "number" || (element.type === "choice" && element.display !== "radio");
+});
 const overflowing = useContentOverflow(root, isDesign);
 
 const accessibleName = computed(() => {
@@ -79,7 +83,7 @@ function configure() {
   <div
     ref="root"
     class="sheet-element"
-    :class="[`sheet-element--${element.type}`, { 'sheet-element--design': isDesign, 'sheet-element--selected': isSelected }]"
+    :class="[`sheet-element--${element.type}`, { 'sheet-element--design': isDesign, 'sheet-element--framed': framed, 'sheet-element--selected': isSelected }]"
     :style="style"
     :data-element-id="element.id"
     :tabindex="isDesign ? 0 : undefined"
@@ -103,22 +107,33 @@ function configure() {
 </template>
 
 <style lang="scss" scoped>
-// An element with an open dropdown list is raised like the edited textarea, so the list is never covered.
+// Lines follow the grid: the line height is 1.25 times the font size, rounded up to a multiple of half a cell, so text of
+// the default size fills exactly one cell per line and lines of every size sit on the (half) grid. Children inherit the
+// computed length, so inline controls and the raw text of the textarea editor keep the same rhythm.
 .sheet-element {
   position: relative;
   z-index: var(--element-z);
   min-width: 0;
   min-height: 0;
-  line-height: 1.3;
+  line-height: round(up, 1.25em, calc(var(--cell-size) / 2));
 
-  // In design mode every element shows its box, so empty elements can be found and grabbed.
+  // An element with an open dropdown list is raised like the edited textarea, so the list is never covered.
   &:has([role="combobox"][aria-expanded="true"]) {
     z-index: 2147483640;
   }
 
+  // In design mode every element shows its box, so empty elements can be found and grabbed. The dashed box lies inside
+  // the element's grid area. Elements with a frame of their own already show their box and only get the outline on
+  // hover.
   &--design {
-    outline: screen-px(1px) dashed color-mix(in oklch, var(--sheet-ink) 30%, transparent);
-    outline-offset: 0;
+    $outline-width: screen-px(1px);
+
+    outline: $outline-width dashed color-mix(in oklch, var(--sheet-ink) 30%, transparent);
+    outline-offset: calc(-1 * #{$outline-width});
+
+    &.sheet-element--framed {
+      outline-color: transparent;
+    }
 
     &:not(.sheet-element--selected):hover {
       outline-color: color-mix(in oklch, var(--color-primary) 60%, transparent);

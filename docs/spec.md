@@ -167,6 +167,7 @@ Every element has:
 - `x`, `y`, `w`, `h` – integer grid cells, `x`/`y` zero-based from the top left
 - `z` – stacking order within the page
 - `style` for every element except checkbox: `fontSize` (pt, default 10), `fontWeight` (`regular | bold`), `textAlign` (`start | center | end`)
+- **Line height follows the grid:** 1.25 × the font size, rounded up to a multiple of half a cell. With the default 5 mm cells, up to 11 pt get 5 mm lines (the default size fills exactly one cell per line), 12 to 17 pt 7.5 mm, 18 to 22 pt 10 mm. So lines of every element sit on the (half) grid; rows of radio buttons have no extra gap.
 
 Elements may overlap. Content that does not fit scrolls inside the element; in design mode an overflowing element shows a warning indicator in its bottom-right corner (measured on what design mode shows, i.e. the raw text).
 
@@ -218,6 +219,7 @@ Number values are not clamped to their range in the data; ranges may depend on o
 - Ctrl+mouse wheel, trackpad pinch and two-finger pinch on touch screens zoom the sheet (continuously, around the pointer or the fingers) instead of the browser. Browser pinch and double-tap zoom are disabled app-wide (`touch-action: pan-x pan-y`, plus `maximum-scale=1` against the iOS zoom into focused fields), so there is only one zoom and fixed UI never drifts out of view. Ctrl/Cmd + `+` / `-` step through the zoom levels, Ctrl/Cmd + `0` returns to 100 %.
 - The app behaves like a native app: long presses and double clicks never select UI or sheet text and do not open the iOS callout. Only inputs and the textarea editor allow text selection.
 - Grid lines are not shown permanently. Design mode is marked by a construction-tape frame (yellow/black stripes) around every page instead.
+- In design mode every element shows its box as a thin dashed line inside its grid area, so empty elements can be found. Elements with a frame of their own (textarea, number, choice as dropdown or segment) show only that frame; the dashed line appears on hover.
 - Labels are vertically centered in their box, all other text starts at the top.
 - Fill mode focus order follows position (top-left to bottom-right).
 - Default new sheet: A4, 5 mm grid, one page, default palette.
@@ -385,7 +387,7 @@ src/
 
 ### 9.3 Libraries
 
-Runtime: `vue`, `pinia`, `pinia-plugin-persistedstate`, `@vueuse/core`, `@vueuse/components`, `@vueuse/integrations`, `idb-keyval`, `vue-i18n`, `zod`, `@fontsource-variable/inter` (the Inter font, self-hosted; `src/assets/styles/_fonts.scss` loads its Latin subsets).
+Runtime: `vue`, `pinia`, `pinia-plugin-persistedstate`, `@vueuse/core`, `@vueuse/components`, `@vueuse/integrations`, `idb-keyval`, `vue-i18n`, `zod`, `@fontsource-variable/figtree` (the Figtree font, self-hosted; `src/assets/styles/_fonts.scss` loads its Latin subsets).
 Build/dev: `vite`, `unplugin-icons` with `@iconify-json/lucide` and `@iconify-json/logos`, `vitest`, `vite-plugin-qrcode` and `@vitejs/plugin-basic-ssl` (`pnpm dev:phone`: HTTPS dev server with QR code for testing on phones), `vite-plugin-vue-devtools`, plus the existing lint/format tooling.
 
 ### 9.4 Internationalization

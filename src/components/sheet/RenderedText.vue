@@ -49,12 +49,21 @@ const segments = computed(() =>
 </template>
 
 <style lang="scss" scoped>
+// Code in the running text is set in the monospace font. Its line metrics differ from those of the text font, so its own
+// line box would sit a little higher or lower around the shared baseline and make the line taller than the grid line.
+// With `line-height: 0` it adds nothing; the line height comes from the text around it (every line has its strut), and
+// the highlight still covers the glyphs.
+.rendered-text__code,
+.rendered-text__error--raw {
+  font-family: var(--font-family-mono);
+  font-size: 0.9em;
+  line-height: 0;
+}
+
 .rendered-text__code {
   border-radius: 0.5mm;
   background: color-mix(in oklch, var(--sheet-primary) 12%, transparent);
   color: var(--sheet-primary);
-  font-family: var(--font-family-mono);
-  font-size: 0.9em;
 }
 
 .rendered-text__error {
@@ -63,8 +72,6 @@ const segments = computed(() =>
   cursor: help;
 
   &--raw {
-    font-family: var(--font-family-mono);
-    font-size: 0.9em;
     text-decoration: underline wavy;
     text-decoration-skip-ink: none;
   }
