@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+
+import { elementTypes } from "@/model/elements";
+import { gridSize, rectsOverlap } from "@/model/layout";
+import { sheetSchema } from "@/model/sheet";
+import { createShowcaseSheet } from "@/model/showcase-sheet";
+import { DEFAULT_DISPLAYS, DISPLAYS, type DisplayKind } from "@/script/displays";
+
+describe("showcase sheet", () => {
+  const sheet = createShowcaseSheet();
+  const elements = sheet.layout.pages.flatMap((page) => page.elements);
+  const textareaValues = elements.flatMap((element) => (element.type === "textarea" ? [String(sheet.values[element.id] ?? "")] : []));
+
+  it("is a valid sheet", () => {
+    expect(sheetSchema.safeParse(sheet).success).toBe(true);
+  });
+
+  it("keeps every element on its page without unintended overlaps", () => {
+    const size = gridSize(sheet.layout.page, sheet.layout.grid);
+    for (const page of sheet.layout.pages) {
+      for (const element of page.elements) {
+        expect(element.x + element.w, `${page.name}: ${element.type} at ${element.x}/${element.y}`).toBeLessThanOrEqual(size.columns);
+        expect(element.y + element.h, `${page.name}: ${element.type} at ${element.x}/${element.y}`).toBeLessThanOrEqual(size.rows);
+        const overlapping = page.elements.filter((other) => other !== element && other.z === element.z && rectsOverlap(other, element));
+        expect(overlapping, `${page.name}: ${element.type} at ${element.x}/${element.y}`).toEqual([]);
+      }
+    }
+  });
+
+  it("shows every element type", () => {
+    const shown = new Set(elements.map((element) => element.type));
+    expect(elementTypes.filter((type) => !shown.has(type))).toEqual([]);
+  });
+
+  it("shows every display as an element and inline", () => {
+    for (const kind of Object.keys(DISPLAYS) as DisplayKind[]) {
+      for (const display of DISPLAYS[kind]) {
+        expect(
+          elements.some((element) => element.type === kind && element.display === display),
+          `${kind} element with display ${display}`,
+        ).toBe(true);
+        if (display !== DEFAULT_DISPLAYS[kind]) {
+          expect(
+            textareaValues.some((value) => value.includes(`display: "${display}"`)),
+            `inline ${kind} with display ${display}`,
+          ).toBe(true);
+        }
+      }
+    }
+  });
+});

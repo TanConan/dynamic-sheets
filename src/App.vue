@@ -14,7 +14,7 @@ import { useFileShortcuts } from "@/composables/use-file-shortcuts";
 import { useHistoryShortcuts } from "@/composables/use-history-shortcuts";
 import { useReleaseFocusOnEmptyTap } from "@/composables/use-release-focus-on-empty-tap";
 import { useUnsavedChangesGuard } from "@/composables/use-unsaved-changes-guard";
-import { createDemoSheet } from "@/model/demo-sheet";
+import { devSheetFor } from "@/model/dev-sheets";
 import { useEditorStore } from "@/stores/editor-store";
 import { usePersistenceStore } from "@/stores/persistence-store";
 import { useSheetStore } from "@/stores/sheet-store";
@@ -26,8 +26,10 @@ useHistoryShortcuts();
 useFileShortcuts();
 useUnsavedChangesGuard();
 
-if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) {
-  useSheetStore().load(createDemoSheet());
+const devSheet = import.meta.env.DEV ? devSheetFor(location.search) : undefined;
+
+if (devSheet !== undefined) {
+  useSheetStore().load(devSheet);
   useEditorStore().setMode("fill");
   persistence.skipRestore();
 } else {

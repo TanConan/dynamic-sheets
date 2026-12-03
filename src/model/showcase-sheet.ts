@@ -1,0 +1,416 @@
+import { createElement, createOption, isLabelable, type ElementOfType, type ElementType, type SheetElement, type TextStyle } from "@/model/elements";
+import { createPage, createSheet, type Sheet, type SheetValue } from "@/model/sheet";
+
+const MARGIN = 2;
+const CONTENT_WIDTH = 38;
+const GAP = 2;
+const CAPTION_ROWS = 2;
+
+type Setup<Type extends ElementType> = { w: number; h: number } & Partial<Omit<ElementOfType<Type>, "type" | "id" | "x" | "y" | "w" | "h">>;
+
+interface Canvas {
+  add<Type extends ElementType>(type: Type, x: number, y: number, setup: Setup<Type>, value?: SheetValue): ElementOfType<Type>;
+}
+
+interface Example {
+  caption: string;
+  width: number;
+  height: number;
+  place: (canvas: Canvas, x: number, y: number) => SheetElement;
+}
+
+function style(fontSize: number, fontWeight: TextStyle["fontWeight"] = "regular", textAlign: TextStyle["textAlign"] = "start"): TextStyle {
+  return { fontSize, fontWeight, textAlign };
+}
+
+function code(source: string) {
+  return source.replaceAll("${", "\\${").replaceAll("@{", "\\@{");
+}
+
+function show<Type extends ElementType>(
+  caption: string,
+  type: Type,
+  setup: Setup<Type>,
+  { width = setup.w, value }: { width?: number; value?: SheetValue } = {},
+): Example {
+  return { caption, width, height: setup.h, place: (canvas, x, y) => canvas.add(type, x, y, setup, value) };
+}
+
+function group(caption: string, width: number, height: number, place: Example["place"]): Example {
+  return { caption, width, height, place };
+}
+
+function inline(caption: string, text: string, width = 18): Example {
+  return show(`${caption}\n${code(text)}`, "textarea", { w: width, h: 2, style: style(10) }, { value: text });
+}
+
+function expression(caption: string, content: string, width = 11): Example {
+  return show(`${caption}\n${code(content)}`, "text", { w: width, h: 2, content, style: style(10) });
+}
+
+function addPage(sheet: Sheet, name: string, showName = true) {
+  const page = createPage(name);
+  page.showName = showName;
+  sheet.layout.pages.push(page);
+  let y = MARGIN;
+
+  const canvas: Canvas = {
+    add(type, x, top, setup, value) {
+      const element = { ...createElement(type, { x, y: top }), ...setup } as ElementOfType<typeof type>;
+      page.elements.push(element);
+      if (value !== undefined) {
+        sheet.values[element.id] = value;
+      }
+      return element;
+    },
+  };
+  const text = (content: string, rows: number, textStyle: TextStyle) => {
+    canvas.add("text", MARGIN, y, { w: CONTENT_WIDTH, h: rows, content, style: textStyle });
+    y += rows;
+  };
+
+  return {
+    canvas,
+    heading(content: string) {
+      text(content, 2, style(16, "bold"));
+      y += 1;
+    },
+    note(content: string, rows = 2) {
+      text(content, rows, style(9));
+      y += 1;
+    },
+    subheading(content: string) {
+      text(content, 2, style(11, "bold"));
+    },
+    row(...examples: Example[]) {
+      let x = MARGIN;
+      for (const example of examples) {
+        const target = example.place(canvas, x, y + CAPTION_ROWS);
+        canvas.add("label", x, y, {
+          w: example.width,
+          h: CAPTION_ROWS,
+          content: example.caption,
+          for: isLabelable(target) ? target.id : null,
+          style: style(7),
+        });
+        x += example.width + GAP;
+      }
+      y += CAPTION_ROWS + Math.max(...examples.map((example) => example.height)) + 1;
+    },
+  };
+}
+
+function sizeOptions() {
+  return [createOption("s", "Small"), createOption("m", "Medium"), createOption("l", "Large")];
+}
+
+function addTextPage(sheet: Sheet) {
+  const page = addPage(sheet, "Text & labels");
+  page.heading("Showcase");
+  page.note(
+    "Every feature of Dynamic Sheets, arranged by element. Each example has a small caption above it. Switch to design mode to see the raw text, and open an element to see its configuration.",
+  );
+
+  page.subheading("Text element");
+  page.row(
+    show("fontSize: 7", "text", { w: 8, h: 2, content: "Sample text", style: style(7) }),
+    show("fontSize: 10 (default)", "text", { w: 8, h: 2, content: "Sample text", style: style(10) }),
+    show("fontSize: 14", "text", { w: 8, h: 2, content: "Sample text", style: style(14) }),
+    show("fontSize: 20", "text", { w: 8, h: 2, content: "Sample", style: style(20) }),
+  );
+  page.row(
+    show("fontWeight: bold", "text", { w: 8, h: 2, content: "Sample text", style: style(10, "bold") }),
+    show("textAlign: start", "text", { w: 8, h: 2, content: "Sample text", style: style(10, "regular", "start") }),
+    show("textAlign: center", "text", { w: 8, h: 2, content: "Sample text", style: style(10, "regular", "center") }),
+    show("textAlign: end", "text", { w: 8, h: 2, content: "Sample text", style: style(10, "regular", "end") }),
+  );
+  page.row(
+    show("Number element strength", "number", { w: 4, h: 2, name: "strength", min: "1", max: "20" }, { width: 8, value: 14 }),
+    show(`Expressions in ${code("${…}")} react to the inputs`, "text", {
+      w: 18,
+      h: 2,
+      content: "Strength ${strength}, modifier ${signed(floor((strength - 10) / 2))}",
+      style: style(10),
+    }),
+    show("A boolean result: a disabled checkbox", "text", { w: 8, h: 2, content: "Strong: ${strength >= 14}", style: style(10) }),
+  );
+  page.row(
+    show("A backslash keeps the braces as text", "text", { w: 12, h: 2, content: "\\${not calculated}, \\@{not declared}", style: style(10) }),
+    show("Unknown variable: ? and an error badge", "text", { w: 12, h: 2, content: "Twice the level: ${levle * 2}", style: style(10) }),
+    show("Too much text scrolls (design mode marks it)", "text", {
+      w: 10,
+      h: 2,
+      content: "This text is longer than its box, so it scrolls inside the element. In design mode a warning in the corner shows the overflow.",
+      style: style(10),
+    }),
+  );
+
+  page.subheading("Label element");
+  page.row(
+    group("With a target: clicking the label focuses it", 10, 2, (canvas, x, y) => {
+      const level = canvas.add("number", x + 6, y, { w: 4, h: 2, name: "level", min: "1", max: "20" }, 6);
+      return canvas.add("label", x, y, { w: 6, h: 2, content: "Level", for: level.id, style: style(10) });
+    }),
+    show("Expressions in a label", "label", { w: 8, h: 2, content: "Level ${level} hero", style: style(10) }),
+    show("A boolean in a label", "label", { w: 8, h: 2, content: "Veteran: ${level >= 5}", style: style(10) }),
+    show("Without a target", "label", { w: 6, h: 2, content: "Just a label", style: style(10) }),
+  );
+}
+
+function addNumberPage(sheet: Sheet) {
+  const page = addPage(sheet, "Number");
+  page.heading("Number");
+  page.note("A dropdown with every value from min to max in steps. min, max and step are expressions, so a range can depend on other inputs.");
+
+  page.subheading("Element");
+  page.row(
+    show("Defaults: 0 to 20, step 1", "number", { w: 3, h: 2, name: "num_default" }, { width: 8 }),
+    show("stepButtons: −/+ beside the value", "number", { w: 6, h: 2, name: "num_buttons", stepButtons: true }, { width: 8, value: 5 }),
+    show("max: 100, step: 5", "number", { w: 4, h: 2, name: "num_step", max: "100", step: "5" }, { width: 8, value: 25 }),
+    show("max: 5, step: 0.5", "number", { w: 4, h: 2, name: "num_fraction", max: "5", step: "0.5" }, { width: 8, value: 2.5 }),
+  );
+  page.row(
+    show("min: -10, max: 10", "number", { w: 4, h: 2, name: "num_negative", min: "-10", max: "10" }, { width: 8, value: -3 }),
+    show("num_limit, used by the next two", "number", { w: 4, h: 2, name: "num_limit", min: "1", max: "50" }, { width: 8, value: 8 }),
+    show("max: num_limit", "number", { w: 4, h: 2, name: "num_dynamic", min: "1", max: "num_limit" }, { width: 8, value: 4 }),
+    show(`max: ${code("${num_limit * 2}")}`, "number", { w: 4, h: 2, name: "num_template", max: "${num_limit * 2}" }, { width: 8, value: 10 }),
+  );
+  page.row(
+    show("textAlign: start", "number", { w: 6, h: 2, name: "num_start", style: style(10, "regular", "start") }, { width: 8, value: 7 }),
+    show("textAlign: end", "number", { w: 6, h: 2, name: "num_end", style: style(10, "regular", "end") }, { width: 8, value: 7 }),
+    show("fontSize: 14, bold", "number", { w: 6, h: 2, name: "num_bold", style: style(14, "bold", "center") }, { width: 8, value: 7 }),
+    show("Too narrow: the buttons are hidden", "number", { w: 2, h: 2, name: "num_narrow", stepButtons: true }, { width: 8, value: 3 }),
+  );
+  page.row(
+    show("More than 1000 values: a number field", "number", { w: 5, h: 2, name: "num_large", max: "5000" }, { width: 8, value: 1234 }),
+    show("Error: max below min", "number", { w: 4, h: 2, name: "num_inverted", min: "10", max: "5" }, { width: 8, value: 10 }),
+    show("Error: step not positive", "number", { w: 4, h: 2, name: "num_zero_step", step: "0" }, { width: 8, value: 2 }),
+    show("Error: min is no number", "number", { w: 4, h: 2, name: "num_text_min", min: '"low"' }, { width: 8, value: 2 }),
+  );
+
+  page.subheading("Inline in a textarea");
+  page.row(
+    inline("Empty option list: all defaults", "Arrows: @{num_arrows = 3;}"),
+    inline("Range options", "Gold: @{num_gold = 30; min: 0, max: 100, step: 10}"),
+  );
+  page.row(
+    inline("buttons adds −/+", "Torches: @{num_torches = 2; buttons}"),
+    inline("Range from a variable", "Potions: @{num_potions = 1; min: 1, max: num_limit, buttons}"),
+  );
+  page.row(
+    inline("Without options: plain values", "Rations: @{num_rations = 7}, doubled: @{num_doubled = num_rations * 2}"),
+    inline("Error: max below min", "Rope: @{num_rope = 4; min: 5, max: 2}"),
+  );
+  page.row(
+    inline("Error: unknown option", "Bolts: @{num_bolts = 1; size: 3}"),
+    inline("Error: options need a fixed value", "Coins: @{num_coins = num_gold; min: 0}"),
+  );
+}
+
+function addCheckboxPage(sheet: Sheet) {
+  const page = addPage(sheet, "Checkbox");
+  page.heading("Checkbox");
+  page.note(
+    "display chooses a square or a circle. With checkmark (on by default) a checked box is filled and shows a checkmark, without it a smaller inner square or circle.",
+  );
+
+  page.subheading("Element");
+  page.row(
+    show("square, checkmark (defaults)", "checkbox", { w: 1, h: 1, name: "cb_square" }, { width: 8, value: true }),
+    show("square, no checkmark", "checkbox", { w: 1, h: 1, name: "cb_square_plain", checkmark: false }, { width: 8, value: true }),
+    show("circle, checkmark", "checkbox", { w: 1, h: 1, name: "cb_circle", display: "circle" }, { width: 8, value: true }),
+    show("circle, no checkmark", "checkbox", { w: 1, h: 1, name: "cb_circle_plain", display: "circle", checkmark: false }, { width: 8, value: true }),
+  );
+  page.row(
+    show("Unchecked square", "checkbox", { w: 1, h: 1, name: "cb_square_off" }, { width: 8 }),
+    show("Unchecked circle", "checkbox", { w: 1, h: 1, name: "cb_circle_off", display: "circle" }, { width: 8 }),
+    show("2 × 2 cells: the box grows with the element", "checkbox", { w: 2, h: 2, name: "cb_large" }, { width: 8, value: true }),
+    show("3 × 3 cells", "checkbox", { w: 3, h: 3, name: "cb_larger", display: "circle", checkmark: false }, { width: 8, value: true }),
+  );
+
+  page.subheading("Inline in a textarea");
+  page.row(inline("A fixed boolean", "Torch lit: @{cb_torch = true}"), inline('display: "circle"', 'Blessed: @{cb_blessed = true; display: "circle"}'));
+  page.row(
+    inline("checkmark: false", "Poisoned: @{cb_poisoned = true; checkmark: false}"),
+    inline("Both options", 'Hidden: @{cb_hidden = true; display: "circle", checkmark: false}'),
+  );
+  page.row(
+    inline("Derived from an expression: disabled", "In the dark: @{cb_dark = !cb_torch}"),
+    inline("Error: invalid display", 'Cursed: @{cb_cursed = false; display: "dropdown"}'),
+  );
+  page.row(
+    show(`A boolean in a text element: ${code("${cb_torch && cb_blessed}")}`, "text", {
+      w: 18,
+      h: 2,
+      content: "Torch and blessing: ${cb_torch && cb_blessed}",
+      style: style(10),
+    }),
+    show(`A boolean in a label: ${code("${cb_torch && !cb_blessed}")}`, "label", {
+      w: 18,
+      h: 2,
+      content: "Torch only: ${cb_torch && !cb_blessed}",
+      style: style(10),
+    }),
+  );
+}
+
+function addChoicePage(sheet: Sheet) {
+  const page = addPage(sheet, "Choice");
+  page.heading("Choice");
+  page.note(
+    "Chooses one of its options; its variable holds the key of the chosen option. display chooses a dropdown, radio buttons or a segmented control. The captions are labels: clicking one focuses the chosen option.",
+  );
+
+  page.subheading("Element");
+  page.row(
+    show('display: "dropdown" (default)', "choice", { w: 8, h: 2, name: "ch_dropdown", options: sizeOptions() }, { value: "m" }),
+    show(
+      'display: "segment" – equal segments fill the element',
+      "choice",
+      { w: 18, h: 2, name: "ch_segment", display: "segment", options: sizeOptions() },
+      { value: "m" },
+    ),
+    show("Without options: disabled", "choice", { w: 8, h: 2, name: "ch_empty" }),
+  );
+  page.row(
+    show('"radio", orientation: vertical', "choice", { w: 8, h: 4, name: "ch_radio_vertical", display: "radio", options: sizeOptions() }, { value: "m" }),
+    show(
+      '"radio", orientation: horizontal',
+      "choice",
+      { w: 18, h: 2, name: "ch_radio_horizontal", display: "radio", orientation: "horizontal", options: sizeOptions() },
+      { value: "m" },
+    ),
+    show(
+      "A full row wraps",
+      "choice",
+      { w: 8, h: 4, name: "ch_radio_wrapping", display: "radio", orientation: "horizontal", options: sizeOptions() },
+      { value: "m" },
+    ),
+  );
+  page.row(
+    show(
+      "A segment truncates labels that do not fit",
+      "choice",
+      { w: 8, h: 2, name: "ch_route", display: "segment", options: [createOption("north", "Northern route"), createOption("south", "Southern route")] },
+      { value: "north" },
+    ),
+    group("Option labels with expressions (fee on the left)", 18, 2, (canvas, x, y) => {
+      canvas.add("number", x, y, { w: 4, h: 2, name: "ch_fee", min: "5", max: "30", step: "5" }, 15);
+      return canvas.add(
+        "choice",
+        x + 6,
+        y,
+        { w: 12, h: 2, name: "ch_shipping", options: [createOption("standard", "Standard (free)"), createOption("express", "Express (${ch_fee} EUR)")] },
+        "express",
+      );
+    }),
+    show("fontSize: 12, bold", "choice", { w: 8, h: 2, name: "ch_styled", options: sizeOptions(), style: style(12, "bold") }, { value: "l" }),
+  );
+
+  page.subheading("Inline in a textarea");
+  page.row(
+    inline("Dropdown (default)", 'Size: @{ch_size = "m"; options: {s: "Small", m: "Medium", l: "Large"}}'),
+    inline('display: "radio"', 'Tea: @{ch_tea = "mint"; display: "radio", options: {green: "Green", black: "Black", mint: "Mint"}}'),
+  );
+  page.row(
+    inline('display: "segment"', 'Side: @{ch_side = "left"; display: "segment", options: {left: "Left", right: "Right"}}'),
+    inline('Shorthand: {a} means {a: "a"}', 'Letter: @{ch_letter = "b"; options: {a, b, c}}'),
+  );
+  page.row(
+    inline("Options from a map variable", 'Cups: @{ch_cups = {s: "Small", l: "Large"}} @{ch_cup = "l"; options: ch_cups}'),
+    inline("Labels from expressions", 'Delivery: @{ch_delivery = "fast"; display: "segment", options: {std: "Standard", fast: "Express +" + ch_fee}}'),
+  );
+  page.row(inline("Error: not one of the keys", 'Pick: @{ch_wrong = "z"; options: {a, b}}'), inline("Error: options missing", 'Pick: @{ch_missing = "a";}'));
+}
+
+function addTextareaPage(sheet: Sheet) {
+  const page = addPage(sheet, "Textarea & script");
+  page.heading("Textarea & script");
+  page.note(
+    "A textarea is edited in fill mode by tapping it. Its text may declare variables and inline controls (see the other pages). With a name, its rendered text is a variable itself.",
+  );
+
+  page.subheading("Element");
+  page.row(
+    show("Without a name: just notes", "textarea", { w: 18, h: 4, style: style(10) }, { value: "Tap to edit this text.\nIt keeps its line breaks." }),
+    show("With the name scr_motto", "textarea", { w: 18, h: 4, name: "scr_motto", style: style(10) }, { value: 'Fortune favors @{scr_hero = "Ayla"}.' }),
+  );
+  page.row(show("The rendered text of scr_motto", "text", { w: 38, h: 2, content: "Motto: ${scr_motto}", style: style(10) }));
+
+  page.subheading("Expressions");
+  page.row(
+    inline("Declarations of every type", "Gold @{gold = 120}, rich @{rich = gold > 100}, prices @{prices = {sword: 15, shield: {small: 8, large: 20}}}", 38),
+  );
+  page.row(
+    expression("Arithmetic and parentheses", "${7 + 3 * 2} and ${(7 + 3) * 2}"),
+    expression("Division and modulo", "${10 / 4} and ${17 % 5}"),
+    expression("+ joins strings", '${scr_hero + " has " + gold + " gold"}'),
+  );
+  page.row(
+    expression("Comparison and logic", "${gold >= 100 && !(gold > 500)}"),
+    expression("Condition", '${rich ? "rich" : "poor"}'),
+    expression("Rounding", "${floor(2.7)}, ${ceil(2.2)}, ${round(2.5)}"),
+  );
+  page.row(
+    expression("abs, min and max", "${abs(-4)}, ${min(3, 1)}, ${max(3, 1)}"),
+    expression("signed for modifiers", "${signed(3)}, ${signed(0)}, ${signed(-1)}"),
+    expression("Map access", "${prices.sword} and ${prices.shield.large}"),
+  );
+  page.row(
+    expression("Access with an expression key", '${prices.shield[rich ? "large" : "small"]}'),
+    expression("A map renders as its literal", "${prices.shield}"),
+    expression("Maps compare by their entries", "${{a: 1, b: 2} == {b: 2, a: 1}}"),
+  );
+}
+
+function addErrorPage(sheet: Sheet) {
+  const page = addPage(sheet, "Errors");
+  page.heading("Errors");
+  page.note(
+    "Faulty parts are marked red in design mode and show a ? in fill mode. Every element with problems has a red badge; tapping it lists the messages. The Variables dialog lists all variables with their errors.",
+  );
+
+  page.row(expression("Syntax error", "${1 +}"), expression("Unknown variable", "${dragons}"), expression("Unknown function", "${roll(6)}"));
+  page.row(expression("Wrong argument count", "${abs(1, 2)}"), expression("Type error", '${gold - "a"}'), expression("Division by zero", "${gold / 0}"));
+  page.row(
+    expression("Unknown map key", "${prices.axe}"),
+    expression("Access on a value that is no map", "${gold.amount}"),
+    expression("Error in a dependency", "${err_broken + 1}"),
+  );
+  page.row(
+    inline("Reserved name", "@{floor = 1}", 11),
+    inline("Declared twice", "@{err_twice = 1} @{err_twice = 2}", 11),
+    inline("Cycle", "@{err_a = err_b + 1} @{err_b = err_a + 1}", 11),
+  );
+  page.row(inline("The broken dependency", "@{err_broken = 1 / 0}", 11), inline("Duplicate option", "@{err_option = 1; min: 0, min: 1}", 11));
+}
+
+function addLayoutPage(sheet: Sheet) {
+  const page = addPage(sheet, "Layout", false);
+  page.heading("Layout");
+  page.note("This page hides its name (showName: false in the sheet settings). Elements sit on a grid of 5 mm cells and may overlap.");
+
+  page.row(
+    group("Elements may overlap: a small text (higher z) inside a textarea", 18, 4, (canvas, x, y) => {
+      const notes = canvas.add("textarea", x, y, { w: 18, h: 4, style: style(10) }, "Write anything here.");
+      canvas.add("text", x + 12, y + 3, { w: 5, h: 1, z: 1, content: "Notes", style: style(7, "bold", "end") });
+      return notes;
+    }),
+  );
+}
+
+export function createShowcaseSheet(): Sheet {
+  const sheet = createSheet("Showcase");
+  sheet.name = "Showcase";
+  sheet.layout.pages = [];
+
+  addTextPage(sheet);
+  addNumberPage(sheet);
+  addCheckboxPage(sheet);
+  addChoicePage(sheet);
+  addTextareaPage(sheet);
+  addErrorPage(sheet);
+  addLayoutPage(sheet);
+
+  return sheet;
+}

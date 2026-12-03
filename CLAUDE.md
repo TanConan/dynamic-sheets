@@ -6,6 +6,7 @@ Dynamic Sheets is a client-only Vue 3 web app for building and filling in dynami
 
 - The user communicates in German; everything that lands in the repository (code, identifiers, i18n keys, docs) is **American English**.
 - Work happens in the phases listed in the roadmap in [README.md](README.md). Finish one phase, then stop and wait for the user to start the next one. When a phase is done, move its section from `docs/todo.md` into `docs/spec.md`, so the spec only describes what exists.
+- **Keep the showcase up to date.** `/dynamic-sheets/?showcase` (dev only) loads `src/model/showcase-sheet.ts`: one page per element (plus script, errors and layout) that shows every feature, each example with a small caption above it. Every new feature, option or display is added there in the same phase – the element in all its configurations, the inline variant in a textarea, and its error cases. `showcase-sheet.test.ts` keeps the sheet valid (inside the grid, no unintended overlaps) and fails when an element type or a display is missing.
 - **Before starting a phase**, every open point of its todo section must be settled in a grill-me session with the user (one question round after another until nothing is open). Write the answers into `docs/todo.md`. Then review the section once more for information that is still missing before touching code, and settle that too. Only then implement.
 - **Never commit.** The user reviews and commits themselves.
 - When in doubt about a product decision, ask instead of guessing.
@@ -71,7 +72,7 @@ Vitest, colocated as `*.test.ts`. Focus on `src/script`, `src/model` (migrations
 ## Commands
 
 ```sh
-pnpm dev          # dev server; /dynamic-sheets/?demo loads a demo sheet (dev only)
+pnpm dev          # dev server; /dynamic-sheets/?demo loads a demo sheet, ?showcase the feature showcase (dev only)
 pnpm dev:phone    # HTTPS dev server in the local network (self-signed, secure context for randomUUID/clipboard), prints a QR code for the phone
 pnpm test         # run tests once
 pnpm test:watch   # tests in watch mode
@@ -81,4 +82,4 @@ pnpm format       # prettier
 pnpm build        # type-check + production build
 ```
 
-Before finishing a phase, run `pnpm format`, `pnpm lint`, `pnpm type-check`, `pnpm test` and `pnpm build-only`.
+Before finishing a phase, update the showcase, then run `pnpm format`, `pnpm lint`, `pnpm type-check`, `pnpm test` and `pnpm build-only`.
