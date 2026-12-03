@@ -47,10 +47,13 @@
   outline-offset: $offset;
 }
 
-// The thin frame around controls on the sheet: number, dropdown and textarea elements and inline controls.
-@mixin sheet-control-frame {
-  border: 0.2mm solid var(--sheet-border);
+// The thin frame around controls on the sheet: number, dropdown and textarea elements and inline controls. It is an
+// inset shadow, not a border, so it takes no space: a control is exactly as large as its content, and an inline control
+// stays exactly one line high (a thin border is rounded up to a whole pixel and would make the line taller). Children
+// with a background, like the chosen segment, are drawn above it.
+@mixin sheet-control-frame($color: var(--sheet-border)) {
   border-radius: 1mm;
+  box-shadow: inset 0 0 0 var(--sheet-frame-width) $color;
 }
 
 // A checkbox or radio button on the sheet: a frame in the paper color, filled with the primary color when checked and

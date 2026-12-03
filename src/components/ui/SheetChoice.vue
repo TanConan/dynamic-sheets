@@ -71,7 +71,6 @@ const name = useId();
   margin: 0;
   padding: 0;
   border: none;
-  vertical-align: middle;
 }
 
 // ListboxSelect draws the focus ring itself: this root is its root, so a ring set here would compete with its rule.
@@ -101,8 +100,13 @@ const name = useId();
     align-items: center;
   }
 
+  // The label gives the option its baseline, so inline radio buttons line up with the running text.
   .sheet-choice__option {
     @include flex(row, flex-start, center, 0.3em);
+  }
+
+  .sheet-choice__label {
+    align-self: baseline;
   }
 
   .sheet-choice__input {
@@ -132,7 +136,7 @@ const name = useId();
     padding: 0 0.4em;
 
     & + .sheet-choice__option {
-      border-inline-start: 0.2mm solid var(--sheet-border);
+      border-inline-start: var(--sheet-frame-width) solid var(--sheet-border);
     }
 
     &:has(:checked) {

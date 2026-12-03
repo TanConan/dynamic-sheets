@@ -153,6 +153,7 @@ A declaration inside a textarea can render as a small control in fill mode, so a
 - **Number options:** `min`, `max`, `step` (expressions with a number result, like the fields of a number element) and `buttons` (shown −/+ buttons; `buttons` alone means `buttons: true`). Missing options use the number element's defaults: `min: 0`, `max: 20`, `step: 1`, no buttons. `@{amount = 3;}` with an empty list is a number control with all defaults. The −/+ buttons step within the range.
 - **Selection options:** `display` and the required `options` – any expression with a map result (3.2), usually a literal: `options: {s: "Small", m}` or `options: sizes`. The keys are the choices, the rendered values of the entries their labels (`m` alone uses the key as label). The variable's value is the selected **key** (a string), like for choice elements. Inline radio buttons and segments are always horizontal (they sit in running text); an inline segment is as wide as its content needs, with equal segments.
 - **Errors** (syntax, reported like other template errors): options without a fixed value, unknown option (the message lists the options of that control), an option listed twice, an option without its value (`min`, `max`, `step`, `display`, `options`), an invalid `display`, a selection without `options` (also `@{x = "a";}`), an empty `options: {}`. **Evaluation errors:** `min`/`max`/`step` not numbers, maximum below minimum, step not positive, `buttons` or `checkmark` not boolean, `options` not a map or an empty map, a selection value that is none of its keys. On an evaluation error the value is still declared and rendered as plain text; the error shows in the element's error badge.
+- **Layout in the text:** a control takes the font and line height of the text around it and sits on its baseline; a framed control (number, dropdown, segment) is exactly one line high, so a line with a control is as high as any other line. The value inside a control is centered, whatever the text alignment of the element. A checkbox is as large as the font and centered on the height of capital letters; radio buttons are as large as the font.
 - In design mode and in the textarea editor the declaration is shown as text.
 
 ## 4. Elements
@@ -384,7 +385,7 @@ src/
 
 ### 9.3 Libraries
 
-Runtime: `vue`, `pinia`, `pinia-plugin-persistedstate`, `@vueuse/core`, `@vueuse/components`, `@vueuse/integrations`, `idb-keyval`, `vue-i18n`, `zod`.
+Runtime: `vue`, `pinia`, `pinia-plugin-persistedstate`, `@vueuse/core`, `@vueuse/components`, `@vueuse/integrations`, `idb-keyval`, `vue-i18n`, `zod`, `@fontsource-variable/inter` (the Inter font, self-hosted; `src/assets/styles/_fonts.scss` loads its Latin subsets).
 Build/dev: `vite`, `unplugin-icons` with `@iconify-json/lucide` and `@iconify-json/logos`, `vitest`, `vite-plugin-qrcode` and `@vitejs/plugin-basic-ssl` (`pnpm dev:phone`: HTTPS dev server with QR code for testing on phones), `vite-plugin-vue-devtools`, plus the existing lint/format tooling.
 
 ### 9.4 Internationalization

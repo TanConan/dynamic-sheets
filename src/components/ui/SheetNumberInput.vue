@@ -79,7 +79,6 @@ const increaseLabel = computed(() => (props.label === undefined ? t("sheet.incre
   @include sheet-control-frame;
   display: inline-flex;
   align-items: stretch;
-  vertical-align: middle;
 
   &:has(:focus-visible) {
     @include focus-ring(1px);

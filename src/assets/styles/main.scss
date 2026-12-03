@@ -1,5 +1,6 @@
 @use "reset";
 @use "tokens";
+@use "fonts";
 
 // The app behaves like a native app: long presses neither select UI text nor open the iOS callout
 // ("Copy", "Look Up", …). Safari still needs the prefixed properties. Inputs and the textarea editor keep their

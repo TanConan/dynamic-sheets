@@ -44,7 +44,6 @@ function toggle(event: Event) {
   place-items: center;
   width: var(--size);
   height: var(--size);
-  vertical-align: middle;
 
   > * {
     grid-area: 1 / 1;

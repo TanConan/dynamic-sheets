@@ -117,7 +117,7 @@ const source = computed(() => {
   overflow: auto;
 
   &--editing {
-    border-color: var(--sheet-primary);
+    @include sheet-control-frame(var(--sheet-primary));
   }
 }
 

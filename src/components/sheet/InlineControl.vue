@@ -69,21 +69,28 @@ function choose(key: string) {
 </template>
 
 <style lang="scss" scoped>
-// Inline controls sit in the running text of a textarea: they keep the line height and follow the font size.
+// Inline controls sit in the running text of a textarea: they take its font and line height, and the text inside them
+// sits on the baseline of the line, so a framed control is exactly one line high. Nothing may add height around that
+// line: the frame is drawn without taking space (`sheet-control-frame`). The value inside a control is centered,
+// independent of the alignment of the text around it.
 .inline-control {
-  vertical-align: middle;
+  --text-align: center;
+
   font: inherit;
+  text-align: center;
 }
 
+// A checkbox has no text of its own: it is as large as the font and centered on the height of capital letters.
 .inline-control--checkbox {
+  --sheet-checkbox-size: 1em;
+
   margin: 0 0.1em;
+  vertical-align: calc((1cap - var(--sheet-checkbox-size)) / 2);
 }
 
-.inline-control--number,
-.inline-control--dropdown,
-.inline-control--segment {
-  height: 1.25em;
-  line-height: 1;
+// The value gives the control its baseline; the −/+ buttons stretch to its height.
+.inline-control--number :deep(:is(.sheet-number-input__select, .sheet-number-input__input)) {
+  align-self: baseline;
 }
 
 .inline-control--dropdown {

@@ -198,6 +198,10 @@ function addNumberPage(sheet: Sheet) {
     inline("Range from a variable", "Potions: @{num_potions = 1; min: 1, max: num_limit, buttons}"),
   );
   page.row(
+    inline("More than 1000 values: a number field", "Silver: @{num_silver = 1234; max: 5000}"),
+    inline("A number field with buttons", "Copper: @{num_copper = 250; max: 5000, buttons}"),
+  );
+  page.row(
     inline("Without options: plain values", "Rations: @{num_rations = 7}, doubled: @{num_doubled = num_rations * 2}"),
     inline("Error: max below min", "Rope: @{num_rope = 4; min: 5, max: 2}"),
   );
