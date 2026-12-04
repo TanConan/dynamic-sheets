@@ -67,6 +67,7 @@ Open:
 
 - The full list of render options per value type, and which options are errors for which type.
 - What a resource value becomes where a template is reduced to plain text (option labels, the value of a named textarea): its key, nothing, or an error?
+- A read-only progress bar for computed numbers as a render option, e.g. `${hp; display: "progress", max: max_hp}`, with the options of the inline bar (section 20) – like `${…}` with a boolean result renders a disabled checkbox.
 
 ## 3. Colors
 
@@ -392,21 +393,23 @@ A number can be shown as a progress bar instead of a dropdown – e.g. hit point
 
 Decided:
 
-- Number elements and inline number controls get a **display**, like the choice element (spec 4.2): `dropdown` (today's behavior, the default) and `progress`.
+- Number elements and inline number controls get a **display**, like the choice element (spec 4.2): `dropdown` (today's behavior, the default) and `progress`. It is added to `DISPLAYS` (`src/script/displays.ts`), so model, inline option validation, completion and the dialog's `DisplayField` pick it up.
   - Element: a setting in the configuration dialog, next to the range fields.
   - Element and inline use the same name `display` as the choice element (spec 3.10): `@{hp = 7; display: "progress", max: 20}`.
 - The bar is a native `<input type="range">`, styled as a plain filled bar **without a visible thumb**. Dragging changes the value, tapping a position jumps there, arrow keys step; the value snaps to `step` within `min`…`max`. The fill shows the value relative to `min`…`max`.
+- **Pointer input is handled by the app, on every platform:** pointer down sets the value at its position, moves (with pointer capture) keep setting it, pointer up commits. The native input gets no pointer events and stays for focus, keyboard and assistive technology. No platform detection and no thumb on any device: iOS Safari neither jumps to a tapped position of a native range nor drags without a thumb, cannot be feature-detected (the iPad in desktop mode reports a Mac), and a thumb would make the sheet look different per device and be too small to hit on an inline bar.
 - The bar shows **no number**. Whoever wants to see the value writes `${hp}` next to it.
-- **Orientation:** horizontal or vertical (filled from the bottom), a setting of the element. Inline bars are always horizontal.
+- **Dragging** updates the value live, so dependent values (`${hp}` next to the bar) follow the finger. The drag is committed when it ends, so one drag is one undo step, like a drag in design mode. Tapping a position or an arrow key is a step of its own (values never merge, spec 6.6).
+- **Touch:** the bar's axis decides. A horizontal bar handles horizontal drags and leaves vertical swipes to the page (`touch-action: pan-y`); a vertical bar handles vertical drags (`touch-action: pan-x`), so the page scrolls when the swipe starts beside it.
+- **Orientation:** horizontal or vertical (filled from the bottom), a setting of the element. It reuses the choice element's `orientation` property and dialog field (shown for `radio` choices and `progress` numbers). Inline bars are always horizontal.
+- **Element size:** the bar fills the whole element box (minus the −/+ buttons); its thickness is set by the element's size. It is framed like the other sheet controls (`sheet-control-frame`).
+- **−/+ buttons** (`stepButtons` of the element, `buttons` inline) work with the bar as with the dropdown: horizontal − left and + right of the bar, vertical + above and − below. Like today they are hidden when the element is too small for them.
+- **Color:** the fill uses the sheet's `primary` color, the empty part a light tint of it (`color-mix`). Colors by expression (red when low) come later with the Colors tab (section 3) or element styling (section 19).
+- **Segments:** an option `segments` draws thin dividing lines across the bar every `segments` values, counted from `min` (`segments: 5` on 0…20 draws lines at 5, 10 and 15). `0` (the default) draws none. It is an expression like `min`/`max`/`step` (element: an expression field next to them; inline: `segments: …`); a result that is not a number or is negative is an evaluation error. Lines are always drawn as given, however dense.
+- **Inline size:** an inline bar is as high as capital letters (`1cap`) and centered on them, like the inline checkbox, so it never makes the line taller; its −/+ buttons are one line high like those of the inline number. Its width comes from the option `width` in `em`, an expression (`width: max_hp / 2`), default `6`; a result that is not a positive number is an evaluation error. Elements have no `width` – their size is the element's size.
+- `width` and `segments` exist only with `display: "progress"`; on any other number they are unknown options (syntax error listing the options of that control). Completion offers them only for bars.
 - `min`, `max` and `step` stay the same expressions with the same errors (spec 4.2). A value outside the range is shown as an empty or full bar; the stored value is kept as is (spec 4.3).
+- **Range errors:** when `min`, `max`, `step` or `segments` (or inline `width`) have an error, the bar falls back to the current value as plain text, like the dropdown does today; the error shows in the error badge.
 - The fallback to `<input type="number">` for more than 1000 values (spec 4.2) does not apply – a range input handles any number of values.
+- **No read-only bar** for computed numbers in this phase: `${hp; display: "progress", max: max_hp}` needs the render options of `${…}` and is part of section 2.
 - Own phase right after the choice element, so it takes over the display concept established there.
-
-Open:
-
-- `stepButtons` / `buttons` with a progress bar: −/+ beside the bar, or not available?
-- What the bar shows when the range has an error (today the element falls back to its plain value).
-- Size of inline bars: a fixed width, or an option like `width`; height relative to the text line.
-- Touch: dragging the bar versus scrolling the page (`touch-action`), especially for a vertical bar in a vertically scrolling page.
-- Bar color: a fixed accent color at first, later from the Colors tab (section 3) or element styling (section 19) – possibly by expression (red when low)?
-- Is there a read-only bar for computed numbers, e.g. as a render option `${hp; display: "progress", max: max_hp}` (section 2), like `${…}` with a boolean result renders a disabled checkbox?
