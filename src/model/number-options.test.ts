@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { normalizeNumber, numberOptions } from "@/model/number-options";
+import { normalizeNumber, numberOptions, rangeFraction, rangeValueAt } from "@/model/number-options";
 
 describe("numberOptions", () => {
   it("lists every value of small ranges", () => {
@@ -15,6 +15,35 @@ describe("numberOptions", () => {
   it("gives up on ranges with more than 1000 values", () => {
     expect(numberOptions({ min: 1, max: 1000, step: 1 })).toHaveLength(1000);
     expect(numberOptions({ min: 0, max: 1000, step: 1 })).toBeUndefined();
+  });
+});
+
+describe("rangeFraction", () => {
+  it("is the position of the value within the range, limited to empty and full", () => {
+    expect(rangeFraction(5, { min: 0, max: 20, step: 1 })).toBe(0.25);
+    expect(rangeFraction(-3, { min: -10, max: 10, step: 1 })).toBeCloseTo(0.35);
+    expect(rangeFraction(-1, { min: 0, max: 20, step: 1 })).toBe(0);
+    expect(rangeFraction(25, { min: 0, max: 20, step: 1 })).toBe(1);
+  });
+
+  it("is full or empty for a range without width", () => {
+    expect(rangeFraction(3, { min: 3, max: 3, step: 1 })).toBe(1);
+    expect(rangeFraction(2, { min: 3, max: 3, step: 1 })).toBe(0);
+  });
+});
+
+describe("rangeValueAt", () => {
+  it("snaps a position to the nearest step, counted from the minimum", () => {
+    expect(rangeValueAt(0.26, { min: 0, max: 20, step: 1 })).toBe(5);
+    expect(rangeValueAt(0.5, { min: 1, max: 5, step: 0.5 })).toBe(3);
+    expect(rangeValueAt(0.33, { min: 0, max: 1, step: 0.1 })).toBe(0.3);
+  });
+
+  it("stays within the range and on its last step", () => {
+    expect(rangeValueAt(-0.5, { min: 2, max: 10, step: 2 })).toBe(2);
+    expect(rangeValueAt(1.5, { min: 2, max: 10, step: 2 })).toBe(10);
+    expect(rangeValueAt(1, { min: 0, max: 10, step: 4 })).toBe(8);
+    expect(rangeValueAt(1, { min: 3, max: 3, step: 1 })).toBe(3);
   });
 });
 

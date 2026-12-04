@@ -12,6 +12,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   change: [span: Span, value: Value];
+  preview: [span: Span, value: Value];
+  cancel: [];
 }>();
 
 function toggle(checked: boolean) {
@@ -47,12 +49,18 @@ function choose(key: string) {
   <SheetNumberInput
     v-else-if="control.kind === 'number'"
     class="inline-control inline-control--number"
+    :class="{ 'inline-control--bar': control.display === 'progress' }"
+    :style="{ '--inline-bar-width': `${control.width}em` }"
     data-control
     :value="control.value"
     :range="control.range"
     :buttons="control.buttons"
+    :display="control.display"
+    :segments="control.segments"
     :label="control.name"
+    @preview="emit('preview', control.valueSpan, $event)"
     @change="emit('change', control.valueSpan, $event)"
+    @cancel="emit('cancel')"
   />
 
   <SheetChoice
@@ -91,6 +99,23 @@ function choose(key: string) {
 // The value gives the control its baseline; the −/+ buttons stretch to its height.
 .inline-control--number :deep(:is(.sheet-number-input__select, .sheet-number-input__input)) {
   align-self: baseline;
+}
+
+// A progress bar has no text: it is as high as capital letters and sits on the baseline. Its −/+ buttons get their
+// baseline and their height of one line from an invisible character, like the value of a number gives them.
+.inline-control--bar {
+  align-items: baseline;
+  margin: 0 0.1em;
+
+  :deep(.sheet-number-input__bar) {
+    flex: none;
+    width: var(--inline-bar-width);
+    height: 1cap;
+  }
+
+  :deep(.sheet-number-input__step::before) {
+    content: "\200b";
+  }
 }
 
 .inline-control--dropdown {

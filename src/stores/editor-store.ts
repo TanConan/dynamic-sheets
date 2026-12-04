@@ -145,6 +145,18 @@ export const useEditorStore = defineStore(
       history.commit();
     }
 
+    function previewValue(elementId: string, value: SheetValue) {
+      sheetStore.setValue(elementId, value);
+    }
+
+    function previewInValue(elementId: string, span: Span, value: Value) {
+      sheetStore.replaceInValue(elementId, span, value);
+    }
+
+    function discardPreview() {
+      history.revert();
+    }
+
     function renameSheet(name: string) {
       sheetStore.rename(name);
       history.commit();
@@ -200,6 +212,9 @@ export const useEditorStore = defineStore(
       finishEditing,
       setValue,
       replaceInValue,
+      previewValue,
+      previewInValue,
+      discardPreview,
       renameSheet,
       openProblems,
       toggleProblems,

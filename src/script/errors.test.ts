@@ -30,6 +30,8 @@ const errorCodes = {
   invalidDisplay: true,
   maxBelowMin: true,
   stepNotPositive: true,
+  segmentsNegative: true,
+  widthNotPositive: true,
   divisionByZero: true,
   invalidNumber: true,
   invalidName: true,

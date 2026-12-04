@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { nextTick } from "vue";
 
 import { useEditorStore } from "@/stores/editor-store";
+import { useHistoryStore } from "@/stores/history-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
 const A4_WIDTH_IN_PIXELS = (210 * 96) / 25.4;
@@ -171,5 +172,40 @@ describe("editor store", () => {
     expect(editor.caretOf(notes.id)).toBe(4);
     editor.finishEditing();
     expect(editor.caretOf(notes.id)).toBeUndefined();
+  });
+
+  it("shows previewed values right away and records them as one step when they are set", async () => {
+    const sheet = useSheetStore();
+    const history = useHistoryStore();
+    const editor = useEditorStore();
+    const bar = sheet.addElement(sheet.pages[0]?.id ?? "", "number", { x: 0, y: 0 });
+    await nextTick();
+    history.commit();
+
+    editor.previewValue(bar?.id ?? "", 3);
+    editor.previewValue(bar?.id ?? "", 5);
+    expect(sheet.values[bar?.id ?? ""]).toBe(5);
+    expect(history.hasUncommittedChanges()).toBe(true);
+    editor.setValue(bar?.id ?? "", 6);
+    expect(history.hasUncommittedChanges()).toBe(false);
+
+    history.undo();
+    expect(sheet.values[bar?.id ?? ""]).toBeUndefined();
+    expect(sheet.elements).toHaveLength(1);
+  });
+
+  it("discards previewed values", async () => {
+    const sheet = useSheetStore();
+    const history = useHistoryStore();
+    const editor = useEditorStore();
+    const notes = sheet.addElement(sheet.pages[0]?.id ?? "", "textarea", { x: 0, y: 0 });
+    await nextTick();
+    sheet.setValue(notes?.id ?? "", 'HP @{hp = 7; display: "progress"}');
+    history.commit();
+
+    editor.previewInValue(notes?.id ?? "", { start: 10, end: 11 }, 12);
+    expect(sheet.values[notes?.id ?? ""]).toBe('HP @{hp = 12; display: "progress"}');
+    editor.discardPreview();
+    expect(sheet.values[notes?.id ?? ""]).toBe('HP @{hp = 7; display: "progress"}');
   });
 });

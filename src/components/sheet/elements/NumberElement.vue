@@ -19,7 +19,8 @@ const script = useScriptStore();
 const errorMessage = useScriptErrorMessage();
 const { fallbackName } = useElementLabels(() => props.element);
 
-const range = computed(() => script.rangeOf(props.element.id));
+const settings = computed(() => script.numberSettingsOf(props.element.id));
+const vertical = computed(() => props.element.display === "progress" && props.element.orientation === "vertical");
 const value = computed(() => {
   const current = script.valueOf(props.element.id);
   return typeof current === "number" ? current : 0;
@@ -29,16 +30,22 @@ const value = computed(() => {
 <template>
   <div class="number-element">
     <SheetNumberInput
-      v-if="range?.ok"
+      v-if="settings?.ok"
       :id="controlId(element.id)"
       class="number-element__control"
+      :class="{ 'number-element__control--vertical': vertical }"
       :value="value"
-      :range="range.value"
+      :range="settings.value.range"
+      :segments="settings.value.segments"
       :buttons="element.stepButtons"
+      :display="element.display"
+      :orientation="element.orientation"
       :label="fallbackName"
+      @preview="editor.previewValue(element.id, $event)"
       @change="editor.setValue(element.id, $event)"
+      @cancel="editor.discardPreview"
     />
-    <span v-else class="number-element__control number-element__control--plain" :title="range ? errorMessage(range.error) : undefined">
+    <span v-else class="number-element__control number-element__control--plain" :title="settings ? errorMessage(settings.error) : undefined">
       <output class="number-element__value">{{ formatValue(value) }}</output>
     </span>
   </div>
@@ -50,13 +57,17 @@ const value = computed(() => {
   container-type: size;
 }
 
-// The buttons are at most square and never take more than 30 % of the width each.
+// The buttons are at most square and never take more than 30 % of the length each.
 .number-element__control {
-  --sheet-number-input-step-width: min(100cqh, 30cqw);
+  --sheet-number-input-step-size: min(100cqh, 30cqw);
 
   display: flex;
   width: 100%;
   height: 100%;
+}
+
+.number-element__control--vertical {
+  --sheet-number-input-step-size: min(100cqw, 30cqh);
 }
 
 // Without a valid range there is nothing to choose from; the value is still shown (the error badge reports the range).
@@ -70,9 +81,15 @@ const value = computed(() => {
   min-width: 0;
 }
 
-// Too narrow for buttons: only the value remains.
+// Too short for buttons: only the value remains.
 @container (width < 4em) {
-  .number-element__control :deep(.sheet-number-input__step) {
+  .number-element__control:not(.number-element__control--vertical) :deep(.sheet-number-input__step) {
+    display: none;
+  }
+}
+
+@container (height < 4em) {
+  .number-element__control--vertical :deep(.sheet-number-input__step) {
     display: none;
   }
 }

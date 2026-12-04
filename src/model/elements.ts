@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { uniqueName } from "@/model/names";
 import { DEFAULT_DISPLAYS, DISPLAYS, type DisplayKind } from "@/script/displays";
+import { NO_SEGMENTS } from "@/script/number-range";
 
 const cellIndexSchema = z.int().nonnegative();
 const cellCountSchema = z.int().positive();
@@ -17,6 +18,8 @@ export const optionSchema = z.object({
   key: z.string().min(1),
   label: z.string(),
 });
+
+export const orientationSchema = z.enum(["horizontal", "vertical"]);
 
 const optionsSchema = z.array(optionSchema).refine((options) => new Set(options.map((option) => option.key)).size === options.length, "Duplicate option key");
 
@@ -55,6 +58,9 @@ export const numberElementSchema = baseElementSchema.extend({
   max: z.string(),
   step: z.string(),
   stepButtons: z.boolean(),
+  display: z.enum(DISPLAYS.number),
+  orientation: orientationSchema,
+  segments: z.string(),
   style: textStyleSchema,
 });
 
@@ -70,7 +76,7 @@ export const choiceElementSchema = baseElementSchema.extend({
   name: z.string(),
   options: optionsSchema,
   display: z.enum(DISPLAYS.choice),
-  orientation: z.enum(["horizontal", "vertical"]),
+  orientation: orientationSchema,
   style: textStyleSchema,
 });
 
@@ -85,12 +91,14 @@ export const elementSchema = z.discriminatedUnion("type", [
 
 export type TextStyle = z.infer<typeof textStyleSchema>;
 export type Option = z.infer<typeof optionSchema>;
+export type Orientation = z.infer<typeof orientationSchema>;
 export type SheetElement = z.infer<typeof elementSchema>;
 export type ElementType = SheetElement["type"];
 export type ElementOfType<Type extends ElementType> = Extract<SheetElement, { type: Type }>;
 export type NamedElement = Extract<SheetElement, { name: string }>;
 export type ElementPatch = Partial<SheetElement extends infer Element ? (Element extends SheetElement ? Omit<Element, "id" | "type"> : never) : never>;
 export type ChoiceElement = ElementOfType<"choice">;
+export type OrientedElement = ElementOfType<"choice" | "number">;
 export type DisplayElement = Extract<SheetElement, { type: DisplayKind }>;
 export type OptionKeyProblem = "required" | "duplicate";
 export type InputElement = ElementOfType<"number" | "checkbox" | "choice">;
@@ -133,6 +141,10 @@ export function isNameOptional(element: NamedElement) {
 
 export function isChoiceElement(element: SheetElement): element is ChoiceElement {
   return element.type === "choice";
+}
+
+export function usesOrientation(element: OrientedElement) {
+  return element.type === "choice" ? element.display === "radio" : element.display === "progress";
 }
 
 export function optionKeyProblem(options: readonly Option[], optionId: string, key: string): OptionKeyProblem | undefined {
@@ -184,6 +196,9 @@ export function createElement<Type extends ElementType>(
       max: "20",
       step: "1",
       stepButtons: false,
+      display: DEFAULT_DISPLAYS.number,
+      orientation: "horizontal",
+      segments: String(NO_SEGMENTS),
       style: { ...defaultTextStyle(), textAlign: "center" },
     }),
     checkbox: () => ({ ...base, type: "checkbox", name, display: DEFAULT_DISPLAYS.checkbox, checkmark: true }),

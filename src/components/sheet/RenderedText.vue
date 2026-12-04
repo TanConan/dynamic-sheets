@@ -15,6 +15,8 @@ type Segment = { start: number } & ({ kind: "text" | "code" | "error"; text: str
 
 const emit = defineEmits<{
   controlChange: [span: Span, value: Value];
+  controlPreview: [span: Span, value: Value];
+  controlCancel: [];
 }>();
 
 const errorMessage = useScriptErrorMessage();
@@ -41,7 +43,13 @@ const segments = computed(() =>
 <template>
   <template v-for="segment in segments" :key="segment.start">
     <template v-if="segment.kind === 'text'">{{ segment.text }}</template>
-    <InlineControl v-else-if="segment.kind === 'control'" :control="segment.control" @change="(span, value) => emit('controlChange', span, value)" />
+    <InlineControl
+      v-else-if="segment.kind === 'control'"
+      :control="segment.control"
+      @change="(span, value) => emit('controlChange', span, value)"
+      @preview="(span, value) => emit('controlPreview', span, value)"
+      @cancel="emit('controlCancel')"
+    />
     <span v-else :class="[`rendered-text__${segment.kind}`, { 'rendered-text__error--raw': raw && segment.kind === 'error' }]" :title="segment.title">{{
       segment.text
     }}</span>

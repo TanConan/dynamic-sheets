@@ -87,6 +87,8 @@ const source = computed(() => {
           :source="source"
           :raw="editor.mode === 'design'"
           @control-change="(span, value) => editor.replaceInValue(element.id, span, value)"
+          @control-preview="(span, value) => editor.previewInValue(element.id, span, value)"
+          @control-cancel="editor.discardPreview"
         />
       </span>
     </div>

@@ -70,10 +70,25 @@ describe("script store", () => {
     const amount = add("number", { name: "amount", min: "1", max: "${limit}", step: "2" });
 
     expect(script.valueOf(limit.id)).toBe(5);
-    expect(script.rangeOf(amount.id)).toEqual({ ok: true, value: { min: 1, max: 5, step: 2 } });
+    expect(script.numberSettingsOf(amount.id)).toEqual({ ok: true, value: { range: { min: 1, max: 5, step: 2 }, segments: 0 } });
 
     sheet.setValue(limit.id, 30);
-    expect(script.rangeOf(amount.id)).toEqual({ ok: true, value: { min: 1, max: 30, step: 2 } });
+    expect(script.numberSettingsOf(amount.id)).toEqual({ ok: true, value: { range: { min: 1, max: 30, step: 2 }, segments: 0 } });
+  });
+
+  it("evaluates segments only for progress bars", () => {
+    const { script, add } = setup();
+    const dropdown = add("number", { name: "dropdown", segments: "-1" });
+    const bar = add("number", { name: "bar", display: "progress", segments: "dropdown + 5" });
+    const broken = add("number", { name: "broken", display: "progress", segments: "-1" });
+
+    expect(script.numberSettingsOf(dropdown.id)).toMatchObject({ ok: true, value: { segments: 0 } });
+    expect(script.errorsOf(dropdown.id)).toEqual([]);
+    expect(script.numberSettingsOf(bar.id)).toMatchObject({ ok: true, value: { segments: 5 } });
+    expect(script.numberSettingsOf(broken.id)).toMatchObject({ ok: false, error: { code: "segmentsNegative" } });
+    expect(script.fieldErrorsOf(broken.id).segments).toMatchObject([{ code: "segmentsNegative" }]);
+    expect(script.errorsOf(broken.id)).toMatchObject([{ code: "segmentsNegative" }]);
+    expect(script.valueOf(broken.id)).toBe(0);
   });
 
   it("reports invalid number ranges", () => {
@@ -81,8 +96,8 @@ describe("script store", () => {
     const inverted = add("number", { name: "inverted", min: "10", max: "1" });
     const textual = add("number", { name: "textual", max: '"many"' });
 
-    expect(script.rangeOf(inverted.id)).toMatchObject({ ok: false, error: { code: "maxBelowMin", params: { min: "10" } } });
-    expect(script.rangeOf(textual.id)).toMatchObject({ ok: false, error: { code: "expectedType", params: { expected: "number", actual: "string" } } });
+    expect(script.numberSettingsOf(inverted.id)).toMatchObject({ ok: false, error: { code: "maxBelowMin", params: { min: "10" } } });
+    expect(script.numberSettingsOf(textual.id)).toMatchObject({ ok: false, error: { code: "expectedType", params: { expected: "number", actual: "string" } } });
   });
 
   it("falls back to the first option when the stored key no longer exists", () => {

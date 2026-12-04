@@ -3,11 +3,11 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import CheckboxLookSettings from "@/components/dialogs/element/CheckboxLookSettings.vue";
-import ChoiceLookSettings from "@/components/dialogs/element/ChoiceLookSettings.vue";
 import ElementProblems from "@/components/dialogs/element/ElementProblems.vue";
 import LayoutSettings from "@/components/dialogs/element/LayoutSettings.vue";
 import NameField from "@/components/dialogs/element/NameField.vue";
 import NumberRangeSettings from "@/components/dialogs/element/NumberRangeSettings.vue";
+import OrientedDisplaySettings from "@/components/dialogs/element/OrientedDisplaySettings.vue";
 import OptionsEditor from "@/components/dialogs/element/OptionsEditor.vue";
 import TextContentSettings from "@/components/dialogs/element/TextContentSettings.vue";
 import TextStyleSettings from "@/components/dialogs/element/TextStyleSettings.vue";
@@ -60,9 +60,9 @@ function remove() {
 
       <FieldGroup v-if="isNamedElement(element)" :legend="t('elementDialog.variable')">
         <NameField :element="element" />
+        <OrientedDisplaySettings v-if="element.type === 'number' || element.type === 'choice'" :element="element" />
         <NumberRangeSettings v-if="element.type === 'number'" :element="element" />
         <CheckboxLookSettings v-if="element.type === 'checkbox'" :element="element" />
-        <ChoiceLookSettings v-if="element.type === 'choice'" :element="element" />
       </FieldGroup>
 
       <FieldGroup v-if="element.type === 'choice'" :legend="t('elementDialog.options')">

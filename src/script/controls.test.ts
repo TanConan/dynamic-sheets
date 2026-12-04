@@ -76,8 +76,29 @@ describe("inline controls", () => {
 
   it("uses the defaults of number elements for missing options", () => {
     expect(renderedPart("@{amount = 3;}", { amount: 3 })).toMatchObject({
-      control: { kind: "number", range: { min: 0, max: 20, step: 1 }, buttons: false },
+      control: { kind: "number", range: { min: 0, max: 20, step: 1 }, buttons: false, display: "dropdown", segments: 0, width: 6 },
     });
+  });
+
+  it("shows a number as a progress bar with width and segments from expressions", () => {
+    expect(renderedPart('@{hp = 7; display: "progress", max: hp_max, width: hp_max / 2, segments: 5}', { hp: 7, hp_max: 20 })).toMatchObject({
+      control: { kind: "number", value: 7, display: "progress", range: { min: 0, max: 20, step: 1 }, width: 10, segments: 5 },
+    });
+    expect(renderedPart('@{hp = 7; display: "progress"}', { hp: 7 })).toMatchObject({
+      control: { kind: "number", display: "progress", width: 6, segments: 0 },
+    });
+  });
+
+  it("allows width and segments only for progress bars", () => {
+    expect(syntaxError('@{hp = 7; display: "progress", width: 4, segments: 2}')).toBeUndefined();
+    expect(syntaxError('@{hp = 7; width: 4, display: "progress"}')).toBeUndefined();
+    expect(syntaxError("@{hp = 7; width: 4}")).toBe("unknownOption");
+    expect(syntaxError('@{hp = 7; display: "dropdown", segments: 2}')).toBe("unknownOption");
+    expect(syntaxError("@{gift = true; width: 4}")).toBe("unknownOption");
+    const [part] = parseTemplate("@{hp = 7; segments: 2}", { allowDeclarations: true }).parts;
+    expect(part).toMatchObject({ kind: "invalid", error: { code: "unknownOption", params: { options: "display, min, max, step, buttons" } } });
+    const [progress] = parseTemplate('@{hp = 7; display: "progress", size: 2}', { allowDeclarations: true }).parts;
+    expect(progress).toMatchObject({ error: { code: "unknownOption", params: { options: "display, min, max, step, buttons, width, segments" } } });
   });
 
   it("treats negative numbers as fixed values", () => {
@@ -134,7 +155,8 @@ describe("inline controls", () => {
     expect(syntaxError('@{size = "a"; display: "circle", options: {a}}')).toBe("invalidDisplay");
     expect(syntaxError('@{size = "a"; display: segment, options: {a}}')).toBe("invalidDisplay");
     expect(syntaxError('@{gift = true; display: "dropdown"}')).toBe("invalidDisplay");
-    expect(syntaxError('@{amount = 3; display: "dropdown"}')).toBe("unknownOption");
+    expect(syntaxError('@{amount = 3; display: "progress"}')).toBeUndefined();
+    expect(syntaxError('@{amount = 3; display: "radio"}')).toBe("invalidDisplay");
     const [part] = parseTemplate('@{size = "a"; display: "x", options: {a}}', { allowDeclarations: true }).parts;
     expect(part).toMatchObject({ kind: "invalid", error: { code: "invalidDisplay", params: { displays: '"dropdown", "radio", "segment"' } } });
   });
@@ -145,6 +167,10 @@ describe("inline controls", () => {
       ["@{amount = 3; step: 0}", { amount: 3 }, "stepNotPositive"],
       ['@{amount = 3; max: "x"}', { amount: 3 }, "expectedType"],
       ["@{amount = 3; buttons: 1}", { amount: 3 }, "expectedType"],
+      ['@{amount = 3; display: "progress", segments: -1}', { amount: 3 }, "segmentsNegative"],
+      ['@{amount = 3; display: "progress", segments: "a"}', { amount: 3 }, "expectedType"],
+      ['@{amount = 3; display: "progress", width: 0}', { amount: 3 }, "widthNotPositive"],
+      ['@{amount = 3; display: "progress", width: missing}', { amount: 3 }, "unknownVariable"],
       ['@{size = "x"; options: {a, b}}', { size: "x" }, "notAnOption"],
       ['@{size = "a"; options: {a: missing}}', { size: "a" }, "unknownVariable"],
       ['@{size = "a"; options: sizes}', { size: "a", sizes: "a" }, "expectedType"],

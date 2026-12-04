@@ -30,6 +30,8 @@ export interface ScriptErrorParams {
   invalidDisplay: { displays: string };
   maxBelowMin: { min: string };
   stepNotPositive: NoParams;
+  segmentsNegative: NoParams;
+  widthNotPositive: NoParams;
   divisionByZero: NoParams;
   invalidNumber: NoParams;
   invalidName: { name: string };

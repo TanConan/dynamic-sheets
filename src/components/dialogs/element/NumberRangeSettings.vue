@@ -16,6 +16,7 @@ const { t } = useI18n();
 const min = useElementProperty(() => props.element, "min");
 const max = useElementProperty(() => props.element, "max");
 const step = useElementProperty(() => props.element, "step");
+const segments = useElementProperty(() => props.element, "segments");
 const stepButtons = useElementProperty(() => props.element, "stepButtons");
 const { errors, message } = useFieldErrors(() => props.element.id);
 </script>
@@ -25,6 +26,14 @@ const { errors, message } = useFieldErrors(() => props.element.id);
     <ScriptField v-model="min" :label="t('elementDialog.min')" :error="message(errors.min)" mode="expression" type="number" />
     <ScriptField v-model="max" :label="t('elementDialog.max')" :error="message(errors.max)" mode="expression" type="number" />
     <ScriptField v-model="step" :label="t('elementDialog.step')" :error="message(errors.step)" mode="expression" type="number" />
+    <ScriptField
+      v-if="element.display === 'progress'"
+      v-model="segments"
+      :label="t('elementDialog.segments')"
+      :error="message(errors.segments)"
+      mode="expression"
+      type="number"
+    />
   </div>
   <p class="number-range-settings__hint">{{ t("elementDialog.rangeHint", { plain: "quantity * 2", wrapped: "${quantity * 2}" }) }}</p>
   <CheckboxField v-model="stepButtons" :label="t('elementDialog.stepButtons')" variant="switch" />

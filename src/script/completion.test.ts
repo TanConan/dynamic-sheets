@@ -103,13 +103,14 @@ describe("complete", () => {
       from: 13,
       to: 13,
       items: [
+        { kind: "numberOption", label: "display", insert: "display: ", caret: 9, reopen: true },
         { kind: "numberOption", label: "min", insert: "min: ", caret: 5 },
         { kind: "numberOption", label: "max" },
         { kind: "numberOption", label: "step" },
         { kind: "numberOption", label: "buttons", insert: "buttons", caret: 7 },
       ],
     });
-    expect(labels(at("@{amount = -3; min: 0, |}", { typed: " " }))).toEqual(["max", "step", "buttons"]);
+    expect(labels(at("@{amount = -3; min: 0, |}", { typed: " " }))).toEqual(["display", "max", "step", "buttons"]);
     expect(labels(at("@{amount = 3; min: 0, bu|}", { typed: "u" }))).toEqual(["buttons"]);
     expect(at("@{amount = 3; buttons |}", { typed: " " })).toBeUndefined();
     expect(at("@{gift = true;|}", { typed: ";" })).toMatchObject({
@@ -126,6 +127,15 @@ describe("complete", () => {
       ],
     });
     expect(at("@{amount = other; |}", { typed: " " })).toBeUndefined();
+  });
+
+  it("offers width and segments only after a progress display", () => {
+    expect(labels(at('@{hp = 7; display: "progress", |}', { typed: " " }))).toEqual(["min", "max", "step", "buttons", "width", "segments"]);
+    expect(at('@{hp = 7; display: "progress", seg|}', { typed: "g" })).toMatchObject({
+      items: [{ kind: "numberOption", label: "segments", insert: "segments: ", caret: 10 }],
+    });
+    expect(labels(at('@{hp = 7; display: "dropdown", |}', { typed: " " }))).toEqual(["min", "max", "step", "buttons"]);
+    expect(at("@{hp = 7; wi|}", { typed: "i" })).toBeUndefined();
   });
 
   it("suggests expressions for option values", () => {
@@ -162,6 +172,7 @@ describe("complete", () => {
       ],
     });
     expect(labels(at("@{gift = true; display:|}", { typed: ":" }))).toEqual(['"square"', '"circle"']);
+    expect(labels(at("@{hp = 7; display: |}", { typed: " " }))).toEqual(['"dropdown"', '"progress"']);
     expect(labels(at("@{gift = true; display: ci|}", { typed: "i" }))).toEqual(['"circle"']);
     expect(labels(at('@{size = "a"; display: "s|"}', { typed: "s" }))).toEqual(["segment"]);
     expect(at('@{size = "a"; display: |}', { typed: "(" })).toBeUndefined();

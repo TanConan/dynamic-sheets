@@ -211,6 +211,67 @@ function addNumberPage(sheet: Sheet) {
   );
 }
 
+function addProgressPage(sheet: Sheet) {
+  const page = addPage(sheet, "Progress bar");
+  page.heading("Progress bar");
+  page.note(
+    `A number with display: "progress" is a bar instead of a dropdown. Drag it or tap a position; arrow keys step. The bar shows no number – write ${code("${…}")} next to it for that.`,
+  );
+
+  page.subheading("Element");
+  page.row(
+    show('display: "progress"', "number", { w: 8, h: 2, name: "bar_plain", display: "progress" }, { value: 12 }),
+    show("stepButtons: −/+ beside the bar", "number", { w: 8, h: 2, name: "bar_buttons", display: "progress", stepButtons: true }, { value: 8 }),
+    show("segments: 5 – a line every 5 values", "number", { w: 8, h: 2, name: "bar_segments", display: "progress", segments: "5" }, { value: 15 }),
+    show("max: 5, segments: 1", "number", { w: 8, h: 2, name: "bar_steps", display: "progress", max: "5", segments: "1" }, { value: 3 }),
+  );
+  page.row(
+    show("1 cell high: the size sets the thickness", "number", { w: 8, h: 1, name: "bar_thin", display: "progress" }, { value: 10 }),
+    group(`max: bar_hp_max, the value with ${code("${…}")}`, 18, 2, (canvas, x, y) => {
+      canvas.add("number", x, y, { w: 4, h: 2, name: "bar_hp_max", min: "1", max: "50" }, 30);
+      const hp = canvas.add("number", x + 5, y, { w: 8, h: 2, name: "bar_hp", display: "progress", max: "bar_hp_max", stepButtons: true }, 21);
+      canvas.add("text", x + 14, y, { w: 4, h: 2, content: "${bar_hp} / ${bar_hp_max}", style: style(10) });
+      return hp;
+    }),
+    show("A value above max: a full bar", "number", { w: 8, h: 2, name: "bar_over", display: "progress", max: "10" }, { value: 14 }),
+  );
+  page.row(
+    show("orientation: vertical", "number", { w: 2, h: 6, name: "bar_vertical", display: "progress", orientation: "vertical" }, { width: 8, value: 12 }),
+    show(
+      "vertical with stepButtons",
+      "number",
+      { w: 2, h: 8, name: "bar_vertical_buttons", display: "progress", orientation: "vertical", stepButtons: true },
+      { width: 8, value: 6 },
+    ),
+    show(
+      "vertical, segments: 4",
+      "number",
+      { w: 3, h: 6, name: "bar_vertical_segments", display: "progress", orientation: "vertical", segments: "4" },
+      { width: 8, value: 9 },
+    ),
+    show("Error: segments below 0", "number", { w: 8, h: 2, name: "bar_negative", display: "progress", segments: "-1" }, { value: 5 }),
+  );
+
+  page.subheading("Inline in a textarea");
+  page.row(
+    inline('display: "progress"', 'HP: @{bar_in_hp = 14; display: "progress", max: 20}'),
+    inline("width in em (default 6), an expression", 'Ammo: @{bar_in_ammo = 12; display: "progress", width: 10}'),
+  );
+  page.row(
+    inline("buttons adds −/+", 'Rage: @{bar_in_rage = 3; display: "progress", max: 5, buttons}'),
+    inline("segments: 1", 'Slots: @{bar_in_slots = 2; display: "progress", max: 4, segments: 1}'),
+  );
+  page.row(inline(`The value next to it with ${code("${…}")}`, 'Mana @{bar_in_mana = 7; display: "progress", max: 10} ${bar_in_mana} / 10', CONTENT_WIDTH));
+  page.row(
+    inline("Error: width only with a progress bar", "Ki: @{bar_in_ki = 2; width: 5}"),
+    inline("Error: width not above 0", 'Luck: @{bar_in_luck = 2; display: "progress", width: 0}'),
+  );
+  page.row(
+    inline("Error: segments below 0", 'Rest: @{bar_in_rest = 1; display: "progress", segments: -2}'),
+    inline("Error: max below min", 'Food: @{bar_in_food = 4; display: "progress", min: 5, max: 2}'),
+  );
+}
+
 function addCheckboxPage(sheet: Sheet) {
   const page = addPage(sheet, "Checkbox");
   page.heading("Checkbox");
@@ -414,6 +475,7 @@ export function createShowcaseSheet(): Sheet {
 
   addTextPage(sheet);
   addNumberPage(sheet);
+  addProgressPage(sheet);
   addCheckboxPage(sheet);
   addChoicePage(sheet);
   addTextareaPage(sheet);

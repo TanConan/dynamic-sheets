@@ -20,12 +20,13 @@ import {
   type VariableDefinition,
 } from "@/script";
 import {
-  combineRange,
-  evaluateRangeFields,
-  rangeFieldErrors,
-  type NumberRange,
-  type RangeFieldExpressions,
-  type RangeFieldResults,
+  combineNumberFields,
+  evaluateNumberFields,
+  NO_SEGMENTS,
+  numberFieldErrors,
+  type NumberFieldExpressions,
+  type NumberFieldResults,
+  type NumberSettings,
 } from "@/script/number-range";
 import { useSheetStore } from "@/stores/sheet-store";
 
@@ -37,13 +38,14 @@ export interface ElementFieldErrors {
   min: ScriptError[];
   max: ScriptError[];
   step: ScriptError[];
+  segments: ScriptError[];
 }
 
 interface ParsedElement {
   element: SheetElement;
   content?: Template;
   optionLabels?: Template[];
-  range?: RangeFieldExpressions;
+  numberFields?: NumberFieldExpressions;
 }
 
 type Values = Sheet["values"];
@@ -95,22 +97,22 @@ export const useScriptStore = defineStore("script", () => {
     return rendered;
   });
 
-  const numberRangeFields = computed(() => {
-    const fields = new Map<string, RangeFieldResults>();
-    for (const { element, range } of parsedElements.value) {
-      if (range !== undefined) {
-        fields.set(element.id, evaluateRangeFields(range, evaluation.value));
+  const numberFields = computed(() => {
+    const fields = new Map<string, NumberFieldResults>();
+    for (const parsed of parsedElements.value) {
+      if (parsed.numberFields !== undefined) {
+        fields.set(parsed.element.id, evaluateNumberFields(parsed.numberFields, evaluation.value));
       }
     }
     return fields;
   });
 
-  const numberRanges = computed(() => new Map([...numberRangeFields.value].map(([elementId, fields]) => [elementId, combineRange(fields)])));
+  const numberSettings = computed(() => new Map([...numberFields.value].map(([elementId, fields]) => [elementId, combineNumberFields(fields)])));
 
   const inputValues = computed(() => {
     const inputs = new Map<string, Value>();
     for (const { element } of parsedElements.value) {
-      const value = inputValueOf(element, sheetStore.values, numberRanges.value.get(element.id));
+      const value = inputValueOf(element, sheetStore.values, numberFields.value.get(element.id)?.min);
       if (value !== undefined) {
         inputs.set(element.id, value);
       }
@@ -132,9 +134,10 @@ export const useScriptStore = defineStore("script", () => {
     for (const [elementId, labels] of renderedOptionLabels.value) {
       partErrors(labels.flat()).forEach((error) => add(elementId, error));
     }
-    for (const [elementId, fields] of numberRangeFields.value) {
-      const fieldErrors = rangeFieldErrors(fields);
-      [...fieldErrors.min, ...fieldErrors.max, ...fieldErrors.step].forEach((error) => add(elementId, error));
+    for (const [elementId, fields] of numberFields.value) {
+      Object.values(numberFieldErrors(fields))
+        .flat()
+        .forEach((error) => add(elementId, error));
     }
     for (const variable of variables.value) {
       if (!variable.result.ok) {
@@ -158,8 +161,8 @@ export const useScriptStore = defineStore("script", () => {
     return renderedOptionLabels.value.get(elementId) ?? [];
   }
 
-  function rangeOf(elementId: string): Result<NumberRange> | undefined {
-    return numberRanges.value.get(elementId);
+  function numberSettingsOf(elementId: string): Result<NumberSettings> | undefined {
+    return numberSettings.value.get(elementId);
   }
 
   function valueOf(elementId: string): Value | undefined {
@@ -183,11 +186,11 @@ export const useScriptStore = defineStore("script", () => {
   }
 
   function fieldErrorsOf(elementId: string): ElementFieldErrors {
-    const fields = numberRangeFields.value.get(elementId);
+    const fields = numberFields.value.get(elementId);
     return {
       content: partErrors(contentOf(elementId)),
       optionLabels: optionLabelsOf(elementId).map(partErrors),
-      ...(fields === undefined ? { min: [], max: [], step: [] } : rangeFieldErrors(fields)),
+      ...(fields === undefined ? { min: [], max: [], step: [], segments: [] } : numberFieldErrors(fields)),
     };
   }
 
@@ -196,13 +199,13 @@ export const useScriptStore = defineStore("script", () => {
     variables,
     renderedContent,
     renderedOptionLabels,
-    numberRanges,
+    numberSettings,
     inputValues,
     elementErrors,
     contentOf,
     choiceKeysOf,
     optionLabelsOf,
-    rangeOf,
+    numberSettingsOf,
     valueOf,
     errorsOf,
     fieldErrorsOf,
@@ -219,7 +222,15 @@ function parseElement(element: SheetElement, values: Values): ParsedElement {
     case "textarea":
       return { element, content: parseTemplate(storedString(values, element.id) ?? "", { allowDeclarations: true }) };
     case "number":
-      return { element, range: { min: parseExpressionField(element.min), max: parseExpressionField(element.max), step: parseExpressionField(element.step) } };
+      return {
+        element,
+        numberFields: {
+          min: parseExpressionField(element.min),
+          max: parseExpressionField(element.max),
+          step: parseExpressionField(element.step),
+          segments: parseExpressionField(element.display === "progress" ? element.segments : String(NO_SEGMENTS)),
+        },
+      };
     case "choice":
       return { element, optionLabels: element.options.map((option) => parseTemplate(option.label, { allowDeclarations: false })) };
     case "checkbox":
@@ -227,7 +238,7 @@ function parseElement(element: SheetElement, values: Values): ParsedElement {
   }
 }
 
-function definitionsOf({ element, content, range }: ParsedElement, values: Values): VariableDefinition<VariableOrigin>[] {
+function definitionsOf({ element, content, numberFields: fields }: ParsedElement, values: Values): VariableDefinition<VariableOrigin>[] {
   const origin: VariableOrigin = { kind: "element", elementId: element.id };
 
   switch (element.type) {
@@ -253,7 +264,7 @@ function definitionsOf({ element, content, range }: ParsedElement, values: Value
       return [
         {
           name: element.name,
-          source: range?.min.ok ? { kind: "expression", expression: range.min.value } : { kind: "value", value: 0 },
+          source: fields?.min.ok ? { kind: "expression", expression: fields.min.value } : { kind: "value", value: 0 },
           origin,
         },
       ];
@@ -265,7 +276,7 @@ function definitionsOf({ element, content, range }: ParsedElement, values: Value
   }
 }
 
-function inputValueOf(element: SheetElement, values: Values, range: Result<NumberRange> | undefined): Value | undefined {
+function inputValueOf(element: SheetElement, values: Values, min: Result<number> | undefined): Value | undefined {
   switch (element.type) {
     case "text":
     case "label":
@@ -273,7 +284,7 @@ function inputValueOf(element: SheetElement, values: Values, range: Result<Numbe
     case "textarea":
       return storedString(values, element.id) ?? "";
     case "number":
-      return storedNumber(values, element.id) ?? (range?.ok ? range.value.min : 0);
+      return storedNumber(values, element.id) ?? (min?.ok ? min.value : 0);
     case "checkbox":
       return storedBoolean(values, element.id) ?? false;
     case "choice":

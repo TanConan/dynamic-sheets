@@ -13,7 +13,16 @@ export { DISPLAYS, type Display, type DisplayKind } from "@/script/displays";
 export { failure, scriptError, scriptErrorKey, success, type Result, type ScriptError, type ScriptErrorCode, type ScriptErrorParams } from "@/script/errors";
 export { evaluateExpression, type Scope } from "@/script/evaluator";
 export { isReservedName, isValidIdentifier } from "@/script/identifiers";
-export { combineRange, evaluateNumber, evaluateRangeFields, rangeFieldErrors, type NumberRange, type RangeField } from "@/script/number-range";
+export {
+  combineNumberFields,
+  evaluateNumber,
+  evaluateNumberFields,
+  NO_SEGMENTS,
+  numberFieldErrors,
+  type NumberField,
+  type NumberRange,
+  type NumberSettings,
+} from "@/script/number-range";
 export { parseDeclaration, parseExpression } from "@/script/parser";
 export { declaredNames, renameInExpressionField, renameInTemplate, type Rename } from "@/script/rename";
 export {

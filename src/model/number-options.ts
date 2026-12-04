@@ -9,11 +9,27 @@ export interface NumberRangeValues {
 }
 
 export function numberOptions(range: NumberRangeValues): number[] | undefined {
-  const count = Math.floor((range.max - range.min) / range.step + 1e-9) + 1;
+  const count = stepCount(range) + 1;
   if (count > MAX_NUMBER_OPTIONS) {
     return undefined;
   }
   return Array.from({ length: count }, (_, index) => roundToPrecision(range.min + index * range.step));
+}
+
+export function rangeFraction(value: number, { min, max }: NumberRangeValues) {
+  if (max <= min) {
+    return value >= max ? 1 : 0;
+  }
+  return clamp((value - min) / (max - min), 0, 1);
+}
+
+export function rangeValueAt(fraction: number, range: NumberRangeValues) {
+  const index = Math.round((clamp(fraction, 0, 1) * (range.max - range.min)) / range.step);
+  return roundToPrecision(range.min + clamp(index, 0, stepCount(range)) * range.step);
+}
+
+function stepCount(range: NumberRangeValues) {
+  return Math.max(0, Math.floor((range.max - range.min) / range.step + 1e-9));
 }
 
 export interface NumberConstraints {

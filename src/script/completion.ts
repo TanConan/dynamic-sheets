@@ -1,5 +1,5 @@
 import { builtins } from "@/script/builtins";
-import { CONTROL_SPECS, controlKindOf, declarationChoiceKeys, type InlineControlKind } from "@/script/controls";
+import { CONTROL_SPECS, controlKindOf, controlOptions, declarationChoiceKeys, type InlineControlKind } from "@/script/controls";
 import { DISPLAYS } from "@/script/displays";
 import { isValidIdentifier } from "@/script/identifiers";
 import { parseTemplate, tagAt } from "@/script/template";
@@ -75,6 +75,8 @@ const FIXED_BOOLEAN_AT_END = /=\s*(true|false)\s*$/;
 const FIXED_STRING_AT_END = /=\s*"(?:[^"\\]|\\.)*"\s*$/;
 const OPTION_NAME_AT_END = /^\s*([A-Za-z_][A-Za-z0-9_]*)?$/;
 const OPTION_NAME_BEFORE_COLON = /^\s*"?([^":\s]*)"?\s*$/;
+const OPTION_NAME_AT_START = /^\s*"?([^":\s]*)/;
+const DISPLAY_ENTRY = /^\s*"?display"?\s*:\s*"([^"]*)"\s*$/;
 const OPTION_LIST_TRIGGERS = new Set([";", ",", " "]);
 const DISPLAY_TRIGGERS = new Set([" ", ":"]);
 
@@ -179,8 +181,10 @@ function completeOptions(
   if (!explicit && (typed == null || !(IDENTIFIER_CHAR.test(typed) || (prefix === "" && OPTION_LIST_TRIGGERS.has(typed))))) {
     return undefined;
   }
-  const used = new Set(entries.slice(0, -1).map((entry) => /^\s*"?([^":\s]*)/.exec(entry.text)?.[1]));
-  const items = CONTROL_SPECS[kind].options
+  const previous = entries.slice(0, -1);
+  const used = new Set(previous.map((entry) => OPTION_NAME_AT_START.exec(entry.text)?.[1]));
+  const display = previous.map((entry) => DISPLAY_ENTRY.exec(entry.text)?.[1]).find((value) => value !== undefined);
+  const items = controlOptions(kind, display)
     .filter((name) => !used.has(name))
     .map((name): CompletionItem => {
       const { insert, caret: insertCaret, reopen } = OPTION_INSERTS[name] ?? { insert: `${name}: ` };

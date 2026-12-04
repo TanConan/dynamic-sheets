@@ -2,7 +2,7 @@ import type { Declaration, DeclarationOption, Expression, Span } from "@/script/
 import { DEFAULT_DISPLAYS, DISPLAYS, isDisplayOf, type Display, type DisplayKind } from "@/script/displays";
 import { failure, scriptError, success, type Result, type ScriptError } from "@/script/errors";
 import { evaluateExpression, type Scope } from "@/script/evaluator";
-import { combineRange, evaluateNumber, rangeFieldErrors, type NumberRange, type RangeField, type RangeFieldResults } from "@/script/number-range";
+import { combineNumberFields, evaluateNumber, NO_SEGMENTS, numberFieldErrors, type NumberFieldResults, type NumberRange } from "@/script/number-range";
 import { formatValue, isMapValue, sourceLiteral, typeOf, type Value } from "@/script/values";
 
 export type InlineControlKind = "checkbox" | "number" | "choice";
@@ -12,15 +12,24 @@ interface ControlSpec {
   switches: readonly string[];
   required: readonly string[];
   display?: DisplayKind;
+  displayOptions?: Readonly<Record<string, readonly string[]>>;
 }
 
 export const CONTROL_SPECS: Record<InlineControlKind, ControlSpec> = {
   checkbox: { options: ["display", "checkmark"], switches: ["checkmark"], required: [], display: "checkbox" },
-  number: { options: ["min", "max", "step", "buttons"], switches: ["buttons"], required: [] },
+  number: {
+    options: ["display", "min", "max", "step", "buttons"],
+    switches: ["buttons"],
+    required: [],
+    display: "number",
+    displayOptions: { progress: ["width", "segments"] },
+  },
   choice: { options: ["display", "options"], switches: [], required: ["options"], display: "choice" },
 };
 
 export const NUMBER_CONTROL_DEFAULTS: NumberRange = { min: 0, max: 20, step: 1 };
+
+export const PROGRESS_WIDTH_DEFAULT = 6;
 
 const CHECKMARK_DEFAULT = true;
 
@@ -36,7 +45,16 @@ export interface Choice {
 
 export type InlineControl = { name: string } & (
   | { kind: "checkbox"; checked: boolean; valueSpan?: Span; display: Display<"checkbox">; checkmark: boolean }
-  | { kind: "number"; value: number; valueSpan: Span; range: NumberRange; buttons: boolean }
+  | {
+      kind: "number";
+      value: number;
+      valueSpan: Span;
+      range: NumberRange;
+      buttons: boolean;
+      display: Display<"number">;
+      segments: number;
+      width: number;
+    }
   | { kind: "choice"; value: string; valueSpan: Span; choices: Choice[]; display: Display<"choice"> }
 );
 
@@ -79,19 +97,26 @@ export function validateDeclarationOptions(declaration: Declaration): ScriptErro
     return scriptError("optionsNeedFixedValue", {}, declaration.expression.span);
   }
   const spec = CONTROL_SPECS[kind];
+  const allowed = controlOptions(kind, literalDisplay(optionNamed(options, "display")));
   const seen = new Set<string>();
   for (const option of options) {
     if (seen.has(option.name)) {
       return scriptError("duplicateOption", { name: option.name }, option.nameSpan);
     }
     seen.add(option.name);
-    const error = controlOptionError(option, spec);
+    const error = controlOptionError(option, spec, allowed);
     if (error !== undefined) {
       return error;
     }
   }
   const missing = spec.required.find((name) => !seen.has(name));
   return missing === undefined ? undefined : scriptError("optionsRequired", {}, fixed.span);
+}
+
+export function controlOptions(kind: InlineControlKind, display: string | undefined): readonly string[] {
+  const { options, displayOptions } = CONTROL_SPECS[kind];
+  const extra = display === undefined ? undefined : displayOptions?.[display];
+  return extra === undefined ? options : [...options, ...extra];
 }
 
 export function expressionControl(source: string, value: Value): InlineControl | undefined {
@@ -134,9 +159,9 @@ export function declarationChoiceKeys(declaration: Declaration, scope?: Scope): 
   return result?.ok && isMapValue(result.value) ? [...result.value.keys()] : undefined;
 }
 
-function controlOptionError(option: DeclarationOption, spec: ControlSpec): ScriptError | undefined {
-  if (!spec.options.includes(option.name)) {
-    return scriptError("unknownOption", { name: option.name, options: spec.options.join(", ") }, option.nameSpan);
+function controlOptionError(option: DeclarationOption, spec: ControlSpec, allowed: readonly string[]): ScriptError | undefined {
+  if (!allowed.includes(option.name)) {
+    return scriptError("unknownOption", { name: option.name, options: allowed.join(", ") }, option.nameSpan);
   }
   if (!spec.switches.includes(option.name) && option.value === undefined) {
     return scriptError("optionNeedsValue", { name: option.name }, option.span);
@@ -154,8 +179,13 @@ function optionNamed(options: readonly DeclarationOption[], name: string) {
   return options.find((option) => option.name === name);
 }
 
-function displayValue<Kind extends DisplayKind>(option: DeclarationOption | undefined, kind: Kind): Display<Kind> | undefined {
+function literalDisplay(option: DeclarationOption | undefined): string | undefined {
   const value = option?.value?.kind === "literal" ? option.value.value : undefined;
+  return typeof value === "string" ? value : undefined;
+}
+
+function displayValue<Kind extends DisplayKind>(option: DeclarationOption | undefined, kind: Kind): Display<Kind> | undefined {
+  const value = literalDisplay(option);
   return isDisplayOf(kind, value) ? value : undefined;
 }
 
@@ -182,19 +212,38 @@ function checkboxControl(name: string, checked: boolean, valueSpan: Span | undef
 }
 
 function numberControl(name: string, value: number, valueSpan: Span, options: readonly DeclarationOption[], scope: Scope): RenderedControl {
-  const field = (fieldName: RangeField): Result<number> => {
-    const expression = optionNamed(options, fieldName)?.value;
-    return expression === undefined ? success(NUMBER_CONTROL_DEFAULTS[fieldName]) : evaluateNumber(success(expression), scope);
+  const display = displayOption(options, "number");
+  const numberOption = (optionName: string, fallback: number): Result<number> => {
+    const expression = optionNamed(options, optionName)?.value;
+    return expression === undefined ? success(fallback) : evaluateNumber(success(expression), scope);
   };
-  const fields: RangeFieldResults = { min: field("min"), max: field("max"), step: field("step") };
-  const fieldErrors = rangeFieldErrors(fields);
+  const fields: NumberFieldResults = {
+    min: numberOption("min", NUMBER_CONTROL_DEFAULTS.min),
+    max: numberOption("max", NUMBER_CONTROL_DEFAULTS.max),
+    step: numberOption("step", NUMBER_CONTROL_DEFAULTS.step),
+    segments: numberOption("segments", NO_SEGMENTS),
+  };
+  const fieldErrors = numberFieldErrors(fields);
+  const width = positiveWidth(numberOption("width", PROGRESS_WIDTH_DEFAULT), optionNamed(options, "width")?.value?.span);
   const buttons = switchOption(optionNamed(options, "buttons"), false, scope);
-  const errors = [...fieldErrors.min, ...fieldErrors.max, ...fieldErrors.step, ...(buttons.ok ? [] : [buttons.error])];
-  const range = combineRange(fields);
-  if (errors.length > 0 || !range.ok || !buttons.ok) {
+  const errors = [
+    ...fieldErrors.min,
+    ...fieldErrors.max,
+    ...fieldErrors.step,
+    ...fieldErrors.segments,
+    ...(width.ok ? [] : [width.error]),
+    ...(buttons.ok ? [] : [buttons.error]),
+  ];
+  const settings = combineNumberFields(fields);
+  if (errors.length > 0 || !settings.ok || !width.ok || !buttons.ok) {
     return { errors };
   }
-  return { control: { name, kind: "number", value, valueSpan, range: range.value, buttons: buttons.value }, errors: [] };
+  const { range, segments } = settings.value;
+  return { control: { name, kind: "number", value, valueSpan, range, buttons: buttons.value, display, segments, width: width.value }, errors: [] };
+}
+
+function positiveWidth(width: Result<number>, span: Span | undefined): Result<number> {
+  return !width.ok || width.value > 0 ? width : failure(scriptError("widthNotPositive", {}, span));
 }
 
 function switchOption(option: DeclarationOption | undefined, fallback: boolean, scope: Scope): Result<boolean> {

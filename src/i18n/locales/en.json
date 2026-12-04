@@ -77,6 +77,7 @@
     "min": "Minimum",
     "max": "Maximum",
     "step": "Step",
+    "segments": "Segments",
     "rangeHint": "A number or an expression, for example {plain} or {wrapped}.",
     "display": "Display",
     "checkmark": "Show a checkmark",
@@ -116,6 +117,10 @@
       "dropdown": "Dropdown",
       "radio": "Radio",
       "segment": "Segment"
+    },
+    "number": {
+      "dropdown": "Dropdown",
+      "progress": "Progress bar"
     }
   },
   "sheetSettings": {
@@ -199,6 +204,8 @@
       "invalidDisplay": "display must be one of {displays}",
       "maxBelowMin": "The maximum must not be below the minimum ({min})",
       "stepNotPositive": "The step must be greater than 0",
+      "segmentsNegative": "Segments must not be negative",
+      "widthNotPositive": "The width must be greater than 0",
       "divisionByZero": "Division by zero",
       "invalidNumber": "The result is not a valid number",
       "invalidName": "\"{name}\" is not a valid variable name",

@@ -3,6 +3,7 @@ import type { Component } from "vue";
 import type { ElementType } from "@/model/elements";
 import type { Display, DisplayKind } from "@/script";
 import IconAlignLeft from "~icons/lucide/align-left";
+import IconBatteryMedium from "~icons/lucide/battery-medium";
 import IconCircle from "~icons/lucide/circle";
 import IconCircleDot from "~icons/lucide/circle-dot";
 import IconHash from "~icons/lucide/hash";
@@ -26,4 +27,5 @@ export const elementIcons: Record<ElementType, Component> = {
 export const displayIcons: { [Kind in DisplayKind]: Record<Display<Kind>, Component> } = {
   checkbox: { square: IconSquare, circle: IconCircle },
   choice: { dropdown: IconSquareChevronDown, radio: IconCircleDot, segment: IconSquareSplitHorizontal },
+  number: { dropdown: IconSquareChevronDown, progress: IconBatteryMedium },
 };
