@@ -68,7 +68,6 @@ export const checkboxElementSchema = baseElementSchema.extend({
   type: z.literal("checkbox"),
   name: z.string(),
   display: z.enum(DISPLAYS.checkbox),
-  checkmark: z.boolean(),
 });
 
 export const choiceElementSchema = baseElementSchema.extend({
@@ -201,7 +200,7 @@ export function createElement<Type extends ElementType>(
       segments: String(NO_SEGMENTS),
       style: { ...defaultTextStyle(), textAlign: "center" },
     }),
-    checkbox: () => ({ ...base, type: "checkbox", name, display: DEFAULT_DISPLAYS.checkbox, checkmark: true }),
+    checkbox: () => ({ ...base, type: "checkbox", name, display: DEFAULT_DISPLAYS.checkbox }),
     choice: () => ({ ...base, type: "choice", name, options: [], display: DEFAULT_DISPLAYS.choice, orientation: "vertical", style: defaultTextStyle() }),
   };
 

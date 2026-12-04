@@ -1,18 +1,19 @@
 <script lang="ts" setup>
+import { computed } from "vue";
+
 import { useForwardedAttrs } from "@/composables/use-forwarded-attrs";
 import type { Display } from "@/script";
 import IconCheck from "~icons/lucide/check";
 
 defineOptions({ inheritAttrs: false });
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     checked: boolean;
     display?: Display<"checkbox">;
-    checkmark?: boolean;
     disabled?: boolean;
   }>(),
-  { display: "square", checkmark: true, disabled: false },
+  { display: "square-checkmark", disabled: false },
 );
 
 const emit = defineEmits<{
@@ -21,13 +22,16 @@ const emit = defineEmits<{
 
 const { rootClass, rootStyle, controlAttrs } = useForwardedAttrs();
 
+const shape = computed(() => (props.display.startsWith("circle") ? "circle" : "square"));
+const checkmark = computed(() => props.display.endsWith("-checkmark"));
+
 function toggle(event: Event) {
   emit("change", (event.target as HTMLInputElement).checked);
 }
 </script>
 
 <template>
-  <span class="sheet-checkbox" :class="[`sheet-checkbox--${display}`, { 'sheet-checkbox--checkmark': checkmark }, rootClass]" :style="rootStyle">
+  <span class="sheet-checkbox" :class="[`sheet-checkbox--${shape}`, { 'sheet-checkbox--checkmark': checkmark }, rootClass]" :style="rootStyle">
     <input v-bind="controlAttrs" type="checkbox" class="sheet-checkbox__input" :checked="checked" :disabled="disabled" @change="toggle" />
     <IconCheck v-if="checkmark" class="sheet-checkbox__checkmark" aria-hidden="true" />
   </span>

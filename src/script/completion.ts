@@ -82,7 +82,6 @@ const DISPLAY_TRIGGERS = new Set([" ", ":"]);
 
 const OPTION_INSERTS: Record<string, { insert: string; caret?: number; reopen?: boolean }> = {
   buttons: { insert: "buttons" },
-  checkmark: { insert: "checkmark: false" },
   display: { insert: "display: ", reopen: true },
   options: { insert: "options: {}", caret: "options: {".length },
 };

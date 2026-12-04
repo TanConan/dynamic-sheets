@@ -276,28 +276,28 @@ function addCheckboxPage(sheet: Sheet) {
   const page = addPage(sheet, "Checkbox");
   page.heading("Checkbox");
   page.note(
-    "display chooses a square or a circle. With checkmark (on by default) a checked box is filled and shows a checkmark, without it a smaller inner square or circle.",
+    'display chooses a square or a circle, each with or without a checkmark. With a checkmark (the default "square-checkmark") a checked box is filled and shows it, without one a smaller inner square or circle.',
   );
 
   page.subheading("Element");
   page.row(
-    show("square, checkmark (defaults)", "checkbox", { w: 1, h: 1, name: "cb_square" }, { width: 8, value: true }),
-    show("square, no checkmark", "checkbox", { w: 1, h: 1, name: "cb_square_plain", checkmark: false }, { width: 8, value: true }),
-    show("circle, checkmark", "checkbox", { w: 1, h: 1, name: "cb_circle", display: "circle" }, { width: 8, value: true }),
-    show("circle, no checkmark", "checkbox", { w: 1, h: 1, name: "cb_circle_plain", display: "circle", checkmark: false }, { width: 8, value: true }),
+    show('"square-checkmark" (default)', "checkbox", { w: 1, h: 1, name: "cb_square" }, { width: 8, value: true }),
+    show('"square"', "checkbox", { w: 1, h: 1, name: "cb_square_plain", display: "square" }, { width: 8, value: true }),
+    show('"circle-checkmark"', "checkbox", { w: 1, h: 1, name: "cb_circle", display: "circle-checkmark" }, { width: 8, value: true }),
+    show('"circle"', "checkbox", { w: 1, h: 1, name: "cb_circle_plain", display: "circle" }, { width: 8, value: true }),
   );
   page.row(
     show("Unchecked square", "checkbox", { w: 1, h: 1, name: "cb_square_off" }, { width: 8 }),
-    show("Unchecked circle", "checkbox", { w: 1, h: 1, name: "cb_circle_off", display: "circle" }, { width: 8 }),
+    show("Unchecked circle", "checkbox", { w: 1, h: 1, name: "cb_circle_off", display: "circle-checkmark" }, { width: 8 }),
     show("2 × 2 cells: the box grows with the element", "checkbox", { w: 2, h: 2, name: "cb_large" }, { width: 8, value: true }),
-    show("3 × 3 cells", "checkbox", { w: 3, h: 3, name: "cb_larger", display: "circle", checkmark: false }, { width: 8, value: true }),
+    show("3 × 3 cells", "checkbox", { w: 3, h: 3, name: "cb_larger", display: "circle" }, { width: 8, value: true }),
   );
 
   page.subheading("Inline in a textarea");
   page.row(inline("A fixed boolean", "Torch lit: @{cb_torch = true}"), inline('display: "circle"', 'Blessed: @{cb_blessed = true; display: "circle"}'));
   page.row(
-    inline("checkmark: false", "Poisoned: @{cb_poisoned = true; checkmark: false}"),
-    inline("Both options", 'Hidden: @{cb_hidden = true; display: "circle", checkmark: false}'),
+    inline('display: "square"', 'Poisoned: @{cb_poisoned = true; display: "square"}'),
+    inline('display: "circle-checkmark"', 'Hidden: @{cb_hidden = true; display: "circle-checkmark"}'),
   );
   page.row(
     inline("Derived from an expression: disabled", "In the dark: @{cb_dark = !cb_torch}"),

@@ -16,7 +16,7 @@ interface ControlSpec {
 }
 
 export const CONTROL_SPECS: Record<InlineControlKind, ControlSpec> = {
-  checkbox: { options: ["display", "checkmark"], switches: ["checkmark"], required: [], display: "checkbox" },
+  checkbox: { options: ["display"], switches: [], required: [], display: "checkbox" },
   number: {
     options: ["display", "min", "max", "step", "buttons"],
     switches: ["buttons"],
@@ -31,8 +31,6 @@ export const NUMBER_CONTROL_DEFAULTS: NumberRange = { min: 0, max: 20, step: 1 }
 
 export const PROGRESS_WIDTH_DEFAULT = 6;
 
-const CHECKMARK_DEFAULT = true;
-
 export interface FixedValue {
   value: Value;
   span: Span;
@@ -44,7 +42,7 @@ export interface Choice {
 }
 
 export type InlineControl = { name: string } & (
-  | { kind: "checkbox"; checked: boolean; valueSpan?: Span; display: Display<"checkbox">; checkmark: boolean }
+  | { kind: "checkbox"; checked: boolean; valueSpan?: Span; display: Display<"checkbox"> }
   | {
       kind: "number";
       value: number;
@@ -120,9 +118,7 @@ export function controlOptions(kind: InlineControlKind, display: string | undefi
 }
 
 export function expressionControl(source: string, value: Value): InlineControl | undefined {
-  return typeof value === "boolean"
-    ? { name: source.trim(), kind: "checkbox", checked: value, display: DEFAULT_DISPLAYS.checkbox, checkmark: CHECKMARK_DEFAULT }
-    : undefined;
+  return typeof value === "boolean" ? { name: source.trim(), kind: "checkbox", checked: value, display: DEFAULT_DISPLAYS.checkbox } : undefined;
 }
 
 export function renderDeclarationControl(declaration: Declaration, result: Result<Value>, scope: Scope): RenderedControl {
@@ -132,7 +128,7 @@ export function renderDeclarationControl(declaration: Declaration, result: Resul
   const fixed = fixedValueOf(declaration.expression);
   const options = declaration.options ?? [];
   if (typeof result.value === "boolean") {
-    return checkboxControl(declaration.name, result.value, fixed?.span, options, scope);
+    return checkboxControl(declaration.name, result.value, fixed?.span, options);
   }
   if (declaration.options === undefined || fixed === undefined) {
     return { errors: [] };
@@ -193,20 +189,9 @@ function displayOption<Kind extends DisplayKind>(options: readonly DeclarationOp
   return displayValue(optionNamed(options, "display"), kind) ?? DEFAULT_DISPLAYS[kind];
 }
 
-function checkboxControl(name: string, checked: boolean, valueSpan: Span | undefined, options: readonly DeclarationOption[], scope: Scope): RenderedControl {
-  const checkmark = switchOption(optionNamed(options, "checkmark"), CHECKMARK_DEFAULT, scope);
-  if (!checkmark.ok) {
-    return { errors: [checkmark.error] };
-  }
+function checkboxControl(name: string, checked: boolean, valueSpan: Span | undefined, options: readonly DeclarationOption[]): RenderedControl {
   return {
-    control: {
-      name,
-      kind: "checkbox",
-      checked,
-      ...(valueSpan === undefined ? {} : { valueSpan }),
-      display: displayOption(options, "checkbox"),
-      checkmark: checkmark.value,
-    },
+    control: { name, kind: "checkbox", checked, ...(valueSpan === undefined ? {} : { valueSpan }), display: displayOption(options, "checkbox") },
     errors: [],
   };
 }

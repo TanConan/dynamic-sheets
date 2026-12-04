@@ -40,7 +40,6 @@ function choose(key: string) {
     data-control
     :checked="control.checked"
     :display="control.display"
-    :checkmark="control.checkmark"
     :disabled="control.valueSpan === undefined"
     :aria-label="control.name"
     @change="toggle"

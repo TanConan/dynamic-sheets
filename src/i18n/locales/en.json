@@ -80,7 +80,6 @@
     "segments": "Segments",
     "rangeHint": "A number or an expression, for example {plain} or {wrapped}.",
     "display": "Display",
-    "checkmark": "Show a checkmark",
     "options": "Options",
     "noOptions": "No options yet.",
     "optionKey": "Key",
@@ -110,7 +109,9 @@
   },
   "displays": {
     "checkbox": {
+      "square-checkmark": "Square with checkmark",
       "square": "Square",
+      "circle-checkmark": "Circle with checkmark",
       "circle": "Circle"
     },
     "choice": {

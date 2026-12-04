@@ -1,5 +1,5 @@
 export const DISPLAYS = {
-  checkbox: ["square", "circle"],
+  checkbox: ["square-checkmark", "square", "circle-checkmark", "circle"],
   choice: ["dropdown", "radio", "segment"],
   number: ["dropdown", "progress"],
 } as const satisfies Record<string, readonly string[]>;
@@ -9,7 +9,7 @@ export type DisplayKind = keyof typeof DISPLAYS;
 export type Display<Kind extends DisplayKind = DisplayKind> = (typeof DISPLAYS)[Kind][number];
 
 export const DEFAULT_DISPLAYS: { [Kind in DisplayKind]: Display<Kind> } = {
-  checkbox: "square",
+  checkbox: "square-checkmark",
   choice: "dropdown",
   number: "dropdown",
 };

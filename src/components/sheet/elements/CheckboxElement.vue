@@ -26,7 +26,6 @@ const checked = computed(() => script.valueOf(props.element.id) === true);
       class="checkbox-element__box"
       :checked="checked"
       :display="element.display"
-      :checkmark="element.checkmark"
       :aria-label="fallbackName"
       @change="editor.setValue(element.id, $event)"
     />

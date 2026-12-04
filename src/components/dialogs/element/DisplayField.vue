@@ -11,6 +11,7 @@ import { useSheetStore } from "@/stores/sheet-store";
 
 const props = defineProps<{
   element: DisplayElement;
+  iconOnly?: boolean;
 }>();
 
 const { t } = useI18n();
@@ -29,5 +30,5 @@ const options = computed((): ChoiceOption<Display>[] => {
 </script>
 
 <template>
-  <ChoiceField v-model="display" :label="t('elementDialog.display')" :options="options" />
+  <ChoiceField v-model="display" :label="t('elementDialog.display')" :options="options" :icon-only="iconOnly" />
 </template>

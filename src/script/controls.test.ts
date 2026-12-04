@@ -29,22 +29,18 @@ describe("inline controls", () => {
   it("renders a literal boolean as an editable checkbox", () => {
     expect(renderedPart("@{gift = true}", { gift: true })).toMatchObject({
       kind: "value",
-      control: { kind: "checkbox", checked: true, valueSpan: { start: 9, end: 13 }, display: "square", checkmark: true },
+      control: { kind: "checkbox", checked: true, valueSpan: { start: 9, end: 13 }, display: "square-checkmark" },
     });
   });
 
-  it("takes display and checkmark as checkbox options", () => {
-    expect(renderedPart('@{gift = true; display: "circle", checkmark: false}', { gift: true })).toMatchObject({
-      control: { kind: "checkbox", checked: true, valueSpan: { start: 9, end: 13 }, display: "circle", checkmark: false },
+  it("takes the display as checkbox option", () => {
+    expect(renderedPart('@{gift = true; display: "circle"}', { gift: true })).toMatchObject({
+      control: { kind: "checkbox", checked: true, valueSpan: { start: 9, end: 13 }, display: "circle" },
     });
-    expect(renderedPart("@{gift = false; checkmark: off}", { gift: false, off: false })).toMatchObject({
-      control: { kind: "checkbox", display: "square", checkmark: false },
+    expect(renderedPart('@{gift = false; display: "circle-checkmark"}', { gift: false })).toMatchObject({
+      control: { kind: "checkbox", display: "circle-checkmark" },
     });
-    expect(renderedPart("@{gift = false; checkmark: 1}", { gift: false })).toMatchObject({
-      kind: "value",
-      errors: [{ code: "expectedType", params: { expected: "boolean", actual: "number" } }],
-    });
-    expect(renderedPart("@{gift = false; checkmark: 1}", { gift: false })).not.toHaveProperty("control");
+    expect(syntaxError("@{gift = false; checkmark: false}")).toBe("unknownOption");
   });
 
   it("renders a derived boolean as a checkbox without a value to edit", () => {

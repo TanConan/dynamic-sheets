@@ -114,12 +114,9 @@ describe("complete", () => {
     expect(labels(at("@{amount = 3; min: 0, bu|}", { typed: "u" }))).toEqual(["buttons"]);
     expect(at("@{amount = 3; buttons |}", { typed: " " })).toBeUndefined();
     expect(at("@{gift = true;|}", { typed: ";" })).toMatchObject({
-      items: [
-        { kind: "checkboxOption", label: "display", insert: "display: ", caret: 9, reopen: true },
-        { kind: "checkboxOption", label: "checkmark", insert: "checkmark: false", caret: 16 },
-      ],
+      items: [{ kind: "checkboxOption", label: "display", insert: "display: ", caret: 9, reopen: true }],
     });
-    expect(labels(at('@{gift = false; display: "circle", |}', { typed: " " }))).toEqual(["checkmark"]);
+    expect(at('@{gift = false; display: "circle", |}', { typed: " " })).toBeUndefined();
     expect(at('@{size = "a"; |}', { typed: " " })).toMatchObject({
       items: [
         { kind: "choiceOption", label: "display", insert: "display: ", reopen: true },
@@ -171,9 +168,9 @@ describe("complete", () => {
         { kind: "display", label: '"segment"' },
       ],
     });
-    expect(labels(at("@{gift = true; display:|}", { typed: ":" }))).toEqual(['"square"', '"circle"']);
+    expect(labels(at("@{gift = true; display:|}", { typed: ":" }))).toEqual(['"square-checkmark"', '"square"', '"circle-checkmark"', '"circle"']);
     expect(labels(at("@{hp = 7; display: |}", { typed: " " }))).toEqual(['"dropdown"', '"progress"']);
-    expect(labels(at("@{gift = true; display: ci|}", { typed: "i" }))).toEqual(['"circle"']);
+    expect(labels(at("@{gift = true; display: ci|}", { typed: "i" }))).toEqual(['"circle-checkmark"', '"circle"']);
     expect(labels(at('@{size = "a"; display: "s|"}', { typed: "s" }))).toEqual(["segment"]);
     expect(at('@{size = "a"; display: |}', { typed: "(" })).toBeUndefined();
     expect(at("@{amount = 3; min: |}", { typed: " " })).toBeUndefined();

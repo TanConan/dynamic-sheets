@@ -2,7 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
-import CheckboxLookSettings from "@/components/dialogs/element/CheckboxLookSettings.vue";
+import DisplayField from "@/components/dialogs/element/DisplayField.vue";
 import ElementProblems from "@/components/dialogs/element/ElementProblems.vue";
 import LayoutSettings from "@/components/dialogs/element/LayoutSettings.vue";
 import NameField from "@/components/dialogs/element/NameField.vue";
@@ -62,7 +62,7 @@ function remove() {
         <NameField :element="element" />
         <OrientedDisplaySettings v-if="element.type === 'number' || element.type === 'choice'" :element="element" />
         <NumberRangeSettings v-if="element.type === 'number'" :element="element" />
-        <CheckboxLookSettings v-if="element.type === 'checkbox'" :element="element" />
+        <DisplayField v-if="element.type === 'checkbox'" :element="element" icon-only />
       </FieldGroup>
 
       <FieldGroup v-if="element.type === 'choice'" :legend="t('elementDialog.options')">
