@@ -28,7 +28,7 @@ Work happens in phases: one phase is finished before the next one starts. When a
 
 | Phase | Scope | Todo |
 |---|---|---|
-| 10 | Resources tab with the Variables tab (replaces the Variables dialog) | [1](docs/todo.md#1-resources-tab) |
+| 10 | Resources dialog with the Variables tab (replaces the Variables dialog), uses of variables, paste dialog for resources | [1](docs/todo.md#1-resources-tab) |
 | 11 | Colors tab; the palette becomes part of it | [3](docs/todo.md#3-colors) |
 | 12 | Resource references `#tab.key` and render options for `${…}` | [2](docs/todo.md#2-resource-references) |
 | 13 | Settings dialog (app and sheet settings combined) and themes (sheet in dark mode) | [11](docs/todo.md#11-app-settings-and-themes) |

@@ -8,36 +8,65 @@ Each section lists what is **decided** and what is still **open**.
 
 One place for everything a sheet defines besides its pages and elements. It is organized in tabs:
 
-| Tab | Content | Section |
-|---|---|---|
-| **Variables** | every variable with name, current value or error, and source – the content of today's Variables dialog | 1.1 |
-| **Functions** | procedures run by buttons | 12 |
-| **Icons** | the built-in icon set, read-only | 4 |
-| **Images** | images embedded in the sheet | 5 |
-| **Colors** | named colors, including the former palette | 3 |
-| **Tables** | value tables for lookups | 7 |
-| **Groups** | named groups of elements with a visibility condition | 10 |
+| Tab           | Content                                                                                               | Section |
+| ------------- | ----------------------------------------------------------------------------------------------------- | ------- |
+| **Variables** | every variable with name, current value or error, source and uses – replaces today's Variables dialog | 1.1     |
+| **Functions** | procedures run by buttons                                                                             | 12      |
+| **Icons**     | the built-in icon set, read-only                                                                      | 4       |
+| **Images**    | images embedded in the sheet                                                                          | 5       |
+| **Colors**    | named colors, including the former palette                                                            | 3       |
+| **Tables**    | value tables for lookups                                                                              | 7       |
+| **Groups**    | named groups of elements with a visibility condition                                                  | 10      |
 
 Decided:
 
 - **Every resource has a key** – an identifier (`[a-zA-Z_][a-zA-Z0-9_]*`), unique within its tab. The key is how the sheet refers to it (section 2).
 - Renaming a key rewrites every reference to it, like renaming a variable (spec 6.5).
-- Each resource shows where it is used. Removing a resource that is in use lists its uses first.
-- The Variables tab replaces the Variables dialog, so the toolbar needs one button less.
+- Each resource shows where it is used (section 1.2). Removing a resource that is in use lists its uses first.
 - Icons are read-only at first; adding custom icons stays possible later.
 - Images are images only – the sheet does not store arbitrary files.
 - The settings are not part of the resources: they keep their own toolbar button (section 11).
-- The **Resources** button takes the place of today's Variables button in the toolbar.
-
-Open:
-
-- Dialog or side panel? (A side panel would let the user look at the sheet and the resources at the same time.)
-- Clipboard: what happens to resources used by copied elements when they are pasted into another sheet (functions already have a rule in section 12: reuse when equal, add with `_2` otherwise – the same rule could apply to all tabs).
-- Undo: is a resource edit one step per dialog session, like the element dialog?
+- **A modal dialog**, not a side panel: like every other dialog (bottom sheet on small viewports, live preview on the sheet). A side panel would cover the sheet on phones anyway and would not fit "Done applies, closing discards".
+- **Toolbar:** a **Resources** button (lucide `library-big`) takes the place of today's Variables button, also in the shared ☰ menu below 340 px. The Variables dialog is removed.
+- **Tabs:** the tab bar is shown from Phase 10 on, even with only the Variables tab; later phases add their tabs to it. The dialog remembers the last open tab for the running app (not saved).
+- **Undo:** like the other editing dialogs (spec 6.5, 6.6) – everything changed in the Resources dialog, across all tabs, is one step; "Done" applies, closing with changes asks "Discard changes?", closing without changes simply closes (the read-only Variables tab therefore never asks).
+- **Showing an element** (the locate buttons of section 1.2) closes the Resources dialog – there is only ever one dialog open. In **design mode** every locate button opens the element's configuration dialog with the focus at the place in question; in **fill mode** it scrolls to the element and lets it light up, or opens the textarea editor at the place when it lies in a textarea.
 
 ### 1.1 Variables tab
 
-Takes over the Variables dialog (spec 6.5) unchanged: name, current value or error, source, and the button that scrolls to the element (selects it in design mode, highlights it or opens the textarea editor at the declaration in fill mode).
+Takes over the Variables dialog (spec 6.5): every variable, sorted by name, with its current value or error, its source and a locate button for the source – plus its uses (section 1.2).
+
+Locate on the source: in design mode the configuration dialog of the source element opens with its name field focused, or – for a variable declared in a textarea – its content field with the caret right after the declared value. In fill mode as today: the element lights up; a declaration opens the textarea editor with the caret right after the declared value (`@{name = value|}`).
+
+### 1.2 Uses
+
+Every resource tab lists where each resource is used; the Variables tab is the first.
+
+- **What counts:** every occurrence of the name in an expression of an element – texts, labels, textarea contents (including `@{}` values and inline control options), option labels, min/max/step/segments. Declaring a variable is its source, not a use.
+- **Tree:** the table gets a column with the number of uses; tapping it expands the uses below the row. The first level lists **each element once** (type icon, name or the start of its content, number of occurrences, locate button). An element with **more than one occurrence** can be expanded again to list the single occurrences: the place (Content, Min, Max, Step, Segments, Option `key`, an inline control option, …) and the expression (`hp / 2`), each with its own locate button. An element with one occurrence shows no second level.
+- The expandable rows are a **generic tree component** in `src/components/ui` that supports any depth, so other tabs (and nested data later) reuse it.
+- **Locate** on a use: design mode opens the element's configuration dialog with the focus in the field of that occurrence (in text fields with the caret right after it) – for an element entry the first occurrence. Fill mode scrolls to the element and lets it light up; an occurrence in a textarea (or an element entry of a textarea) opens the textarea editor with the caret right after the occurrence (the first one for an element entry).
+
+### 1.3 Pasting resources
+
+When pasted elements (spec 6.7) reference resources of the sheet they were copied from, those resources travel in the clipboard and a **paste dialog** decides what happens to them. Built in Phase 10 as a generic mechanism for every resource tab; until resource references exist (Phase 12) nothing opens it in the app, so it is covered by unit tests with test resources.
+
+- **Which resources are listed:** only resources created in the sheet – read-only ones (built-in icons) are never listed. Resources needed **indirectly** (a pasted function that uses a color) are listed as entries of their own. A resource whose key already exists in the target sheet with the **same content** is reused silently and not listed. When nothing is left to list, no dialog opens (e.g. copying within one sheet).
+- **The dialog opens right after the paste.** Each entry shows the tab icon, the key, the new key when "Copy" renames it (`red → red_2`), and a small preview where the tab has one (color swatch, icon, image) – both versions when the target sheet has a different resource with that key.
+- **Choice per entry**, a segmented control with three options in this order:
+  1. **Copy** – the resource is added; when its key is taken, the first free key with a `_2` (`_3`, …) suffix is used, and every pasted reference to it (in the pasted elements and in other copied resources) follows the rename.
+  2. **Use existing** – only available when the key already exists in the target sheet: the pasted references point to the target sheet's resource (merge). When available, it is the default; otherwise "Copy" is.
+  3. **Skip** – the resource is not added; references to it stay broken (errors), as the user wanted. Shown in the danger color.
+
+  Unavailable options are **disabled (greyed out), not hidden**, so all segmented controls have the same width. Disabled segments become a general feature of the `SegmentedControl` component.
+
+- **"All" control** above the entries: one more segmented control with the same options that sets every entry at once. "Use existing" is disabled when no entry can use it; choosing it sets it only on the entries that can, the others stay unchanged. When the entries differ, no option of the "All" control is selected.
+- **Confirming** ("Paste") applies the paste and the choices as one undo step. **Closing** the dialog any other way (X, Escape, click outside) undoes the paste – the sheet is as before.
+- This replaces the per-tab clipboard rules (functions, section 12.6).
+
+### 1.4 Open
+
+Nothing for Phase 10.
 
 ## 2. Resource references
 
@@ -166,8 +195,8 @@ Decided:
 - A table has **any number of columns**. Columns have keys (identifiers) so references can be checked; a column may have a separate display label (`2nd`).
 - **Lookup:** `#table.key.value_column[key_column: expression]` – the value of `value_column` in the row whose `key_column` matches the expression. Key and value column are chosen per lookup, so one table serves several values and can also be looked up backwards (`#table.xp.level[xp: current_xp]`).
 - **Matching** is chosen per table:
-  - *exact* – the key must occur;
-  - *threshold* – the row with the largest key ≤ the value (for the proficiency bonus the rows 1, 5, 9, 13 and 17 suffice).
+  - _exact_ – the key must occur;
+  - _threshold_ – the row with the largest key ≤ the value (for the proficiency bonus the rows 1, 5, 9, 13 and 17 suffice).
 - A missing key is a regular script error (e.g. `unknownKey`): `?` in fill mode, error badge, and it propagates to dependent values.
 - Data is entered in a **grid editor** (edit cells, add and remove rows and columns) or by **CSV import**.
 
@@ -222,7 +251,7 @@ Open:
 - Groups across pages?
 - Hidden elements with errors: does their error badge count, and how are they found?
 - Labels whose `for` element is hidden.
-- Clipboard: are groups copied with their elements, and how are key conflicts resolved?
+- Clipboard: are groups copied with their elements? Key conflicts follow the paste dialog (section 1.3).
 - Printing (section 15): only the current state?
 
 ## 11. App settings and themes
@@ -260,13 +289,13 @@ Pressing the button rewrites the textarea text to `HP: @{health = 9}`.
 
 A small statement language in the style of JavaScript/C, built on the expression language (spec 3.2–3.4): the same literals, operators, types and built-in functions. One statement per line.
 
-| Statement | Meaning |
-|---|---|
-| `let name = expression` | declares a local variable, visible in its block |
-| `name = expression`, `+=`, `-=`, `*=`, `/=` | assigns a local variable or a `ref` parameter |
-| `@name = expression`, `@name += …` | assigns a sheet variable |
-| `if (condition) { … } else if (condition) { … } else { … }` | the condition must be a boolean |
-| `other_function(argument, …)` | runs another function (functions return no value) |
+| Statement                                                   | Meaning                                           |
+| ----------------------------------------------------------- | ------------------------------------------------- |
+| `let name = expression`                                     | declares a local variable, visible in its block   |
+| `name = expression`, `+=`, `-=`, `*=`, `/=`                 | assigns a local variable or a `ref` parameter     |
+| `@name = expression`, `@name += …`                          | assigns a sheet variable                          |
+| `if (condition) { … } else if (condition) { … } else { … }` | the condition must be a boolean                   |
+| `other_function(argument, …)`                               | runs another function (functions return no value) |
 
 - **Names:** `@name` always means a **sheet variable** – for reading (`let total = @strength_mod + bonus`) and for writing. Names without `@` are only parameters and local variables. Nothing shadows anything, and a function shows at a glance what it reads from and writes to the sheet.
 - **Assignable sheet variables:** only values that can also be changed by hand – number, checkbox and choice elements, and declarations with a fixed value in textareas (`@{health = 3}`, the same as inline controls in spec 3.10). Assigning a computed declaration (`@{max_hp = con * 2}`), a named textarea or an unknown variable is an error. Writing a declaration rewrites its literal in the textarea text; writing an element sets its stored value.
@@ -301,20 +330,20 @@ A small statement language in the style of JavaScript/C, built on the expression
 
 A new element type `button`, rendered as a native `<button>`. It has no name and no value; it is not a variable source.
 
-| Setting | Meaning |
-|---|---|
-| Label | a template: may use `${…}`, including icons, e.g. `${#icon.heart} Heal (${heal_amount})` |
-| Function | picked from the list of the sheet's functions |
-| Arguments | one field per parameter: a dropdown of the assignable variables for `ref` parameters, an expression field for value parameters |
-| Enabled when | optional expression with a boolean result; the button is disabled while it is `false`, e.g. `arrows > 0` |
-| Confirmation | optional question; when set, pressing the button asks it in a confirmation dialog before running (e.g. "Take a long rest?") |
+| Setting      | Meaning                                                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Label        | a template: may use `${…}`, including icons, e.g. `${#icon.heart} Heal (${heal_amount})`                                       |
+| Function     | picked from the list of the sheet's functions                                                                                  |
+| Arguments    | one field per parameter: a dropdown of the assignable variables for `ref` parameters, an expression field for value parameters |
+| Enabled when | optional expression with a boolean result; the button is disabled while it is `false`, e.g. `arrows > 0`                       |
+| Confirmation | optional question; when set, pressing the button asks it in a confirmation dialog before running (e.g. "Take a long rest?")    |
 
 - The button stores its function by name and its arguments by parameter name. Renaming the function rewrites the name in every button; a button whose function no longer exists shows an error, like an expression with an unknown variable. When the parameter list changes, a missing argument is an error on the button until it is configured; arguments of removed parameters are dropped.
 
 ### 12.6 Renaming, clipboard, file
 
 - **Renaming** (spec 6.5) also covers functions: renaming a sheet variable rewrites `@name` in function bodies and the variable in button arguments and conditions; renaming a function rewrites its calls in other functions and its name in every button; renaming a parameter rewrites it in the body.
-- **Clipboard** (spec 6.7): copying a button also copies the functions it uses and the functions those call. When pasting, a function with the same name and the same definition is reused; otherwise the function is added, with a `_2` suffix if the name is taken, and the pasted buttons and calls follow the rename.
+- **Clipboard** (spec 6.7): copying a button also copies the functions it uses and the functions those call; pasting follows the paste dialog of section 1.3.
 - **File:** the sheet gets a `functions` list (`{ name, params: { name, ref }[], body }`), no migration before 1.0.0 (see CLAUDE.md).
 
 ### 12.7 Open
@@ -354,7 +383,7 @@ Open: the option names; whether formatting follows the app language (section 17)
 
 ## 17. More languages
 
-- More locale files next to `en.json` (German first), picked up automatically.
+- More locale files next to `en.json`, picked up automatically.
 - Language setting in the app settings (section 11), defaulting to the browser language.
 
 Open: whether script error messages and the built-in names of standard colors are translated.

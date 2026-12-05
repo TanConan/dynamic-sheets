@@ -4,7 +4,7 @@ Dynamic Sheets is a client-only Vue 3 web app for building and filling in dynami
 
 ## Working agreement
 
-- The user communicates in German; everything that lands in the repository (code, identifiers, i18n keys, docs) is **American English**.
+- Everything that lands in the repository (code, identifiers, i18n keys, docs) is **American English**.
 - Work happens in the phases listed in the roadmap in [README.md](README.md). Finish one phase, then stop and wait for the user to start the next one. When a phase is done, move its section from `docs/todo.md` into `docs/spec.md`, so the spec only describes what exists.
 - **Keep the showcase up to date.** `/dynamic-sheets/?showcase` (dev only) loads `src/model/showcase-sheet.ts`: one page per element (plus script, errors and layout) that shows every feature, each example with a small caption above it. Every new feature, option or display is added there in the same phase – the element in all its configurations, the inline variant in a textarea, and its error cases. `showcase-sheet.test.ts` keeps the sheet valid (inside the grid, no unintended overlaps) and fails when an element type or a display is missing.
 - **Before starting a phase**, every open point of its todo section must be settled in a grill-me session with the user (one question round after another until nothing is open). Write the answers into `docs/todo.md`. Then review the section once more for information that is still missing before touching code, and settle that too. Only then implement.
