@@ -231,6 +231,10 @@ export const useScriptStore = defineStore("script", () => {
     return definitionsNamed(name).some(({ origin }) => origin.kind !== "element" || origin.elementId !== elementId);
   }
 
+  function isDeclared(name: string) {
+    return definitionsNamed(name).length > 0;
+  }
+
   function isUniquelyDefined(name: string) {
     return definitionsNamed(name).length === 1;
   }
@@ -262,6 +266,7 @@ export const useScriptStore = defineStore("script", () => {
     errorsOf,
     fieldErrorsOf,
     isNameTakenByOthers,
+    isDeclared,
     isUniquelyDefined,
   };
 });

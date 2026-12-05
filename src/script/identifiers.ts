@@ -1,4 +1,5 @@
 import { builtins } from "@/script/builtins";
+import { scriptError, type ScriptError } from "@/script/errors";
 
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -8,4 +9,11 @@ export function isValidIdentifier(name: string) {
 
 export function isReservedName(name: string) {
   return name === "true" || name === "false" || builtins.has(name);
+}
+
+export function identifierProblem(name: string): ScriptError | undefined {
+  if (!isValidIdentifier(name)) {
+    return scriptError("invalidName", { name });
+  }
+  return isReservedName(name) ? scriptError("reservedName", { name }) : undefined;
 }

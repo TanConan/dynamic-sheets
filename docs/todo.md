@@ -34,6 +34,7 @@ Open (to settle before Phase 11):
 - What the toast names: just "Undone: a change in the resources", or the tab and key ("Undone: color `red` changed"), and how several resources in one step are summarized.
 - Always when a step touched resources, or only when nothing visible on the sheet changed with it?
 - Does the toast offer to open the Resources dialog at that tab (toasts have no actions yet)?
+- Undo steps inside the Resources dialog: renaming a variable already commits a step of its own (spec 6.9.1). Once a tab can edit resources, a rename would sweep the session's earlier uncommitted edits into its step. Should every resource edit in the dialog be a step of its own too, or should the rename commit only its own change?
 
 ## 2. Resource references
 

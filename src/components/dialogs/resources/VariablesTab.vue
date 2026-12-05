@@ -2,20 +2,26 @@
 import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 
+import RenameVariableDialog from "@/components/dialogs/resources/RenameVariableDialog.vue";
 import UsesTree from "@/components/dialogs/resources/UsesTree.vue";
 import { elementIcons } from "@/components/sheet/element-icons";
 import DisclosureButton from "@/components/ui/DisclosureButton.vue";
 import IconButton from "@/components/ui/IconButton.vue";
+import MenuItem from "@/components/ui/MenuItem.vue";
+import PopoverMenu from "@/components/ui/PopoverMenu.vue";
 import { useLocate, type LocateTarget } from "@/composables/use-locate";
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
 import { formatValue } from "@/script";
 import { useScriptStore, type VariableOrigin } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
+import { useVariableRenameStore } from "@/stores/variable-rename-store";
 import IconLocate from "~icons/lucide/locate";
+import IconPencil from "~icons/lucide/pencil";
 
 const { t } = useI18n();
 const script = useScriptStore();
 const sheetStore = useSheetStore();
+const renames = useVariableRenameStore();
 const errorMessage = useScriptErrorMessage();
 const { locate } = useLocate();
 const id = useId();
@@ -62,9 +68,9 @@ function usesId(name: string) {
 </script>
 
 <template>
-  <p v-if="rows.length === 0" class="variables-tab__empty">{{ t("variablesTab.empty") }}</p>
-  <div v-else class="variables-tab">
-    <table class="variables-tab__table">
+  <div class="variables-tab">
+    <p v-if="rows.length === 0" class="variables-tab__empty">{{ t("variablesTab.empty") }}</p>
+    <table v-else class="variables-tab__table">
       <thead>
         <tr>
           <th scope="col">{{ t("variablesTab.name") }}</th>
@@ -75,8 +81,17 @@ function usesId(name: string) {
       </thead>
       <tbody>
         <template v-for="row in rows" :key="row.name">
-          <tr :class="{ 'variables-tab__row--expanded': expanded.has(row.name) }">
-            <th scope="row" class="variables-tab__name">{{ row.name }}</th>
+          <tr class="variables-tab__row" :class="{ 'variables-tab__row--expanded': expanded.has(row.name) }">
+            <th scope="row" class="variables-tab__name">
+              <span class="variables-tab__name-text" :title="row.name">{{ row.name }}</span>
+              <PopoverMenu>
+                <template #trigger="{ trigger }">
+                  <button v-bind="trigger" type="button" class="variables-tab__row-menu" :aria-label="t('variablesTab.actions', { name: row.name })" />
+                </template>
+                <MenuItem v-if="row.sourceTarget" :icon="IconLocate" @select="locate(row.sourceTarget)">{{ t("variablesTab.showSourceAction") }}</MenuItem>
+                <MenuItem :icon="IconPencil" @select="renames.start(row.name)">{{ t("variablesTab.renameAction") }}</MenuItem>
+              </PopoverMenu>
+            </th>
             <td>
               <span v-if="row.error" class="variables-tab__error">{{ row.error }}</span>
               <output v-else class="variables-tab__value">{{ row.value }}</output>
@@ -85,18 +100,22 @@ function usesId(name: string) {
               <span class="variables-tab__source">
                 <component :is="elementIcons[row.sourceType]" v-if="row.sourceType" class="variables-tab__source-icon" aria-hidden="true" />
                 <span class="variables-tab__source-text">{{ row.source }}</span>
-                <IconButton
-                  v-if="row.sourceTarget"
-                  :icon="IconLocate"
-                  :label="t('variablesTab.showSource', { name: row.name })"
-                  size="sm"
-                  @click="locate(row.sourceTarget)"
-                />
+                <span class="variables-tab__actions">
+                  <IconButton
+                    v-if="row.sourceTarget"
+                    :icon="IconLocate"
+                    :label="t('variablesTab.showSource', { name: row.name })"
+                    size="sm"
+                    @click="locate(row.sourceTarget)"
+                  />
+                  <IconButton :icon="IconPencil" :label="t('variablesTab.rename', { name: row.name })" size="sm" @click="renames.start(row.name)" />
+                </span>
               </span>
             </td>
             <td class="variables-tab__uses">
               <DisclosureButton
                 v-if="row.uses.length > 0"
+                class="variables-tab__uses-toggle"
                 :expanded="expanded.has(row.name)"
                 :text="String(row.uses.length)"
                 :label="t('variablesTab.showUses', { name: row.name, count: row.uses.length }, row.uses.length)"
@@ -114,10 +133,17 @@ function usesId(name: string) {
         </template>
       </tbody>
     </table>
+    <RenameVariableDialog />
   </div>
 </template>
 
 <style lang="scss" scoped>
+// The table always fits the dialog: on phones long names are truncated (`cqi` of this container) and the actions of
+// a row move into a menu that a tap anywhere on the row opens.
+.variables-tab {
+  container-type: inline-size;
+}
+
 .variables-tab__empty {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
@@ -139,7 +165,7 @@ function usesId(name: string) {
   // The header row sticks below the tab bar. Sticky cells lose their collapsed border, so the line is a shadow.
   thead th {
     position: sticky;
-    z-index: 1;
+    z-index: 2;
     top: calc(var(--sticky-top, 0px) + var(--app-tabs-height, 0px));
     border-bottom: none;
     background: var(--color-surface);
@@ -150,21 +176,54 @@ function usesId(name: string) {
   }
 }
 
+.variables-tab__row {
+  position: relative;
+
+  &:has(:popover-open) > * {
+    background: var(--color-surface-hover);
+  }
+}
+
 .variables-tab__row--expanded > * {
   border-bottom-color: transparent;
 }
 
-.variables-tab__name,
-.variables-tab__value {
-  font-family: var(--font-family-mono);
+// The menu button covers the whole row on phones; from `sm` on the row shows its actions as buttons instead.
+.variables-tab__row-menu {
+  position: absolute;
+  inset: 0;
+
+  &:focus-visible {
+    @include focus-ring(-2px);
+  }
+
+  @include respond-to(sm) {
+    display: none;
+  }
+}
+
+// The row menu lives in the name cell, so the cell keeps the regular font and only the name is set in code.
+.variables-tab__name {
   font-weight: var(--font-weight-regular);
 }
 
-.variables-tab__name {
-  white-space: nowrap;
+.variables-tab__name-text,
+.variables-tab__value {
+  font-family: var(--font-family-mono);
 }
 
-.variables-tab__value {
+.variables-tab__name-text {
+  @include truncate;
+  display: block;
+  max-width: 35cqi;
+
+  @include respond-to(sm) {
+    max-width: none;
+  }
+}
+
+.variables-tab__value,
+.variables-tab__error {
   overflow-wrap: anywhere;
 }
 
@@ -192,9 +251,22 @@ function usesId(name: string) {
     height: auto;
     overflow: visible;
     clip-path: none;
-    white-space: normal;
     margin-inline-end: auto;
   }
+}
+
+.variables-tab__actions {
+  display: none;
+
+  @include respond-to(sm) {
+    @include flex(row, flex-start, center, var(--space-2xs));
+  }
+}
+
+// The uses toggle stays usable on phones, above the row's menu button.
+.variables-tab__uses-toggle {
+  position: relative;
+  z-index: 1;
 }
 
 .variables-tab__uses-heading,

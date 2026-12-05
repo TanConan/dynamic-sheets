@@ -16,7 +16,7 @@ import {
 } from "@/model/elements";
 import { clampDelta, findFreeSpot, rectContains, resizeRect, type Position, type Rect, type ResizeHandle } from "@/model/layout";
 import type { Page } from "@/model/sheet";
-import { isReservedName, isValidIdentifier, scriptError, type ScriptError } from "@/script";
+import { identifierProblem, scriptError, type ScriptError } from "@/script";
 import { useEditorStore } from "@/stores/editor-store";
 import { useHistoryStore } from "@/stores/history-store";
 import { useResourcePasteStore } from "@/stores/resource-paste-store";
@@ -277,11 +277,9 @@ export const useDesignStore = defineStore("design", () => {
     if (name === "") {
       return isNameOptional(element) ? undefined : "required";
     }
-    if (!isValidIdentifier(name)) {
-      return scriptError("invalidName", { name });
-    }
-    if (isReservedName(name)) {
-      return scriptError("reservedName", { name });
+    const identifier = identifierProblem(name);
+    if (identifier !== undefined) {
+      return identifier;
     }
     return script.isNameTakenByOthers(name, element.id) ? scriptError("duplicateDeclaration", { name }) : undefined;
   }

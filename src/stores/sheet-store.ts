@@ -220,6 +220,15 @@ export const useSheetStore = defineStore("sheet", () => {
     }
   }
 
+  function renameVariable(from: string, to: string) {
+    for (const element of elements.value) {
+      if (isNamedElement(element) && element.name === from) {
+        element.name = to;
+      }
+    }
+    renameReferences({ kind: "variables", names: new Map([[from, to]]) });
+  }
+
   function duplicateElements(elementIds: readonly string[], takenNames: Iterable<string> = elementNames.value): string[] {
     const ids = new Set(elementIds);
     const groups = pages.value.map((page) => ({ page, originals: byZ(page.elements.filter((element) => ids.has(element.id))) }));
@@ -428,6 +437,7 @@ export const useSheetStore = defineStore("sheet", () => {
     setOptionLabel,
     setOptionKey,
     renameReferences,
+    renameVariable,
     duplicateElements,
     pasteElements,
     addLabelFor,

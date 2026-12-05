@@ -175,7 +175,19 @@
     "declaredIn": "Declared in {type}",
     "showSource": "Show where {name} is declared",
     "showUses": "Show the use of {name} | Show the {count} uses of {name}",
-    "noUses": "Not used"
+    "noUses": "Not used",
+    "rename": "Rename {name}",
+    "actions": "Actions for {name}",
+    "showSourceAction": "Show source",
+    "renameAction": "Rename"
+  },
+  "renameVariableDialog": {
+    "title": "Rename variable",
+    "name": "New name",
+    "hint": "Every use of {name} on the sheet is renamed with it.",
+    "required": "A name is required",
+    "taken": "There already is a variable named \"{name}\"",
+    "rename": "Rename"
   },
   "uses": {
     "occurrences": "{count} time | {count} times",

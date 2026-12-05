@@ -95,12 +95,24 @@ function locateUse(use: VariableUse | undefined) {
         <component :is="elementIcons[item.element.type]" class="uses-tree__icon" :aria-label="t(`elements.types.${item.element.type}`)" role="img" />
         <HighlightedText class="uses-tree__label" :text="item.label.text" :highlights="item.label.highlights" />
         <span class="uses-tree__count">{{ t("uses.occurrences", { count: item.uses.length }, item.uses.length) }}</span>
-        <IconButton :icon="IconLocate" :label="t('uses.show', { element: item.label.text })" size="sm" @click="locateUse(item.uses[0])" />
+        <IconButton
+          class="uses-tree__locate"
+          :icon="IconLocate"
+          :label="t('uses.show', { element: item.label.text })"
+          size="sm"
+          @click="locateUse(item.uses[0])"
+        />
       </span>
       <span v-else class="uses-tree__entry">
         <span class="uses-tree__place">{{ item.place }}</span>
         <code class="uses-tree__expression"><HighlightedText :text="item.use.expression" :highlights="item.highlights" /></code>
-        <IconButton :icon="IconLocate" :label="t('uses.showOccurrence', { place: item.place })" size="sm" @click="locateUse(item.use)" />
+        <IconButton
+          class="uses-tree__locate"
+          :icon="IconLocate"
+          :label="t('uses.showOccurrence', { place: item.place })"
+          size="sm"
+          @click="locateUse(item.use)"
+        />
       </span>
     </template>
   </TreeList>
@@ -113,8 +125,33 @@ function locateUse(use: VariableUse | undefined) {
 
 .uses-tree__entry {
   @include flex(row, flex-start, center, var(--space-xs));
+  position: relative;
   flex: 1 1 auto;
+  align-self: stretch;
   min-width: 0;
+}
+
+// Locating is the only action of an entry, so on phones its button covers the whole entry (without its icon) and a
+// tap anywhere on the entry locates it.
+.uses-tree__entry > .uses-tree__locate {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  aspect-ratio: auto;
+
+  :deep(.icon-button__icon) {
+    visibility: hidden;
+  }
+
+  @include respond-to(sm) {
+    position: static;
+    width: var(--control-height-sm);
+    aspect-ratio: 1;
+
+    :deep(.icon-button__icon) {
+      visibility: visible;
+    }
+  }
 }
 
 .uses-tree__icon {

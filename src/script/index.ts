@@ -12,7 +12,7 @@ export { declarationChoiceKeys, fixedValueOf, NUMBER_CONTROL_DEFAULTS, type Inli
 export { DISPLAYS, type Display, type DisplayKind } from "@/script/displays";
 export { failure, scriptError, scriptErrorKey, success, type Result, type ScriptError, type ScriptErrorCode, type ScriptErrorParams } from "@/script/errors";
 export { evaluateExpression, type Scope } from "@/script/evaluator";
-export { isReservedName, isValidIdentifier } from "@/script/identifiers";
+export { identifierProblem, isReservedName, isValidIdentifier } from "@/script/identifiers";
 export {
   combineNumberFields,
   evaluateNumber,

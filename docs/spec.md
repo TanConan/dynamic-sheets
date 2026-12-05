@@ -314,7 +314,7 @@ The **Resources** dialog is the one place for everything a sheet defines besides
 | **Variables** | every variable with its current value or error, its source and its uses (6.9.1) |
 
 - A modal dialog like every other (bottom sheet on small viewports). The tab bar is always shown and stays at the top while the dialog scrolls; the dialog remembers the last open tab while the app runs (not saved).
-- **Undo:** like the other editing dialogs (6.5, 6.6) – everything changed in it, across all tabs, is one step; "Done" applies, closing with changes asks "Discard changes?", closing without changes simply closes.
+- **Undo:** like the other editing dialogs (6.5, 6.6) – everything changed in it, across all tabs, is one step; "Done" applies, closing with changes asks "Discard changes?", closing without changes simply closes. The exception is renaming a variable (6.9.1), which is a step of its own.
 - **Locate buttons** show an element and close the dialog – there is only ever one dialog open. They switch to the mode that comes closest to the exact place: a place inside a textarea (its content is a value, there is no field for it in the configuration dialog) switches to **fill mode** and opens the textarea editor with the caret right after that place, and the textarea pulses three times (about 3 s); every other place (a name, the text of a text or label, an option label, min/max/step/segments) switches to **design mode**, selects the element, scrolls to it and opens its configuration dialog with that field focused and the caret right after the place.
 
 #### 6.9.1 Variables tab
@@ -323,6 +323,8 @@ A table of every variable, sorted by name: name, current value or error, source 
 
 - **Source:** the type of the source element ("Number", "Declared in Textarea"), on phones only its type icon. Its locate button opens the configuration dialog with the name field focused (in design mode). A variable declared in a textarea opens the textarea editor with the caret right after the declared value (`@{name = value|}`, in fill mode).
 - **Unknown variables:** names that are used but declared nowhere (e.g. a typo) are listed too, with the error "unknown variable", no source and their uses, so broken references can be found.
+- **Rename:** the rename button next to the locate button opens a small dialog on top (`RenameVariableDialog`, logic in `variable-rename-store`) with the new name. Renaming changes the name everywhere at once: the name of the input element (or the declaration `@{name = …}` in a textarea, also every one of a declaration made twice) and every use (6.9.2). The new name must be a valid, not reserved variable name; a declared variable cannot take the name of another declared one ("There already is a variable named …"). An unknown variable may take any name, also a declared one, so a typo is fixed in all its uses at once. Every rename is an undo step of its own, committed right away: it is already confirmed in its own dialog, so closing the Resources dialog afterwards neither asks "Discard changes?" nor discards it.
+- **Phones:** the table always fits the dialog's width and never scrolls sideways: long names are truncated, values and errors wrap anywhere, and the locate and rename buttons are hidden. Instead a tap anywhere on a row opens a menu with "Show source" (when there is one) and "Rename"; the row stays highlighted while it is open. The uses toggle stays a button of its own.
 
 #### 6.9.2 Uses
 
@@ -330,7 +332,7 @@ Every occurrence of a name in an expression of an element counts as a use: texts
 
 - The **Uses** column shows the number of uses; tapping it unfolds them below the row as a tree (`TreeList`, a generic tree of any depth in `src/components/ui`).
 - The first level lists **each element once**, in reading order (page, then top to bottom, left to right): type icon, its variable name – or, without one, the first line of its content (the type name when that is empty) –, the number of occurrences and a locate button. An element with more than one occurrence unfolds again into the single occurrences: the place (Content, Minimum, Maximum, Step, Segments, Option `key`, `max of hp` for an inline control option) and the expression (`hp / 2`), each with its own locate button. The variable is highlighted in the expressions and in content shown as an element's label, in the colors of code in design mode.
-- **Locate** on an occurrence goes right to it, with the caret right after it – in the configuration dialog (design mode) or, inside a textarea, in the textarea editor (fill mode); on an element entry to the first occurrence.
+- **Locate** on an occurrence goes right to it, with the caret right after it – in the configuration dialog (design mode) or, inside a textarea, in the textarea editor (fill mode); on an element entry to the first occurrence. On phones the locate buttons are hidden and a tap anywhere on an entry locates it (the button covers the entry).
 
 #### 6.9.3 Pasting resources
 
