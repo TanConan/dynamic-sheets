@@ -1,20 +1,28 @@
 import { defineStore } from "pinia";
 import { ref, watch } from "vue";
 
+import type { ElementField } from "@/model/elements";
 import { useHistoryStore } from "@/stores/history-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
+export interface FieldFocus {
+  field: ElementField;
+  caret?: number;
+}
+
 export type DialogRequest =
-  | { kind: "element"; elementId: string }
+  | { kind: "element"; elementId: string; focus?: FieldFocus }
   | { kind: "sheet-settings" }
-  | { kind: "variables" }
+  | { kind: "resources" }
+  | { kind: "paste-resources" }
   | { kind: "open" }
   | { kind: "save-target" }
   | { kind: "leave-sheet" };
 
 export type DialogKind = DialogRequest["kind"];
 
-const EDITING_DIALOGS: readonly DialogKind[] = ["element", "sheet-settings"];
+const EDITING_DIALOGS: readonly DialogKind[] = ["element", "sheet-settings", "resources"];
+const REVERTING_DIALOGS: readonly DialogKind[] = ["paste-resources"];
 
 export const useDialogStore = defineStore("dialog", () => {
   const sheetStore = useSheetStore();
@@ -38,6 +46,10 @@ export const useDialogStore = defineStore("dialog", () => {
     return current.value !== null && EDITING_DIALOGS.includes(current.value.kind);
   }
 
+  function isReverting() {
+    return current.value !== null && REVERTING_DIALOGS.includes(current.value.kind);
+  }
+
   function hasChanges() {
     return isEditing() && history.hasUncommittedChanges();
   }
@@ -47,7 +59,9 @@ export const useDialogStore = defineStore("dialog", () => {
   }
 
   function requestClose() {
-    if (hasChanges()) {
+    if (isReverting()) {
+      discardChanges();
+    } else if (hasChanges()) {
       confirmingDiscard.value = true;
     } else {
       close();
@@ -55,7 +69,7 @@ export const useDialogStore = defineStore("dialog", () => {
   }
 
   function discardChanges() {
-    if (isEditing()) {
+    if (isEditing() || isReverting()) {
       history.revert();
     }
     close();

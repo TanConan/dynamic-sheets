@@ -1,0 +1,40 @@
+import type { z } from "zod";
+
+import type { Sheet } from "@/model/sheet";
+
+export type ResourceContents = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+
+export type ResourceRenames = ReadonlyMap<string, ReadonlyMap<string, string>>;
+
+export interface ResourceKind {
+  tab: string;
+  schema: z.ZodType;
+  resourcesOf(sheet: Sheet): Readonly<Record<string, unknown>>;
+  add(sheet: Sheet, key: string, content: unknown): void;
+  renameReferences(content: unknown, renames: ResourceRenames): unknown;
+}
+
+export function sheetResources(sheet: Sheet, kinds: readonly ResourceKind[]): ResourceContents {
+  return Object.fromEntries(kinds.map((kind) => [kind.tab, kind.resourcesOf(sheet)]));
+}
+
+export function validResources(resources: ResourceContents, kinds: readonly ResourceKind[]): ResourceContents {
+  return Object.fromEntries(
+    kinds.flatMap((kind) => {
+      const entries = Object.entries(resources[kind.tab] ?? {}).filter(([, content]) => kind.schema.safeParse(content).success);
+      return entries.length === 0 ? [] : [[kind.tab, Object.fromEntries(entries)]];
+    }),
+  );
+}
+
+export function sameContent(a: unknown, b: unknown): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null || Array.isArray(a) !== Array.isArray(b)) {
+    return false;
+  }
+  const aEntries = Object.entries(a);
+  const bRecord = b as Record<string, unknown>;
+  return aEntries.length === Object.keys(b).length && aEntries.every(([key, value]) => key in bRecord && sameContent(value, bRecord[key]));
+}

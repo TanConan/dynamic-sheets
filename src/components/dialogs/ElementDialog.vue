@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import DisplayField from "@/components/dialogs/element/DisplayField.vue";
@@ -16,7 +16,7 @@ import AppDialog from "@/components/ui/AppDialog.vue";
 import FieldGroup from "@/components/ui/FieldGroup.vue";
 import { useDialogOpen } from "@/composables/use-dialog-open";
 import { isNamedElement } from "@/model/elements";
-import { useDialogStore } from "@/stores/dialog-store";
+import { useDialogStore, type FieldFocus } from "@/stores/dialog-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import IconTrash from "~icons/lucide/trash";
 
@@ -25,16 +25,33 @@ const dialogs = useDialogStore();
 const sheetStore = useSheetStore();
 
 const elementId = ref<string | null>(null);
+const body = useTemplateRef("body");
 
 watch(
   () => dialogs.current,
-  (request) => {
-    if (request?.kind === "element") {
-      elementId.value = request.elementId;
+  async (request) => {
+    if (request?.kind !== "element") {
+      return;
+    }
+    elementId.value = request.elementId;
+    if (request.focus !== undefined) {
+      await nextTick();
+      focusField(request.focus);
     }
   },
   { immediate: true },
 );
+
+function focusField({ field, caret }: FieldFocus) {
+  const control = body.value?.querySelector(`[data-field="${CSS.escape(field)}"]`)?.querySelector<HTMLInputElement | HTMLTextAreaElement>("input, textarea");
+  if (control === null || control === undefined) {
+    return;
+  }
+  control.focus();
+  if (caret !== undefined) {
+    control.setSelectionRange(caret, caret);
+  }
+}
 
 const element = computed(() => (elementId.value === null ? undefined : sheetStore.findElement(elementId.value)));
 
@@ -51,7 +68,7 @@ function remove() {
 
 <template>
   <AppDialog v-model:open="open" guarded @close-request="dialogs.requestClose" :title="title">
-    <div v-if="element" class="element-dialog">
+    <div v-if="element" ref="body" class="element-dialog">
       <ElementProblems :element-id="element.id" />
 
       <FieldGroup v-if="element.type === 'text' || element.type === 'label'" :legend="t('elementDialog.content')">
@@ -59,7 +76,7 @@ function remove() {
       </FieldGroup>
 
       <FieldGroup v-if="isNamedElement(element)" :legend="t('elementDialog.variable')">
-        <NameField :element="element" />
+        <NameField :element="element" data-field="name" />
         <OrientedDisplaySettings v-if="element.type === 'number' || element.type === 'choice'" :element="element" />
         <NumberRangeSettings v-if="element.type === 'number'" :element="element" />
         <DisplayField v-if="element.type === 'checkbox'" :element="element" icon-only />

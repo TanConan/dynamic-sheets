@@ -40,6 +40,7 @@ const targetOptions = computed<ChoiceOption<string>[]>(() => [
     :label="t('elementDialog.text')"
     :hint="t('elementDialog.textHint', { example: '${price * 2}' })"
     :error="message(errors.content)"
+    data-field="content"
     mode="template"
     type="string"
     multiline

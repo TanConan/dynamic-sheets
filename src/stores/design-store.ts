@@ -19,6 +19,7 @@ import type { Page } from "@/model/sheet";
 import { isReservedName, isValidIdentifier, scriptError, type ScriptError } from "@/script";
 import { useEditorStore } from "@/stores/editor-store";
 import { useHistoryStore } from "@/stores/history-store";
+import { useResourcePasteStore } from "@/stores/resource-paste-store";
 import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
@@ -45,6 +46,7 @@ export const useDesignStore = defineStore("design", () => {
   const editor = useEditorStore();
   const script = useScriptStore();
   const history = useHistoryStore();
+  const resourcePaste = useResourcePasteStore();
 
   const selectedIds = ref<string[]>([]);
   const gesture = ref<Gesture | null>(null);
@@ -201,8 +203,11 @@ export const useDesignStore = defineStore("design", () => {
 
   function paste(copied: CopiedElements, target: PasteTarget) {
     const placement = pastePlacement(copied.elements, target);
-    if (placement !== undefined) {
-      setSelection(sheetStore.pasteElements(placement.pageId, copied, placement.position, variableNames()));
+    if (placement === undefined) {
+      return;
+    }
+    setSelection(sheetStore.pasteElements(placement.pageId, copied, placement.position, variableNames()));
+    if (!resourcePaste.start(copied.resources)) {
       history.commit();
     }
   }

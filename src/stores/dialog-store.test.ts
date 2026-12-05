@@ -74,11 +74,31 @@ describe("dialog store", () => {
     expect(dialogs.current).toBeNull();
   });
 
-  it("never asks for the read-only variables dialog", () => {
-    const { sheet, dialogs, element } = setup();
-    dialogs.open({ kind: "variables" });
-    sheet.setValue(element.id, 3);
+  it("closes the resources dialog without asking when nothing changed in it", () => {
+    const { dialogs } = setup();
+    dialogs.open({ kind: "resources" });
     dialogs.requestClose();
     expect(dialogs.current).toBeNull();
+    expect(dialogs.confirmingDiscard).toBe(false);
+  });
+
+  it("treats the resources dialog as one editing session", () => {
+    const { sheet, dialogs, element } = setup();
+    dialogs.open({ kind: "resources" });
+    sheet.setValue(element.id, 3);
+    dialogs.requestClose();
+    expect(dialogs.confirmingDiscard).toBe(true);
+    dialogs.discardChanges();
+    expect(sheet.values[element.id]).toBeUndefined();
+  });
+
+  it("reverts the paste without asking when the paste dialog is closed", () => {
+    const { sheet, dialogs, pageId } = setup();
+    sheet.addElement(pageId, "text", { x: 5, y: 5 });
+    dialogs.open({ kind: "paste-resources" });
+    dialogs.requestClose();
+    expect(dialogs.confirmingDiscard).toBe(false);
+    expect(dialogs.current).toBeNull();
+    expect(sheet.elements).toHaveLength(1);
   });
 });

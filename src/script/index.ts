@@ -38,5 +38,6 @@ export {
   type TemplateOptions,
   type TemplatePart,
 } from "@/script/template";
+export { expressionOccurrences, templateOccurrences, type ControlOptionPlace, type Occurrence } from "@/script/uses";
 export { formatValue, sourceLiteral, typeOf, type Value, type ValueType } from "@/script/values";
 export { evaluateVariables, type Evaluation, type Variable, type VariableDefinition, type VariableSource } from "@/script/variables";

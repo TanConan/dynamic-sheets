@@ -101,6 +101,7 @@ export type OrientedElement = ElementOfType<"choice" | "number">;
 export type DisplayElement = Extract<SheetElement, { type: DisplayKind }>;
 export type OptionKeyProblem = "required" | "duplicate";
 export type InputElement = ElementOfType<"number" | "checkbox" | "choice">;
+export type ElementField = "name" | "content" | "min" | "max" | "step" | "segments" | `option:${string}`;
 
 export const elementTypes = ["text", "label", "textarea", "number", "checkbox", "choice"] as const satisfies readonly ElementType[];
 
@@ -151,6 +152,10 @@ export function optionKeyProblem(options: readonly Option[], optionId: string, k
     return "required";
   }
   return options.some((option) => option.id !== optionId && option.key === key) ? "duplicate" : undefined;
+}
+
+export function optionLabelField(optionId: string): ElementField {
+  return `option:${optionId}`;
 }
 
 export function cloneElement<Element extends SheetElement>(element: Element): Element {

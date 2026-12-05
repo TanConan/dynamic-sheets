@@ -6,7 +6,7 @@ import ScriptField from "@/components/dialogs/element/ScriptField.vue";
 import IconButton from "@/components/ui/IconButton.vue";
 import TextField from "@/components/ui/TextField.vue";
 import { useDraft } from "@/composables/use-draft";
-import { optionKeyProblem, type ChoiceElement, type Option } from "@/model/elements";
+import { optionKeyProblem, optionLabelField, type ChoiceElement, type Option } from "@/model/elements";
 import { useDesignStore } from "@/stores/design-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import IconArrowDown from "~icons/lucide/arrow-down";
@@ -46,7 +46,15 @@ const label = computed({
 <template>
   <li class="option-row">
     <TextField v-model="key" class="option-row__key" :label="t('elementDialog.optionKey')" :error="keyError" code @commit="applyKey" />
-    <ScriptField v-model="label" class="option-row__label" :label="t('elementDialog.optionLabel')" :error="labelError" mode="template" type="string" />
+    <ScriptField
+      v-model="label"
+      class="option-row__label"
+      :data-field="optionLabelField(option.id)"
+      :label="t('elementDialog.optionLabel')"
+      :error="labelError"
+      mode="template"
+      type="string"
+    />
     <div class="option-row__actions">
       <IconButton
         :icon="IconArrowUp"

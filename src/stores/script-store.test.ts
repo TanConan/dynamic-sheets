@@ -12,7 +12,7 @@ function setup() {
   const pageId = sheet.pages[0]?.id ?? "";
 
   function add<Type extends ElementType>(type: Type, changes: Partial<ElementOfType<Type>> = {}) {
-    const element = sheet.addElement(pageId, type, { x: 0, y: 0 });
+    const element = sheet.addElement(pageId, type, { x: changes.x ?? 0, y: changes.y ?? 0 });
     if (element === undefined) {
       throw new Error("Element was not added");
     }
@@ -177,6 +177,64 @@ describe("script store", () => {
           { key: "m", label: "Medium" },
         ],
       },
+    });
+  });
+
+  describe("uses of variables", () => {
+    it("lists every occurrence with its field, position and expression, in reading order", () => {
+      const { sheet, script, add } = setup();
+      const level = add("number", { name: "level", x: 0, y: 0 });
+      const bonus = add("number", { name: "bonus", x: 10, y: 10, min: "${level}", max: "level * 2", step: "1" });
+      const size = add("choice", { name: "size", x: 10, y: 0, options: [createOption("s", "Small (${level})")] });
+      const notes = add("textarea", { x: 0, y: 5 });
+      sheet.setValue(notes.id, "@{dmg = level} @{rolls = 1; max: level + 1}");
+
+      expect(script.usesOf("level")).toEqual([
+        {
+          name: "level",
+          elementId: size.id,
+          field: `option:${size.type === "choice" ? size.options[0]?.id : ""}`,
+          span: { start: 9, end: 14 },
+          expression: "level",
+          expressionStart: 9,
+        },
+        { name: "level", elementId: notes.id, field: "content", span: { start: 8, end: 13 }, expression: "level", expressionStart: 8 },
+        {
+          name: "level",
+          elementId: notes.id,
+          field: "content",
+          span: { start: 33, end: 38 },
+          expression: "level + 1",
+          expressionStart: 33,
+          controlOption: { control: "rolls", option: "max" },
+        },
+        { name: "level", elementId: bonus.id, field: "min", span: { start: 2, end: 7 }, expression: "level", expressionStart: 2 },
+        { name: "level", elementId: bonus.id, field: "max", span: { start: 0, end: 5 }, expression: "level * 2", expressionStart: 0 },
+      ]);
+      expect(script.usesOf("bonus")).toEqual([]);
+      expect(level.id).not.toBe(bonus.id);
+    });
+
+    it("counts segments only while the number is shown as a progress bar", () => {
+      const { sheet, script, add } = setup();
+      const bar = add("number", { name: "bar", segments: "parts" });
+      expect(script.usesOf("parts")).toEqual([]);
+      sheet.updateElement(bar.id, { display: "progress" });
+      expect(script.usesOf("parts").map((use) => use.field)).toEqual(["segments"]);
+    });
+
+    it("lists declared and unknown variables sorted by name, with their sources and uses", () => {
+      const { sheet, script, add } = setup();
+      const strength = add("number", { name: "strength" });
+      const notes = add("textarea");
+      sheet.setValue(notes.id, "@{damage = strength + strenght}");
+
+      const entries = script.variableEntries;
+      expect(entries.map((entry) => entry.name)).toEqual(["damage", "strenght", "strength"]);
+      expect(entries[0]).toMatchObject({ origin: { kind: "declaration", elementId: notes.id }, uses: [] });
+      expect(entries[1]).toMatchObject({ result: { ok: false, error: { code: "unknownVariable" } }, uses: [{ elementId: notes.id }] });
+      expect(entries[1]?.origin).toBeUndefined();
+      expect(entries[2]).toMatchObject({ origin: { kind: "element", elementId: strength.id }, uses: [{ elementId: notes.id, span: { start: 11, end: 19 } }] });
     });
   });
 });

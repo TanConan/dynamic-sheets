@@ -201,7 +201,10 @@ onMounted(() => syncOpenState(open.value));
 
 // `flex: 1` (a 0% basis) would collapse the body to zero height in Safari, because the dialog has no definite
 // height. An auto basis sizes it to its content; `min-height: 0` lets it shrink and scroll within max-height.
+// Sticky content sticks below the padding; `--sticky-top` moves it up to the body's top edge instead.
 .app-dialog__body {
+  --sticky-top: calc(-1 * var(--space-lg));
+
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;

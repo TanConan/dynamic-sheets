@@ -6,67 +6,34 @@ Each section lists what is **decided** and what is still **open**.
 
 ## 1. Resources tab
 
-One place for everything a sheet defines besides its pages and elements. It is organized in tabs:
+The Resources dialog with its Variables tab, the uses of variables and the paste dialog exist (spec 6.9). Later phases add their tabs to it:
 
-| Tab           | Content                                                                                               | Section |
-| ------------- | ----------------------------------------------------------------------------------------------------- | ------- |
-| **Variables** | every variable with name, current value or error, source and uses – replaces today's Variables dialog | 1.1     |
-| **Functions** | procedures run by buttons                                                                             | 12      |
-| **Icons**     | the built-in icon set, read-only                                                                      | 4       |
-| **Images**    | images embedded in the sheet                                                                          | 5       |
-| **Colors**    | named colors, including the former palette                                                            | 3       |
-| **Tables**    | value tables for lookups                                                                              | 7       |
-| **Groups**    | named groups of elements with a visibility condition                                                  | 10      |
+| Tab           | Content                                               | Section |
+| ------------- | ----------------------------------------------------- | ------- |
+| **Functions** | procedures run by buttons                             | 12      |
+| **Icons**     | the built-in icon set, read-only                      | 4       |
+| **Images**    | images embedded in the sheet                          | 5       |
+| **Colors**    | named colors, including the former palette            | 3       |
+| **Tables**    | value tables for lookups                              | 7       |
+| **Groups**    | named groups of elements with a visibility condition  | 10      |
 
-Decided:
+Decided for every new tab:
 
 - **Every resource has a key** – an identifier (`[a-zA-Z_][a-zA-Z0-9_]*`), unique within its tab. The key is how the sheet refers to it (section 2).
 - Renaming a key rewrites every reference to it, like renaming a variable (spec 6.5).
-- Each resource shows where it is used (section 1.2). Removing a resource that is in use lists its uses first.
+- Each resource shows where it is used, with the tree and locate buttons of the Variables tab (spec 6.9.2). Removing a resource that is in use lists its uses first.
 - Icons are read-only at first; adding custom icons stays possible later.
 - Images are images only – the sheet does not store arbitrary files.
 - The settings are not part of the resources: they keep their own toolbar button (section 11).
-- **A modal dialog**, not a side panel: like every other dialog (bottom sheet on small viewports, live preview on the sheet). A side panel would cover the sheet on phones anyway and would not fit "Done applies, closing discards".
-- **Toolbar:** a **Resources** button (lucide `library-big`) takes the place of today's Variables button, also in the shared ☰ menu below 340 px. The Variables dialog is removed.
-- **Tabs:** the tab bar is shown from Phase 10 on, even with only the Variables tab; later phases add their tabs to it. The dialog remembers the last open tab for the running app (not saved).
-- **Undo:** like the other editing dialogs (spec 6.5, 6.6) – everything changed in the Resources dialog, across all tabs, is one step; "Done" applies, closing with changes asks "Discard changes?", closing without changes simply closes (the read-only Variables tab therefore never asks).
-- **Showing an element** (the locate buttons of section 1.2) closes the Resources dialog – there is only ever one dialog open. In **design mode** every locate button opens the element's configuration dialog with the focus at the place in question; in **fill mode** it scrolls to the element and lets it light up, or opens the textarea editor at the place when it lies in a textarea.
+- A tab whose resources can be pasted registers a `ResourceKind` in `RESOURCE_KINDS` (spec 6.9.3) and, where it has one, a preview component in `resourceTabInfo`. Collecting the resources referenced by copied elements and renaming `#tab.key` references in pasted elements come with the reference syntax (section 2).
+- **Undo toast for resources:** when undo restores a step that created, changed or removed a resource, an info toast says so (spec 6.8) – such a change is usually invisible on the sheet, so without it the user would think undo did nothing and keep pressing it. Built with the first editable resources (Phase 11, colors).
 
-### 1.1 Variables tab
+Open (to settle before Phase 11):
 
-Takes over the Variables dialog (spec 6.5): every variable, sorted by name, with its current value or error, its source and a locate button for the source – plus its uses (section 1.2).
-
-Locate on the source: in design mode the configuration dialog of the source element opens with its name field focused, or – for a variable declared in a textarea – its content field with the caret right after the declared value. In fill mode as today: the element lights up; a declaration opens the textarea editor with the caret right after the declared value (`@{name = value|}`).
-
-### 1.2 Uses
-
-Every resource tab lists where each resource is used; the Variables tab is the first.
-
-- **What counts:** every occurrence of the name in an expression of an element – texts, labels, textarea contents (including `@{}` values and inline control options), option labels, min/max/step/segments. Declaring a variable is its source, not a use.
-- **Tree:** the table gets a column with the number of uses; tapping it expands the uses below the row. The first level lists **each element once** (type icon, name or the start of its content, number of occurrences, locate button). An element with **more than one occurrence** can be expanded again to list the single occurrences: the place (Content, Min, Max, Step, Segments, Option `key`, an inline control option, …) and the expression (`hp / 2`), each with its own locate button. An element with one occurrence shows no second level.
-- The expandable rows are a **generic tree component** in `src/components/ui` that supports any depth, so other tabs (and nested data later) reuse it.
-- **Locate** on a use: design mode opens the element's configuration dialog with the focus in the field of that occurrence (in text fields with the caret right after it) – for an element entry the first occurrence. Fill mode scrolls to the element and lets it light up; an occurrence in a textarea (or an element entry of a textarea) opens the textarea editor with the caret right after the occurrence (the first one for an element entry).
-
-### 1.3 Pasting resources
-
-When pasted elements (spec 6.7) reference resources of the sheet they were copied from, those resources travel in the clipboard and a **paste dialog** decides what happens to them. Built in Phase 10 as a generic mechanism for every resource tab; until resource references exist (Phase 12) nothing opens it in the app, so it is covered by unit tests with test resources.
-
-- **Which resources are listed:** only resources created in the sheet – read-only ones (built-in icons) are never listed. Resources needed **indirectly** (a pasted function that uses a color) are listed as entries of their own. A resource whose key already exists in the target sheet with the **same content** is reused silently and not listed. When nothing is left to list, no dialog opens (e.g. copying within one sheet).
-- **The dialog opens right after the paste.** Each entry shows the tab icon, the key, the new key when "Copy" renames it (`red → red_2`), and a small preview where the tab has one (color swatch, icon, image) – both versions when the target sheet has a different resource with that key.
-- **Choice per entry**, a segmented control with three options in this order:
-  1. **Copy** – the resource is added; when its key is taken, the first free key with a `_2` (`_3`, …) suffix is used, and every pasted reference to it (in the pasted elements and in other copied resources) follows the rename.
-  2. **Use existing** – only available when the key already exists in the target sheet: the pasted references point to the target sheet's resource (merge). When available, it is the default; otherwise "Copy" is.
-  3. **Skip** – the resource is not added; references to it stay broken (errors), as the user wanted. Shown in the danger color.
-
-  Unavailable options are **disabled (greyed out), not hidden**, so all segmented controls have the same width. Disabled segments become a general feature of the `SegmentedControl` component.
-
-- **"All" control** above the entries: one more segmented control with the same options that sets every entry at once. "Use existing" is disabled when no entry can use it; choosing it sets it only on the entries that can, the others stay unchanged. When the entries differ, no option of the "All" control is selected.
-- **Confirming** ("Paste") applies the paste and the choices as one undo step. **Closing** the dialog any other way (X, Escape, click outside) undoes the paste – the sheet is as before.
-- This replaces the per-tab clipboard rules (functions, section 12.6).
-
-### 1.4 Open
-
-Nothing for Phase 10.
+- Redo too, or only undo?
+- What the toast names: just "Undone: a change in the resources", or the tab and key ("Undone: color `red` changed"), and how several resources in one step are summarized.
+- Always when a step touched resources, or only when nothing visible on the sheet changed with it?
+- Does the toast offer to open the Resources dialog at that tab (toasts have no actions yet)?
 
 ## 2. Resource references
 
@@ -109,6 +76,7 @@ Decided:
 - The **palette becomes part of it**: `primary`, `accent`, `paper`, `ink` and `border` are ordinary colors that the app uses for the sheet's theme. They cannot be removed.
 - `color` is a **value type** in expressions, written as a reference (`#color.red`), so colors can be dynamic: `color: hp < max_hp / 2 ? #color.red : #color.ink`.
 - The old `layout.palette` is replaced; no migration before 1.0.0 (see CLAUDE.md).
+- The undo toast for resources (section 1) is built in this phase, with colors as its first resources.
 
 Open:
 
@@ -251,7 +219,7 @@ Open:
 - Groups across pages?
 - Hidden elements with errors: does their error badge count, and how are they found?
 - Labels whose `for` element is hidden.
-- Clipboard: are groups copied with their elements? Key conflicts follow the paste dialog (section 1.3).
+- Clipboard: are groups copied with their elements? Key conflicts follow the paste dialog (spec 6.9.3).
 - Printing (section 15): only the current state?
 
 ## 11. App settings and themes
@@ -343,7 +311,7 @@ A new element type `button`, rendered as a native `<button>`. It has no name and
 ### 12.6 Renaming, clipboard, file
 
 - **Renaming** (spec 6.5) also covers functions: renaming a sheet variable rewrites `@name` in function bodies and the variable in button arguments and conditions; renaming a function rewrites its calls in other functions and its name in every button; renaming a parameter rewrites it in the body.
-- **Clipboard** (spec 6.7): copying a button also copies the functions it uses and the functions those call; pasting follows the paste dialog of section 1.3.
+- **Clipboard** (spec 6.7): copying a button also copies the functions it uses and the functions those call; pasting follows the paste dialog (spec 6.9.3).
 - **File:** the sheet gets a `functions` list (`{ name, params: { name, ref }[], body }`), no migration before 1.0.0 (see CLAUDE.md).
 
 ### 12.7 Open

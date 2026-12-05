@@ -1,16 +1,22 @@
 import { defineStore } from "pinia";
 import { computed } from "vue";
 
-import type { ElementOfType, SheetElement } from "@/model/elements";
+import { optionLabelField, type ElementField, type ElementOfType, type SheetElement } from "@/model/elements";
 import type { Sheet } from "@/model/sheet";
 import {
   declarationChoiceKeys,
   evaluateVariables,
+  expressionOccurrences,
+  failure,
   parseExpressionField,
   parseTemplate,
   renderTemplate,
+  scriptError,
   scriptErrorKey,
   templateDeclarations,
+  templateOccurrences,
+  type ControlOptionPlace,
+  type Occurrence,
   type RenderedPart,
   type Result,
   type ScriptError,
@@ -32,6 +38,23 @@ import { useSheetStore } from "@/stores/sheet-store";
 
 export type VariableOrigin = { kind: "element"; elementId: string } | { kind: "declaration"; elementId: string; span: Span; valueSpan: Span };
 
+export interface VariableUse {
+  name: string;
+  elementId: string;
+  field: ElementField;
+  span: Span;
+  expression: string;
+  expressionStart: number;
+  controlOption?: ControlOptionPlace;
+}
+
+export interface VariableEntry {
+  name: string;
+  result: Result<Value>;
+  origin?: VariableOrigin;
+  uses: VariableUse[];
+}
+
 export interface ElementFieldErrors {
   content: ScriptError[];
   optionLabels: ScriptError[][];
@@ -49,6 +72,8 @@ interface ParsedElement {
 }
 
 type Values = Sheet["values"];
+
+const NUMBER_FIELDS = ["min", "max", "step", "segments"] as const;
 
 export const useScriptStore = defineStore("script", () => {
   const sheetStore = useSheetStore();
@@ -73,6 +98,27 @@ export const useScriptStore = defineStore("script", () => {
   });
 
   const variables = computed(() => [...evaluation.value.variables.values()]);
+
+  const uses = computed(() => {
+    const pageIndex = new Map(sheetStore.pages.flatMap((page, index) => page.elements.map((element) => [element.id, index] as const)));
+    const readingOrder = parsedElements.value.toSorted(
+      (a, b) => (pageIndex.get(a.element.id) ?? 0) - (pageIndex.get(b.element.id) ?? 0) || a.element.y - b.element.y || a.element.x - b.element.x,
+    );
+    return Map.groupBy(readingOrder.flatMap(usesIn), (use) => use.name);
+  });
+
+  const variableEntries = computed((): VariableEntry[] => {
+    const declared = variables.value.map((variable) => ({
+      name: variable.name,
+      result: variable.result,
+      origin: variable.definitions[0]?.origin,
+      uses: usesOf(variable.name),
+    }));
+    const unknown = [...uses.value.keys()]
+      .filter((name) => !evaluation.value.variables.has(name))
+      .map((name) => ({ name, result: failure(scriptError("unknownVariable", { name })), uses: usesOf(name) }));
+    return [...declared, ...unknown].sort((a, b) => a.name.localeCompare(b.name));
+  });
 
   const renderedContent = computed(() => {
     const rendered = new Map<string, RenderedPart[]>();
@@ -173,6 +219,10 @@ export const useScriptStore = defineStore("script", () => {
     return elementErrors.value.get(elementId) ?? [];
   }
 
+  function usesOf(name: string): VariableUse[] {
+    return uses.value.get(name) ?? [];
+  }
+
   function definitionsNamed(name: string) {
     return evaluation.value.variables.get(name)?.definitions ?? [];
   }
@@ -197,6 +247,8 @@ export const useScriptStore = defineStore("script", () => {
   return {
     evaluation,
     variables,
+    variableEntries,
+    usesOf,
     renderedContent,
     renderedOptionLabels,
     numberSettings,
@@ -274,6 +326,36 @@ function definitionsOf({ element, content, numberFields: fields }: ParsedElement
     case "choice":
       return [{ name: element.name, source: { kind: "value", value: selectedKey(element, values) }, origin }];
   }
+}
+
+function usesIn({ element, content, optionLabels, numberFields: fields }: ParsedElement): VariableUse[] {
+  const toUse =
+    (field: ElementField, source: string) =>
+    (occurrence: Occurrence): VariableUse => ({
+      name: occurrence.name,
+      elementId: element.id,
+      field,
+      span: occurrence.span,
+      expression: source.slice(occurrence.expression.start, occurrence.expression.end),
+      expressionStart: occurrence.expression.start,
+      ...(occurrence.controlOption === undefined ? {} : { controlOption: occurrence.controlOption }),
+    });
+  const contentUses = content === undefined ? [] : templateOccurrences(content).map(toUse("content", content.source));
+  const optionUses =
+    element.type !== "choice" || optionLabels === undefined
+      ? []
+      : element.options.flatMap((option, index) => {
+          const label = optionLabels[index];
+          return label === undefined ? [] : templateOccurrences(label).map(toUse(optionLabelField(option.id), label.source));
+        });
+  const fieldUses =
+    element.type !== "number" || fields === undefined
+      ? []
+      : NUMBER_FIELDS.flatMap((field) => {
+          const parsed = fields[field];
+          return parsed.ok ? expressionOccurrences(parsed.value).map(toUse(field, element[field])) : [];
+        });
+  return [...contentUses, ...optionUses, ...fieldUses];
 }
 
 function inputValueOf(element: SheetElement, values: Values, min: Result<number> | undefined): Value | undefined {

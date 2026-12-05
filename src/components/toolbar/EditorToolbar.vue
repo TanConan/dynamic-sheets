@@ -18,12 +18,12 @@ import { useEditorStore, type EditorMode } from "@/stores/editor-store";
 import { useHistoryStore } from "@/stores/history-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import IconFileCog from "~icons/lucide/file-cog";
+import IconLibraryBig from "~icons/lucide/library-big";
 import IconMenu from "~icons/lucide/menu";
 import IconPencilRuler from "~icons/lucide/pencil-ruler";
 import IconRedo from "~icons/lucide/redo-2";
 import IconUndo from "~icons/lucide/undo-2";
 import IconUserPen from "~icons/lucide/user-pen";
-import IconVariable from "~icons/lucide/variable";
 
 const { t } = useI18n();
 const editor = useEditorStore();
@@ -41,7 +41,7 @@ const mode = computed({
 const sheetActions = computed(
   () =>
     [
-      { dialog: "variables", icon: IconVariable, label: t("toolbar.variables") },
+      { dialog: "resources", icon: IconLibraryBig, label: t("toolbar.resources") },
       { dialog: "sheet-settings", icon: IconFileCog, label: t("toolbar.sheetSettings") },
     ] as const,
 );
@@ -185,7 +185,7 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
   grid-area: commands;
 }
 
-// On very narrow screens (down to 280 px) the variables and the sheet settings share a menu and the toolbar uses
+// On very narrow screens (down to 280 px) the resources and the sheet settings share a menu and the toolbar uses
 // tighter spacing, so the commands still fit next to the mode switch.
 .editor-toolbar__sheet-buttons {
   display: none;

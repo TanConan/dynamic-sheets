@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+
+import { parseExpressionField, parseTemplate } from "@/script/template";
+import { expressionOccurrences, templateOccurrences } from "@/script/uses";
+
+function sourcesOf(source: string, occurrences: ReturnType<typeof templateOccurrences>) {
+  return occurrences.map((occurrence) => ({
+    name: source.slice(occurrence.span.start, occurrence.span.end),
+    expression: source.slice(occurrence.expression.start, occurrence.expression.end),
+    ...(occurrence.controlOption === undefined ? {} : { controlOption: occurrence.controlOption }),
+  }));
+}
+
+describe("occurrences of variables", () => {
+  it("finds every identifier in a template, in source order, with its expression", () => {
+    const source = "HP: ${hp / 2} of ${max(hp, hp_max)}";
+    expect(sourcesOf(source, templateOccurrences(parseTemplate(source, { allowDeclarations: false })))).toEqual([
+      { name: "hp", expression: "hp / 2" },
+      { name: "hp", expression: "max(hp, hp_max)" },
+      { name: "hp_max", expression: "max(hp, hp_max)" },
+    ]);
+  });
+
+  it("counts the values and options of declarations, but not the declared names", () => {
+    const source = "@{damage = strength + 1} @{rolls = 1; max: dice, buttons}";
+    expect(sourcesOf(source, templateOccurrences(parseTemplate(source, { allowDeclarations: true })))).toEqual([
+      { name: "strength", expression: "strength + 1" },
+      { name: "dice", expression: "dice", controlOption: { control: "rolls", option: "max" } },
+    ]);
+  });
+
+  it("ignores strings, map keys, access keys and function names", () => {
+    const source = '${"hp" + fees.small + {hp: 1}.hp + floor(level)}';
+    expect(templateOccurrences(parseTemplate(source, { allowDeclarations: false })).map((occurrence) => occurrence.name)).toEqual(["fees", "level"]);
+  });
+
+  it("skips parts with syntax errors", () => {
+    const source = "${hp +} ${hp}";
+    expect(templateOccurrences(parseTemplate(source, { allowDeclarations: false }))).toHaveLength(1);
+  });
+
+  it("finds identifiers in expression fields with their position in the field", () => {
+    const parsed = parseExpressionField("${level * 2}");
+    expect(parsed.ok && expressionOccurrences(parsed.value)).toEqual([{ name: "level", span: { start: 2, end: 7 }, expression: { start: 2, end: 11 } }]);
+  });
+});

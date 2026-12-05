@@ -65,16 +65,15 @@ function visibleCells(page: DOMRect, viewport: DOMRect, cell: number, size: { co
   return right > x && bottom > y ? { x, y, w: right - x, h: bottom - y } : undefined;
 }
 
-export function flashElement(elementId: string) {
+export function pulseElement(elementId: string) {
   const highlight = "color-mix(in oklch, var(--color-primary) 55%, transparent)";
   const ring = `0 0 0 calc(4px / var(--sheet-zoom, 1)) ${highlight}`;
   findElementNode(elementId)?.animate(
     [
       { boxShadow: "0 0 0 0 transparent", backgroundColor: "transparent" },
-      { boxShadow: ring, backgroundColor: "color-mix(in oklch, var(--color-primary) 14%, transparent)", offset: 0.15 },
-      { boxShadow: ring, backgroundColor: "color-mix(in oklch, var(--color-primary) 14%, transparent)", offset: 0.6 },
+      { boxShadow: ring, backgroundColor: "color-mix(in oklch, var(--color-primary) 14%, transparent)" },
       { boxShadow: "0 0 0 0 transparent", backgroundColor: "transparent" },
     ],
-    { duration: 1600, easing: "ease-in-out" },
+    { duration: 1000, iterations: 3, easing: "ease-in-out" },
   );
 }

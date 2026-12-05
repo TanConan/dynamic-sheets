@@ -74,10 +74,11 @@ class Parser {
       return { name, nameSpan: span, span };
     }
     const value = this.parseExpression();
-    return { name, nameSpan: span, value, span: joinSpans(span, value.span) };
+    return { name, nameSpan: span, value, span: { start: span.start, end: this.lastSpan().end } };
   }
 
   parseExpression(minBindingPower = 0): Expression {
+    const start = this.position;
     let left = this.parsePrefix();
 
     for (;;) {
@@ -94,7 +95,7 @@ class Parser {
         const consequent = this.parseExpression();
         this.expectOperator(":");
         const alternate = this.parseExpression(CONDITIONAL_BINDING_POWER - 1);
-        left = { kind: "conditional", condition: left, consequent, alternate, span: joinSpans(left.span, alternate.span) };
+        left = { kind: "conditional", condition: left, consequent, alternate, span: this.spanSince(start) };
         continue;
       }
 
@@ -104,7 +105,7 @@ class Parser {
       }
       this.next();
       const right = this.parseExpression(bindingPower);
-      left = { kind: "binary", operator: token.text as BinaryOperator, left, right, span: joinSpans(left.span, right.span) };
+      left = { kind: "binary", operator: token.text as BinaryOperator, left, right, span: this.spanSince(start) };
     }
   }
 
@@ -116,16 +117,17 @@ class Parser {
   }
 
   private parsePrefix(): Expression {
+    const start = this.position;
     let expression = this.parsePrimary();
     for (;;) {
       if (this.consumeOperator(".")) {
         const key = this.expectIdentifier();
         const keyLiteral: Expression = { kind: "literal", value: key.text, span: key.span };
-        expression = { kind: "access", target: expression, key: keyLiteral, span: joinSpans(expression.span, key.span) };
+        expression = { kind: "access", target: expression, key: keyLiteral, span: this.spanSince(start) };
       } else if (this.consumeOperator("[")) {
         const key = this.parseExpression();
-        const closing = this.expectOperator("]");
-        expression = { kind: "access", target: expression, key, span: joinSpans(expression.span, closing.span) };
+        this.expectOperator("]");
+        expression = { kind: "access", target: expression, key, span: this.spanSince(start) };
       } else {
         return expression;
       }
@@ -160,7 +162,7 @@ class Parser {
     }
     if (token.text === "!" || token.text === "-") {
       const operand = this.parseExpression(UNARY_BINDING_POWER);
-      return { kind: "unary", operator: token.text, operand, span: joinSpans(token.span, operand.span) };
+      return { kind: "unary", operator: token.text, operand, span: { start: token.span.start, end: this.lastSpan().end } };
     }
     return raise("unexpectedToken", { token: token.text }, token.span);
   }
@@ -207,6 +209,14 @@ class Parser {
 
     const closing = this.expectOperator(")");
     return { kind: "call", name: name.text, arguments: args, span: joinSpans(name.span, closing.span) };
+  }
+
+  private spanSince(startPosition: number): Span {
+    return { start: this.tokens[startPosition]?.span.start ?? 0, end: this.lastSpan().end };
+  }
+
+  private lastSpan(): Span {
+    return this.tokens[this.position - 1]?.span ?? { start: 0, end: 0 };
   }
 
   private peek(): Token {

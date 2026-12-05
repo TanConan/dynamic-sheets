@@ -30,7 +30,7 @@ function fitToAvailableWidth() {
 }
 
 function measureLabeledWidth() {
-  if (props.labelsFrom === undefined && !compact.value && group.value !== null) {
+  if (props.labelsFrom === undefined && !compact.value && group.value !== null && group.value.offsetWidth > 0) {
     labeledWidth.value = group.value.offsetWidth;
     fitToAvailableWidth();
   }
@@ -55,8 +55,14 @@ watch(
   >
     <fieldset ref="group" class="segmented-control__group">
       <legend class="segmented-control__legend">{{ label }}</legend>
-      <label v-for="option in options" :key="option.value" class="segmented-control__option" :title="compact || labelsFrom ? option.label : undefined">
-        <input v-model="model" class="segmented-control__input" type="radio" :name="name" :value="option.value" />
+      <label
+        v-for="option in options"
+        :key="option.value"
+        class="segmented-control__option"
+        :class="option.tone && `segmented-control__option--${option.tone}`"
+        :title="compact || labelsFrom ? option.label : undefined"
+      >
+        <input v-model="model" class="segmented-control__input" type="radio" :name="name" :value="option.value" :disabled="option.disabled" />
         <component :is="option.icon" v-if="option.icon" class="segmented-control__icon" aria-hidden="true" />
         <span :class="{ 'segmented-control__text--hidden': compact && option.icon, 'segmented-control__text--responsive': labelsFrom && option.icon }">
           {{ option.label }}
@@ -116,6 +122,22 @@ watch(
 
   &:has(:focus-visible) {
     @include focus-ring(1px);
+  }
+
+  &--danger,
+  &--danger:hover,
+  &--danger:has(:checked) {
+    color: var(--color-danger);
+  }
+
+  // Unavailable options stay in place (greyed out), so controls with the same options always have the same width.
+  &:has(:disabled) {
+    opacity: 0.45;
+    cursor: not-allowed;
+
+    &:hover {
+      color: var(--color-text-muted);
+    }
   }
 }
 

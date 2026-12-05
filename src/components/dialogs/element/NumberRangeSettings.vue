@@ -23,14 +23,15 @@ const { errors, message } = useFieldErrors(() => props.element.id);
 
 <template>
   <div class="number-range-settings">
-    <ScriptField v-model="min" :label="t('elementDialog.min')" :error="message(errors.min)" mode="expression" type="number" />
-    <ScriptField v-model="max" :label="t('elementDialog.max')" :error="message(errors.max)" mode="expression" type="number" />
-    <ScriptField v-model="step" :label="t('elementDialog.step')" :error="message(errors.step)" mode="expression" type="number" />
+    <ScriptField v-model="min" :label="t('elementDialog.min')" :error="message(errors.min)" data-field="min" mode="expression" type="number" />
+    <ScriptField v-model="max" :label="t('elementDialog.max')" :error="message(errors.max)" data-field="max" mode="expression" type="number" />
+    <ScriptField v-model="step" :label="t('elementDialog.step')" :error="message(errors.step)" data-field="step" mode="expression" type="number" />
     <ScriptField
       v-if="element.display === 'progress'"
       v-model="segments"
       :label="t('elementDialog.segments')"
       :error="message(errors.segments)"
+      data-field="segments"
       mode="expression"
       type="number"
     />

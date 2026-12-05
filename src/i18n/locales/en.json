@@ -30,7 +30,7 @@
     "add": "Add",
     "undo": "Undo",
     "redo": "Redo",
-    "variables": "Variables",
+    "resources": "Resources",
     "sheetSettings": "Sheet settings",
     "more": "More"
   },
@@ -159,15 +159,52 @@
     "pageName": "Name of page {number}",
     "showPageName": "Show name above the page"
   },
-  "variablesDialog": {
-    "title": "Variables",
+  "resourcesDialog": {
+    "title": "Resources",
+    "tabList": "Resource types",
+    "tabs": {
+      "variables": "Variables"
+    }
+  },
+  "variablesTab": {
     "empty": "There are no variables yet. Input elements and declarations in textareas create them.",
     "name": "Name",
     "value": "Value",
     "source": "Source",
-    "show": "Show",
-    "showElement": "Show the element of {name}",
-    "declaredIn": "Declared in {type}"
+    "uses": "Uses",
+    "declaredIn": "Declared in {type}",
+    "showSource": "Show where {name} is declared",
+    "showUses": "Show the use of {name} | Show the {count} uses of {name}",
+    "noUses": "Not used"
+  },
+  "uses": {
+    "occurrences": "{count} time | {count} times",
+    "showOccurrences": "Show the occurrences in {element}",
+    "show": "Show {element}",
+    "showOccurrence": "Show the occurrence in {place}",
+    "option": "Option {key}",
+    "controlOption": "{option} of {name}",
+    "fields": {
+      "name": "Name",
+      "content": "Content",
+      "min": "Minimum",
+      "max": "Maximum",
+      "step": "Step",
+      "segments": "Segments"
+    }
+  },
+  "pasteResourcesDialog": {
+    "title": "Paste resources",
+    "intro": "The pasted elements use resources of the sheet they were copied from. Choose what happens to them.",
+    "all": "All",
+    "choice": "What happens to {key}",
+    "copy": "Copy",
+    "existing": "Use existing",
+    "skip": "Skip",
+    "renamed": "Copied as {key}",
+    "pasted": "Pasted",
+    "current": "In this sheet",
+    "paste": "Paste"
   },
   "sheet": {
     "page": "Page {number}",

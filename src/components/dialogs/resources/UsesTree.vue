@@ -1,0 +1,146 @@
+<script lang="ts" setup>
+import { computed } from "vue";
+import { useI18n } from "vue-i18n";
+
+import { elementIcons } from "@/components/sheet/element-icons";
+import HighlightedText from "@/components/ui/HighlightedText.vue";
+import IconButton from "@/components/ui/IconButton.vue";
+import TreeList from "@/components/ui/TreeList.vue";
+import { useLocate } from "@/composables/use-locate";
+import { isNamedElement, optionLabelField, type SheetElement } from "@/model/elements";
+import type { Span } from "@/script";
+import type { VariableUse } from "@/stores/script-store";
+import { useSheetStore } from "@/stores/sheet-store";
+import IconLocate from "~icons/lucide/locate";
+
+interface Label {
+  text: string;
+  highlights: Span[];
+}
+
+type UseItem =
+  | { id: string; kind: "element"; element: SheetElement; label: Label; uses: readonly VariableUse[]; children?: UseItem[] }
+  | { id: string; kind: "occurrence"; use: VariableUse; place: string; highlights: Span[] };
+
+const props = defineProps<{
+  uses: readonly VariableUse[];
+}>();
+
+const { t } = useI18n();
+const sheetStore = useSheetStore();
+const { locate } = useLocate();
+
+const items = computed(() =>
+  [...Map.groupBy(props.uses, (use) => use.elementId)].flatMap(([elementId, uses]): UseItem[] => {
+    const element = sheetStore.findElement(elementId);
+    if (element === undefined) {
+      return [];
+    }
+    const occurrences = uses.map((use, index): UseItem => ({
+      id: `${elementId}:${index}`,
+      kind: "occurrence",
+      use,
+      place: placeOf(element, use),
+      highlights: [shiftSpan(use.span, use.expressionStart)],
+    }));
+    return [{ id: elementId, kind: "element", element, label: labelOf(element, uses), uses, ...(uses.length > 1 ? { children: occurrences } : {}) }];
+  }),
+);
+
+function labelOf(element: SheetElement, uses: readonly VariableUse[]): Label {
+  if (isNamedElement(element) && element.name !== "") {
+    return { text: element.name, highlights: [] };
+  }
+  const content = element.type === "text" || element.type === "label" ? element.content : String(sheetStore.values[element.id] ?? "");
+  const start = content.search(/\S/);
+  if (start === -1) {
+    return { text: t(`elements.types.${element.type}`), highlights: [] };
+  }
+  const lineEnd = content.indexOf("\n", start);
+  const text = content.slice(start, lineEnd === -1 ? undefined : lineEnd).trimEnd();
+  const highlights = uses.filter((use) => use.field === "content").map((use) => shiftSpan(use.span, start));
+  return { text, highlights };
+}
+
+function shiftSpan(span: Span, offset: number): Span {
+  return { start: span.start - offset, end: span.end - offset };
+}
+
+function placeOf(element: SheetElement, use: VariableUse) {
+  if (use.controlOption !== undefined) {
+    return t("uses.controlOption", { option: use.controlOption.option, name: use.controlOption.control });
+  }
+  const option = element.type === "choice" ? element.options.find((candidate) => optionLabelField(candidate.id) === use.field) : undefined;
+  if (option !== undefined) {
+    return t("uses.option", { key: option.key });
+  }
+  return t(`uses.fields.${use.field}`);
+}
+
+function toggleLabel(item: UseItem) {
+  return item.kind === "element" ? t("uses.showOccurrences", { element: item.label.text }) : "";
+}
+
+function locateUse(use: VariableUse | undefined) {
+  if (use !== undefined) {
+    void locate({ elementId: use.elementId, field: use.field, caret: use.span.end });
+  }
+}
+</script>
+
+<template>
+  <TreeList class="uses-tree" :items="items" :toggle-label="toggleLabel">
+    <template #item="{ item }">
+      <span v-if="item.kind === 'element'" class="uses-tree__entry">
+        <component :is="elementIcons[item.element.type]" class="uses-tree__icon" :aria-label="t(`elements.types.${item.element.type}`)" role="img" />
+        <HighlightedText class="uses-tree__label" :text="item.label.text" :highlights="item.label.highlights" />
+        <span class="uses-tree__count">{{ t("uses.occurrences", { count: item.uses.length }, item.uses.length) }}</span>
+        <IconButton :icon="IconLocate" :label="t('uses.show', { element: item.label.text })" size="sm" @click="locateUse(item.uses[0])" />
+      </span>
+      <span v-else class="uses-tree__entry">
+        <span class="uses-tree__place">{{ item.place }}</span>
+        <code class="uses-tree__expression"><HighlightedText :text="item.use.expression" :highlights="item.highlights" /></code>
+        <IconButton :icon="IconLocate" :label="t('uses.showOccurrence', { place: item.place })" size="sm" @click="locateUse(item.use)" />
+      </span>
+    </template>
+  </TreeList>
+</template>
+
+<style lang="scss" scoped>
+.uses-tree {
+  font-size: var(--font-size-sm);
+}
+
+.uses-tree__entry {
+  @include flex(row, flex-start, center, var(--space-xs));
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.uses-tree__icon {
+  @include icon-size(var(--icon-size-sm));
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+.uses-tree__label,
+.uses-tree__expression {
+  @include truncate;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.uses-tree__count,
+.uses-tree__place {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+.uses-tree__count {
+  font-size: var(--font-size-xs);
+}
+
+.uses-tree__expression {
+  font-family: var(--font-family-mono);
+}
+</style>

@@ -3,9 +3,10 @@ import DiscardChangesDialog from "@/components/dialogs/DiscardChangesDialog.vue"
 import ElementDialog from "@/components/dialogs/ElementDialog.vue";
 import LeaveSheetDialog from "@/components/dialogs/LeaveSheetDialog.vue";
 import OpenSheetDialog from "@/components/dialogs/OpenSheetDialog.vue";
+import PasteResourcesDialog from "@/components/dialogs/PasteResourcesDialog.vue";
+import ResourcesDialog from "@/components/dialogs/ResourcesDialog.vue";
 import SaveTargetDialog from "@/components/dialogs/SaveTargetDialog.vue";
 import SheetSettingsDialog from "@/components/dialogs/SheetSettingsDialog.vue";
-import VariablesDialog from "@/components/dialogs/VariablesDialog.vue";
 import ReopenPrompt from "@/components/sheet/ReopenPrompt.vue";
 import SheetView from "@/components/sheet/SheetView.vue";
 import ToastStack from "@/components/ToastStack.vue";
@@ -44,7 +45,8 @@ if (devSheet !== undefined) {
     <SheetView v-else-if="persistence.ready" />
     <ElementDialog />
     <SheetSettingsDialog />
-    <VariablesDialog />
+    <ResourcesDialog />
+    <PasteResourcesDialog />
     <DiscardChangesDialog />
     <OpenSheetDialog />
     <SaveTargetDialog />

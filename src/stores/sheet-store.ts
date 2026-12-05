@@ -238,7 +238,12 @@ export const useSheetStore = defineStore("sheet", () => {
     return copies.map((copy) => copy.id);
   }
 
-  function pasteElements(pageId: string, pasted: CopiedElements, position?: Position, takenNames: Iterable<string> = elementNames.value): string[] {
+  function pasteElements(
+    pageId: string,
+    pasted: Pick<CopiedElements, "elements" | "values">,
+    position?: Position,
+    takenNames: Iterable<string> = elementNames.value,
+  ): string[] {
     const page = findPage(pageId);
     if (page === undefined || pasted.elements.length === 0) {
       return [];

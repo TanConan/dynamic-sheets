@@ -13,6 +13,7 @@ There is no backend. The app creates, edits, renders and stores `*.sheet.json` f
 | **Element** | A box on a page grid: static text, label, textarea, number, checkbox, or choice. |
 | **Variable** | A named value that can be used in expressions. Declared via `@{name = …}` inside a textarea or by an input element's `name`. |
 | **Template** | Text that can contain `${expression}` and `@{name = expression}` parts. |
+| **Resource** | Something a sheet defines besides its pages and elements, listed in the Resources dialog (6.9). So far the variables. |
 
 ## 2. Modes
 
@@ -118,7 +119,7 @@ Errors are data, not text: each has a `code`, typed `params` and an optional `sp
 - **Configuration dialog:** the problems of the element are listed at the top, and every field that causes one is marked as invalid with the message below it (text, option labels, minimum, maximum, step). A range error belongs to the field that breaks it: "maximum below minimum" to the maximum, "step not positive" to the step.
 - In both modes every element with errors shows a red **error badge** with the number of problems in its top-right corner. Tapping/clicking it opens a popover with all messages – this is how errors are read on touch devices, where hover tooltips do not exist.
 - An error in one variable propagates as an error to all variables depending on it.
-- The **Variables dialog** lists all variables with source, current value and errors.
+- The **Variables tab** of the Resources dialog (6.9.1) lists all variables with source, current value or error, and their uses – including names that are used but declared nowhere.
 - **Script field markers:** dialog fields that take script show what they expect at the start of the input. `${}` marks text with embedded expressions (text of text and label elements, option labels): only `${…}` parts are calculated. `ƒx` marks fields that are an expression as a whole (min/max/step of numbers). Tapping or clicking the marker opens a small popover with an explanation, an example and the expected type of the result (`string` for text, `number` for min/max/step); the same text is the field's accessible description.
 
 ### 3.9 Autocomplete
@@ -239,7 +240,7 @@ Dropdowns (choice elements shown as `dropdown`, number elements, inline controls
 
 ### 6.1 Toolbar
 
-Sheet name with its save location, save status and file menu, mode switch (Design/Fill), add element (design mode), undo/redo, sheet settings, variables, zoom. On narrower screens the toolbar has two rows: the name on the left and the zoom on the right on top; the mode switch on the left and undo/redo, add element, variables and sheet settings on the right below. Segmented controls show only their icons when there is not enough room for their labels; the mode switch shows its labels from 576 px on (like the save status), so it does not change when the buttons next to it change with the mode. Below 340 px the variables and the sheet settings share a menu button (☰), so the toolbar still fits down to 280 px. The sheet name is applied when its field is left (or on Enter), so renaming is one undo step.
+Sheet name with its save location, save status and file menu, mode switch (Design/Fill), add element (design mode), undo/redo, resources (lucide `library-big`), sheet settings, zoom. On narrower screens the toolbar has two rows: the name on the left and the zoom on the right on top; the mode switch on the left and undo/redo, add element, resources and sheet settings on the right below. Segmented controls show only their icons when there is not enough room for their labels; the mode switch shows its labels from 576 px on (like the save status), so it does not change when the buttons next to it change with the mode. Below 340 px the resources and the sheet settings share a menu button (☰), so the toolbar still fits down to 280 px. The sheet name is applied when its field is left (or on Enter), so renaming is one undo step.
 
 ### 6.2 Adding elements
 
@@ -269,15 +270,14 @@ Opened by right click or long press (~500 ms). Built with `popover` and CSS anch
 
 ### 6.5 Dialogs
 
-All configuration happens in modal `<dialog>`s (styled as a bottom sheet on small viewports): element configuration, sheet settings (page size, grid, pages, palette), variables overview, open/save, save target, leaving a sheet.
+All configuration happens in modal `<dialog>`s (styled as a bottom sheet on small viewports): element configuration, sheet settings (page size, grid, pages, palette), resources (6.9), pasting resources (6.9.3), open/save, save target, leaving a sheet.
 
 - On small viewports the bottom sheet grows with its content up to the bottom edge of the app header (CSS anchor positioning on the toolbar), never above it. Only the body scrolls; header and footer stay put. On open the dialog itself is focused, not its first button.
 - Field labels in dialogs only name their fields (for assistive technology too): clicking a label does nothing – no focus, no toggled checkbox, no opened dropdown. The layout makes clear which label belongs to which field. iOS Safari still focuses the field of a tapped label; that browser default is accepted. On touch screens checkboxes and switches get a larger invisible hit area of their own instead.
-- **Done applies, closing discards:** changes in the element configuration and the sheet settings are shown on the sheet right away (live preview, including errors), but only "Done" keeps them. Closing the dialog any other way (X, Escape, click outside) with changes asks "Discard changes?" – "Discard" restores the sheet as it was when the dialog opened, "Keep editing" returns to the dialog. Without changes the dialog simply closes. For a newly added element the dialog remembers the sheet from before the element was added, so discarding removes it again. "Delete" in the element dialog is applied immediately. The variables overview is read-only and closes without asking.
-- **Element configuration:** problems of the element, content and "label for" (text, label), variable name with validation (input elements, optional for textareas), display (Dropdown, Progress bar), min/max/step expressions and – for a progress bar – the orientation and segments (number), display (icons only, named in their tooltip: Square with checkmark, Square, Circle with checkmark, Circle – checkbox), display (Dropdown, Radio, Segment) and the orientation, shown only for `radio` (choice) – displays and orientations are segmented controls with icons and labels – options with key and label template, reorder and remove (choice), text style, position and size in cells. "Delete" removes the element.
+- **Done applies, closing discards:** changes in the element configuration, the sheet settings and the resources are shown on the sheet right away (live preview, including errors), but only "Done" keeps them. Closing the dialog any other way (X, Escape, click outside) with changes asks "Discard changes?" – "Discard" restores the sheet as it was when the dialog opened, "Keep editing" returns to the dialog. Without changes the dialog simply closes. For a newly added element the dialog remembers the sheet from before the element was added, so discarding removes it again. "Delete" in the element dialog is applied immediately. The Variables tab is read-only, so the Resources dialog closes without asking as long as only that tab exists.
+- **Element configuration:** opened from a locate button (6.9) it focuses the field in question – the name, or the text field of an occurrence with the caret right after it. Problems of the element, content and "label for" (text, label), variable name with validation (input elements, optional for textareas), display (Dropdown, Progress bar), min/max/step expressions and – for a progress bar – the orientation and segments (number), display (icons only, named in their tooltip: Square with checkmark, Square, Circle with checkmark, Circle – checkbox), display (Dropdown, Radio, Segment) and the orientation, shown only for `radio` (choice) – displays and orientations are segmented controls with icons and labels – options with key and label template, reorder and remove (choice), text style, position and size in cells. "Delete" removes the element.
 - **Renaming:** variable names and option keys are applied when their field is left (or on Enter), and only when they are valid – while typing the field shows the problem, an invalid value snaps back to the stored one. A rename updates every reference: renaming a variable rewrites its identifiers in all expressions (texts, labels, option labels, min/max/step/segments and textarea contents, including inline control options); renaming an option key updates the stored value and every `variable == "key"` / `!=` comparison with that variable. References are only rewritten while the old name has exactly one definition, so ambiguous names never steal references. Templates with syntax errors are only rewritten in their valid parts.
 - **Sheet settings:** size preset (A4, A5, US Letter, custom) and orientation, width/height in mm, grid cell size in mm, pages (reorder, add, remove – removing a page with elements asks first), palette colors. Page size and cell size apply when the field is left, so intermediate values while typing never squeeze the layout.
-- **Variables:** every variable with name, current value or error, and source. A button scrolls to its element: in design mode it selects it; in fill mode the element lights up briefly, and a variable declared inside a textarea opens the textarea's editor with the caret right after the declared value (`@{name = value|}`). The variable of a named textarea itself only lights up, like every other element.
 
 ### 6.6 Undo/redo
 
@@ -293,7 +293,7 @@ One timeline for everything – a dialog session that ends with "Done" is a sing
 
 Ctrl/Cmd+C, X, V, D and Delete for elements in design mode; the context menu offers the same actions (on phones it is the only way).
 
-- Copying writes the selected elements and their filled-in values to the system clipboard as JSON (`{ "format": "dynamic-sheet-elements", "version": 1, "elements": [...], "values": { "<elementId>": … } }`), so they can be pasted into other sheets. Cut copies and then deletes.
+- Copying writes the selected elements and their filled-in values to the system clipboard as JSON (`{ "format": "dynamic-sheet-elements", "version": 1, "elements": [...], "values": { "<elementId>": … }, "resources": { "<tab>": { "<key>": … } } }`), so they can be pasted into other sheets. `resources` carries the resources the elements need (6.9.3); it stays empty until resources can be referenced. Cut copies and then deletes.
 - Pasting creates new elements like Duplicate does: new ids, values carried over, `_2` suffixes for taken names (element names and textarea declarations), references inside the pasted group follow the renames, labels pasted together with their target point to the copy. A label whose target is not part of the paste keeps it if that element exists in the sheet, otherwise it points to nothing. Pasted elements are placed on top and selected; text that is not a list of elements is ignored.
 - **Placement** (the group keeps its arrangement and stays inside the page):
   - From the context menu: the group's top-left corner at the clicked cell.
@@ -304,6 +304,43 @@ Ctrl/Cmd+C, X, V, D and Delete for elements in design mode; the context menu off
 ### 6.8 Toasts
 
 Runtime messages that need no answer (e.g. a sheet that could not be opened) appear as **toasts**: at the top of the screen on phones (where dialogs are bottom sheets), at the bottom center on larger screens. A toast has a message, an optional icon and a tone that sets its background (`neutral`, `primary`, `success`, `warning`, `danger`; errors use `danger` with an alert icon). It disappears after 6 s or when closed (✕); at most three are shown, and a repeated message replaces the earlier one. Toasts stay above open dialogs, but everything outside a modal dialog is inert, so while one is open a toast can only time out.
+
+### 6.9 Resources
+
+The **Resources** dialog is the one place for everything a sheet defines besides its pages and elements. It is organized in tabs; so far there is one:
+
+| Tab | Content |
+|---|---|
+| **Variables** | every variable with its current value or error, its source and its uses (6.9.1) |
+
+- A modal dialog like every other (bottom sheet on small viewports). The tab bar is always shown and stays at the top while the dialog scrolls; the dialog remembers the last open tab while the app runs (not saved).
+- **Undo:** like the other editing dialogs (6.5, 6.6) – everything changed in it, across all tabs, is one step; "Done" applies, closing with changes asks "Discard changes?", closing without changes simply closes.
+- **Locate buttons** show an element and close the dialog – there is only ever one dialog open. They switch to the mode that comes closest to the exact place: a place inside a textarea (its content is a value, there is no field for it in the configuration dialog) switches to **fill mode** and opens the textarea editor with the caret right after that place, and the textarea pulses three times (about 3 s); every other place (a name, the text of a text or label, an option label, min/max/step/segments) switches to **design mode**, selects the element, scrolls to it and opens its configuration dialog with that field focused and the caret right after the place.
+
+#### 6.9.1 Variables tab
+
+A table of every variable, sorted by name: name, current value or error, source and number of uses. Its header row stays below the tab bar while the dialog scrolls.
+
+- **Source:** the type of the source element ("Number", "Declared in Textarea"), on phones only its type icon. Its locate button opens the configuration dialog with the name field focused (in design mode). A variable declared in a textarea opens the textarea editor with the caret right after the declared value (`@{name = value|}`, in fill mode).
+- **Unknown variables:** names that are used but declared nowhere (e.g. a typo) are listed too, with the error "unknown variable", no source and their uses, so broken references can be found.
+
+#### 6.9.2 Uses
+
+Every occurrence of a name in an expression of an element counts as a use: texts, labels, textarea contents (including `@{}` values and inline control options), option labels, min/max/step and – for progress bars – segments. Declaring a variable is its source, not a use. Map keys, access keys, strings and function names are not uses, like for renaming (6.5).
+
+- The **Uses** column shows the number of uses; tapping it unfolds them below the row as a tree (`TreeList`, a generic tree of any depth in `src/components/ui`).
+- The first level lists **each element once**, in reading order (page, then top to bottom, left to right): type icon, its variable name – or, without one, the first line of its content (the type name when that is empty) –, the number of occurrences and a locate button. An element with more than one occurrence unfolds again into the single occurrences: the place (Content, Minimum, Maximum, Step, Segments, Option `key`, `max of hp` for an inline control option) and the expression (`hp / 2`), each with its own locate button. The variable is highlighted in the expressions and in content shown as an element's label, in the colors of code in design mode.
+- **Locate** on an occurrence goes right to it, with the caret right after it – in the configuration dialog (design mode) or, inside a textarea, in the textarea editor (fill mode); on an element entry to the first occurrence.
+
+#### 6.9.3 Pasting resources
+
+When pasted elements (6.7) need resources of the sheet they were copied from, those resources travel in the clipboard and a **paste dialog** decides what happens to them. The mechanism is generic for every resource tab (`src/model/resources.ts`, `resource-paste.ts`, the `resource-paste` store); no tab registers resources for it yet (`RESOURCE_KINDS` is empty), so it never opens in the app so far and is covered by unit tests.
+
+- **Listed:** every pasted resource of a known tab with valid content, including those only needed indirectly (a resource used by another pasted resource). One whose key exists in the target sheet with the **same content** is reused silently. When nothing is left, no dialog opens and the paste is one step as before.
+- The dialog opens right after the paste. Each entry shows the tab icon, the key, the new key when "Copy" renames it (`red → red_2`) and a preview where the tab has one – both versions when the target has a different resource with that key.
+- **Choice per entry** (segmented control): **Copy** – added; a taken key gets the first free `_2` (`_3`, …) suffix, and the other copied resources follow the rename. **Use existing** – only when the key exists in the target (then the default, otherwise Copy): the references point to the target's resource. **Skip** (danger color) – not added, references stay broken. Unavailable options are disabled, not hidden (`SegmentedControl` supports disabled and danger options).
+- An **"All"** control above sets every entry at once; "Use existing" only changes the entries that can use it and is disabled when none can. When the entries differ, no option of "All" is selected.
+- **Paste** applies the paste and the choices as one undo step. Closing the dialog any other way undoes the paste, without asking.
 
 ## 7. Theming
 
@@ -364,11 +401,11 @@ All providers implement the same interface (open, save, save as).
 ```
 src/
   components/
-    ui/          reusable component library (AppDialog, IconButton, SegmentedControl, PopoverMenu, ContextMenu, form fields, …)
+    ui/          reusable component library (AppDialog, AppTabs, IconButton, SegmentedControl, TreeList, PopoverMenu, ContextMenu, form fields, …)
     sheet/       page and element renderers
-    dialogs/     feature dialogs
+    dialogs/     feature dialogs (resources/: the tabs of the Resources dialog)
     toolbar/
-  script/        lexer, parser, evaluator, dependency graph, inline controls, displays, completion – pure TypeScript, no Vue
+  script/        lexer, parser, evaluator, dependency graph, inline controls, displays, completion, uses – pure TypeScript, no Vue
   model/         zod schemas, inferred types, defaults, migrations
   persistence/   storage providers
   stores/
@@ -382,10 +419,11 @@ src/
 | Store | Responsibility | Persisted |
 |---|---|---|
 | `sheet` | the document: layout, pages, elements, palette, values; mutations only; serializable | as the sheet file |
-| `script` | evaluation of the sheet: variables, values, errors, dependency graph (derived) | no |
+| `script` | evaluation of the sheet: variables, values, errors, uses of variables, dependency graph (derived) | no |
 | `editor` | mode, zoom, inline-edit state, fill actions (values, sheet name) | mode (`localStorage`) |
 | `design` | selection, move/resize gestures with preview, design actions (add, duplicate, paste, restack, delete) | no |
-| `dialog` | which dialog is open | no |
+| `dialog` | which dialog is open (and which field the element dialog focuses) | no |
+| `resource-paste` | the pending paste dialog: planned entries and the choice per entry | no |
 | `toast` | the toasts shown, with their timers | no |
 | `settings` | user settings (autosave) | `localStorage` |
 | `history` | undo/redo timeline; the actions of `design`, `editor` and `dialog` commit its steps | no |

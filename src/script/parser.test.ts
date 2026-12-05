@@ -176,4 +176,17 @@ describe("parseDeclaration", () => {
     const result = parseDeclaration("amount = 3; 5");
     expect(!result.ok && result.error.code).toBe("unexpectedToken");
   });
+
+  it("lets compound expressions span their parentheses, but not identifiers and literals", () => {
+    const source = "(a + b) * !(c > 1) && (d)";
+    const parsed = parseExpression(source);
+    const spanned = (expression: Expression) => source.slice(expression.span.start, expression.span.end);
+    if (!parsed.ok || parsed.value.kind !== "binary" || parsed.value.left.kind !== "binary" || parsed.value.left.right.kind !== "unary") {
+      throw new Error("Unexpected parse");
+    }
+    expect(spanned(parsed.value)).toBe(source);
+    expect(spanned(parsed.value.left)).toBe("(a + b) * !(c > 1)");
+    expect(spanned(parsed.value.left.right)).toBe("!(c > 1)");
+    expect(spanned(parsed.value.right)).toBe("d");
+  });
 });
