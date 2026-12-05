@@ -10,13 +10,17 @@ export interface FloatingAnchor {
   width?: number;
 }
 
-const props = defineProps<{
-  id: string;
-  items: readonly Item[];
-  activeIndex: number;
-  anchor: FloatingAnchor | undefined;
-  label: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    id: string;
+    items: readonly Item[];
+    activeIndex: number;
+    anchor: FloatingAnchor | undefined;
+    label: string;
+    size?: "sm" | "md" | "lg";
+  }>(),
+  { size: "sm" },
+);
 
 const emit = defineEmits<{
   select: [index: number];
@@ -122,7 +126,8 @@ watch(
     ref="list"
     role="listbox"
     class="floating-listbox"
-    :class="{ 'floating-listbox--open': open }"
+    :class="`floating-listbox--${size}`"
+    :data-overlay="open ? '' : undefined"
     :aria-label="label"
     :style="{
       left: `${position.left}px`,
@@ -187,6 +192,23 @@ watch(
 
   &[aria-selected="true"] {
     background: var(--color-primary-subtle);
+  }
+}
+
+// Sizes: `sm` is compact (the completion list), `md` has rows as high as a dialog control (dropdown fields), `lg` has
+// the app's base text with roomy rows (dropdowns on the sheet, easy to hit with a finger).
+.floating-listbox--md .floating-listbox__item {
+  gap: var(--space-sm);
+  min-height: var(--control-height);
+  padding: 0 var(--space-sm);
+}
+
+.floating-listbox--lg {
+  font-size: var(--font-size-md);
+
+  .floating-listbox__item {
+    min-height: 0;
+    padding: var(--space-xs) var(--space-sm);
   }
 }
 </style>

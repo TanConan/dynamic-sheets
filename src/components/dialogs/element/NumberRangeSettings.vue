@@ -23,32 +23,38 @@ const { errors, message } = useFieldErrors(() => props.element.id);
 
 <template>
   <div class="number-range-settings">
-    <ScriptField v-model="min" :label="t('elementDialog.min')" :error="message(errors.min)" data-field="min" mode="expression" type="number" />
-    <ScriptField v-model="max" :label="t('elementDialog.max')" :error="message(errors.max)" data-field="max" mode="expression" type="number" />
-    <ScriptField v-model="step" :label="t('elementDialog.step')" :error="message(errors.step)" data-field="step" mode="expression" type="number" />
-    <ScriptField
-      v-if="element.display === 'progress'"
-      v-model="segments"
-      :label="t('elementDialog.segments')"
-      :error="message(errors.segments)"
-      data-field="segments"
-      mode="expression"
-      type="number"
-    />
+    <div class="number-range-settings__fields">
+      <ScriptField v-model="min" :label="t('elementDialog.min')" :error="message(errors.min)" data-field="min" mode="expression" type="number" />
+      <ScriptField v-model="max" :label="t('elementDialog.max')" :error="message(errors.max)" data-field="max" mode="expression" type="number" />
+      <ScriptField v-model="step" :label="t('elementDialog.step')" :error="message(errors.step)" data-field="step" mode="expression" type="number" />
+      <ScriptField
+        v-if="element.display === 'progress'"
+        v-model="segments"
+        :label="t('elementDialog.segments')"
+        :error="message(errors.segments)"
+        data-field="segments"
+        mode="expression"
+        type="number"
+      />
+    </div>
+    <p class="number-range-settings__hint">{{ t("elementDialog.rangeHint", { plain: "quantity * 2", wrapped: "${quantity * 2}" }) }}</p>
   </div>
-  <p class="number-range-settings__hint">{{ t("elementDialog.rangeHint", { plain: "quantity * 2", wrapped: "${quantity * 2}" }) }}</p>
   <CheckboxField v-model="stepButtons" :label="t('elementDialog.stepButtons')" variant="switch" />
 </template>
 
 <style lang="scss" scoped>
+// The hint belongs to the range fields together, so it sits closer to them than the next field of the group.
 .number-range-settings {
+  @include flex(column, flex-start, stretch, var(--space-xs));
+}
+
+.number-range-settings__fields {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-sm);
 }
 
 .number-range-settings__hint {
-  margin-top: calc(-1 * var(--space-xs));
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
 }

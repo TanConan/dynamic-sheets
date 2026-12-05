@@ -95,24 +95,18 @@ function locateUse(use: VariableUse | undefined) {
         <component :is="elementIcons[item.element.type]" class="uses-tree__icon" :aria-label="t(`elements.types.${item.element.type}`)" role="img" />
         <HighlightedText class="uses-tree__label" :text="item.label.text" :highlights="item.label.highlights" />
         <span class="uses-tree__count">{{ t("uses.occurrences", { count: item.uses.length }, item.uses.length) }}</span>
-        <IconButton
-          class="uses-tree__locate"
-          :icon="IconLocate"
-          :label="t('uses.show', { element: item.label.text })"
-          size="sm"
-          @click="locateUse(item.uses[0])"
-        />
+        <span class="uses-tree__locate">
+          <IconButton :icon="IconLocate" :label="t('uses.show', { element: item.label.text })" size="sm" @click="locateUse(item.uses[0])" />
+        </span>
+        <button type="button" class="uses-tree__tap" :aria-label="t('uses.show', { element: item.label.text })" @click="locateUse(item.uses[0])" />
       </span>
       <span v-else class="uses-tree__entry">
         <span class="uses-tree__place">{{ item.place }}</span>
         <code class="uses-tree__expression"><HighlightedText :text="item.use.expression" :highlights="item.highlights" /></code>
-        <IconButton
-          class="uses-tree__locate"
-          :icon="IconLocate"
-          :label="t('uses.showOccurrence', { place: item.place })"
-          size="sm"
-          @click="locateUse(item.use)"
-        />
+        <span class="uses-tree__locate">
+          <IconButton :icon="IconLocate" :label="t('uses.showOccurrence', { place: item.place })" size="sm" @click="locateUse(item.use)" />
+        </span>
+        <button type="button" class="uses-tree__tap" :aria-label="t('uses.showOccurrence', { place: item.place })" @click="locateUse(item.use)" />
       </span>
     </template>
   </TreeList>
@@ -131,26 +125,21 @@ function locateUse(use: VariableUse | undefined) {
   min-width: 0;
 }
 
-// Locating is the only action of an entry, so on phones its button covers the whole entry (without its icon) and a
-// tap anywhere on the entry locates it.
-.uses-tree__entry > .uses-tree__locate {
-  position: absolute;
-  inset: 0;
-  width: auto;
-  aspect-ratio: auto;
-
-  :deep(.icon-button__icon) {
-    visibility: hidden;
-  }
+// Locating is the only action of an entry: on phones a button covering the whole entry replaces the locate button,
+// so a tap anywhere on the entry locates it.
+.uses-tree__locate {
+  display: none;
 
   @include respond-to(sm) {
-    position: static;
-    width: var(--control-height-sm);
-    aspect-ratio: 1;
+    display: contents;
+  }
+}
 
-    :deep(.icon-button__icon) {
-      visibility: visible;
-    }
+.uses-tree__tap {
+  @include stretched-button;
+
+  @include respond-to(sm) {
+    display: none;
   }
 }
 

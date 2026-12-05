@@ -70,7 +70,7 @@ onMounted(() => syncOpenState(open.value));
   <dialog
     ref="dialog"
     class="app-dialog"
-    :class="`app-dialog--${size}`"
+    :class="[`app-dialog--${size}`, { 'app-dialog--full-height': search !== undefined || tabs !== undefined }]"
     closedby="any"
     tabindex="-1"
     :aria-labelledby="titleId"
@@ -95,17 +95,19 @@ onMounted(() => syncOpenState(open.value));
     </header>
 
     <div class="app-dialog__body">
-      <AppTabs
-        v-if="tabs !== undefined && tab !== undefined"
-        class="app-dialog__tabs"
-        :model-value="tab"
-        :label="tabsLabel ?? title"
-        :tabs="tabs"
-        @update:model-value="tab = $event"
-      >
-        <slot :tab="tab" />
-      </AppTabs>
-      <slot v-else :tab="tab" />
+      <div class="app-dialog__content" :class="{ 'app-dialog__content--tabbed': tabs !== undefined }">
+        <AppTabs
+          v-if="tabs !== undefined && tab !== undefined"
+          class="app-dialog__tabs"
+          :model-value="tab"
+          :label="tabsLabel ?? title"
+          :tabs="tabs"
+          @update:model-value="tab = $event"
+        >
+          <slot :tab="tab" />
+        </AppTabs>
+        <slot v-else :tab="tab" />
+      </div>
     </div>
 
     <footer v-if="$slots.footer" class="app-dialog__footer">
@@ -122,6 +124,7 @@ onMounted(() => syncOpenState(open.value));
 // the initial focus, so opening it does not highlight the close button.
 .app-dialog {
   --dialog-width: 32rem;
+  --dialog-max-height: 100%;
 
   position: fixed;
   inset: auto 0 0;
@@ -130,7 +133,7 @@ onMounted(() => syncOpenState(open.value));
   align-self: end;
   width: 100%;
   max-width: 100%;
-  max-height: 100%;
+  max-height: var(--dialog-max-height);
   margin: 0;
   overflow: hidden;
   overscroll-behavior: contain;
@@ -186,13 +189,19 @@ onMounted(() => syncOpenState(open.value));
     --dialog-width: 48rem;
   }
 
+  // A dialog whose content changes while it is open – filtered by its search or switched by its tabs – always has its
+  // full height, so it does not jump in size.
+  &--full-height {
+    height: var(--dialog-max-height);
+  }
+
   @include respond-to(sm) {
     position-area: none;
     align-self: auto;
     inset: 0;
     width: calc(100% - 2 * var(--space-xl));
     max-width: var(--dialog-width);
-    max-height: calc(100dvh - 2 * var(--space-xl));
+    --dialog-max-height: calc(100dvh - 2 * var(--space-xl));
     margin: auto;
     border-radius: var(--radius-lg);
     translate: none;
@@ -242,21 +251,23 @@ onMounted(() => syncOpenState(open.value));
 
 // `flex: 1` (a 0% basis) would collapse the body to zero height in Safari, because the dialog has no definite
 // height. An auto basis sizes it to its content; `min-height: 0` lets it shrink and scroll within max-height.
-// Sticky content sticks below the padding; `--sticky-top` moves it up to the body's top edge instead.
+// The body only scrolls; its padding lives on the content inside. Sticky content sticks below the padding of its
+// scroll container, so without padding there `top: 0` is the visible top edge of the body.
 .app-dialog__body {
-  --sticky-top: calc(-1 * var(--space-lg));
-
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--space-lg);
 }
 
-// With `tabs`, the tab bar starts right at the top edge of the body (where it sticks, see AppTabs), so it never moves
-// while the body scrolls.
-.app-dialog__tabs {
-  margin-top: var(--sticky-top);
+// With `tabs` the tab bar comes first, right at the top edge of the body where it sticks, so it never moves while the
+// body scrolls.
+.app-dialog__content {
+  padding: var(--space-lg);
+
+  &--tabbed {
+    padding-top: 0;
+  }
 }
 
 .app-dialog__footer {

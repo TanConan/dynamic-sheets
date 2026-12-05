@@ -41,6 +41,32 @@
   white-space: nowrap;
 }
 
+// Visually hidden on smaller viewports (still read by screen readers), shown from `$breakpoint` on – e.g. a label
+// next to an icon that only fits on larger screens. The text stays on one line.
+@mixin visually-hidden-below($breakpoint) {
+  @include visually-hidden;
+
+  @include respond-to($breakpoint) {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+}
+
+// A button that covers its nearest positioned ancestor, so a tap anywhere on that area presses it (a whole table row
+// or list entry). Controls that must stay usable on top of it get `position: relative` and a `z-index`.
+@mixin stretched-button {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+
+  &:focus-visible {
+    @include focus-ring(-2px);
+  }
+}
+
 // The app's focus ring; the offset moves it inside (negative) or away from the element.
 @mixin focus-ring($offset: 2px) {
   outline: 2px solid var(--color-focus-ring);
@@ -123,10 +149,18 @@
   box-shadow: var(--shadow-lg);
 }
 
-// Shared look of popover based menus, including the open/close animation.
+// Shared look of popover based menus, including the open/close animation. A popover inherits the text styles of where
+// it sits in the DOM (e.g. a bold, monospace table cell); menus always use the app's text style.
 @mixin popover-surface {
   @include floating-surface;
   margin: 0;
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-md);
+  font-style: normal;
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-base);
+  text-align: start;
+  white-space: normal;
   inset: auto;
   min-width: 12rem;
   max-width: min(20rem, calc(100vw - 2 * var(--space-md)));

@@ -53,7 +53,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="element-problems-panel" :style="{ gridArea: gridAreaOf(rect) }" data-sheet-overlay>
+  <div class="element-problems-panel" :style="{ gridArea: gridAreaOf(rect) }" data-overlay>
     <section
       :id="problemsId(element.id)"
       ref="panel"

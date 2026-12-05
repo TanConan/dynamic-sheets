@@ -194,6 +194,7 @@ useTap(
     <FloatingListbox
       :id="listId"
       class="listbox-select__list"
+      :size="variant === 'field' ? 'md' : 'lg'"
       :items="open ? items : []"
       :active-index="activeIndex"
       :anchor="anchor"
@@ -280,12 +281,6 @@ useTap(
   .listbox-select__option--current {
     font-weight: var(--font-weight-semibold);
   }
-
-  :deep(.floating-listbox__item) {
-    gap: var(--space-sm);
-    min-height: var(--control-height);
-    padding: 0 var(--space-sm);
-  }
 }
 
 // Sheet elements: the parent draws the frame (and the focus ring around it); the list shows every value and marks the
@@ -305,16 +300,7 @@ useTap(
     font-size: 0.7em;
   }
 
-  :deep(.floating-listbox) {
-    font-size: var(--font-size-md);
-  }
-
-  :deep(.floating-listbox__item) {
-    min-height: 0;
-    padding: var(--space-xs) var(--space-sm);
-  }
-
-  :deep(.floating-listbox__item:has(.listbox-select__option--current)) {
+  .listbox-select__option--current {
     color: var(--color-primary);
   }
 }

@@ -14,7 +14,7 @@ import { useSheetStore } from "@/stores/sheet-store";
 const DRAG_THRESHOLD = 4;
 const DOUBLE_TAP_DELAY = 350;
 const DOUBLE_TAP_DISTANCE = 30;
-const IGNORED_TARGETS = "button, [popover], [data-sheet-overlay]";
+const IGNORED_TARGETS = "button, [popover], [data-overlay]";
 
 type Press =
   | {

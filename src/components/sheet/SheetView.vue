@@ -71,7 +71,7 @@ const sheetStyle = computed(() => {
 </script>
 
 <template>
-  <main ref="viewport" class="sheet-view" :class="[`sheet-view--${editor.mode}`, { 'sheet-view--pinching': pinching }]" :style="sheetStyle" data-sheet-viewport>
+  <main ref="viewport" class="sheet-view" :class="{ 'sheet-view--pinching': pinching }" :style="sheetStyle" data-sheet-viewport>
     <div ref="pages" class="sheet-view__pages">
       <SheetPage v-for="(page, index) in sheetStore.pages" :key="page.id" :page="page" :number="index + 1" />
     </div>
@@ -121,28 +121,6 @@ const sheetStyle = computed(() => {
   z-index: 1;
   border: 1px solid var(--color-primary);
   background: color-mix(in oklch, var(--color-primary) 12%, transparent);
-  pointer-events: none;
-}
-
-// Design mode is marked by a construction-tape frame around every page. The mask cuts out the page area,
-// so the tape is only painted outside the page and never covers its content or changes the layout.
-.sheet-view--design :deep(.sheet-page__paper)::before {
-  --tape-width: 3mm;
-  --tape-stripe: 2.5mm;
-
-  content: "";
-  position: absolute;
-  inset: calc(-1 * var(--tape-width));
-  padding: var(--tape-width);
-  border-radius: calc(var(--page-radius) + var(--tape-width));
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--color-caution) 0 var(--tape-stripe),
-    var(--color-caution-contrast) var(--tape-stripe) calc(2 * var(--tape-stripe))
-  );
-  mask:
-    linear-gradient(#000 0 0) content-box exclude,
-    linear-gradient(#000 0 0);
   pointer-events: none;
 }
 </style>

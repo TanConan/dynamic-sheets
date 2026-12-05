@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { Component } from "vue";
 
-import type { ButtonVariant } from "@/components/ui/types";
+import type { ButtonVariant, Tone } from "@/components/ui/types";
 
 withDefaults(
   defineProps<{
@@ -11,8 +11,9 @@ withDefaults(
     size?: "sm" | "md";
     pressed?: boolean;
     type?: "button" | "submit" | "reset";
+    tone?: Tone;
   }>(),
-  { variant: "ghost", size: "md", pressed: undefined, type: "button" },
+  { variant: "ghost", size: "md", pressed: undefined, type: "button", tone: "neutral" },
 );
 </script>
 
@@ -20,7 +21,7 @@ withDefaults(
   <button
     :type="type"
     class="icon-button"
-    :class="[`icon-button--${variant}`, `icon-button--${size}`]"
+    :class="[`icon-button--${variant}`, `icon-button--${size}`, `icon-button--tone-${tone}`]"
     :aria-label="label"
     :title="label"
     :aria-pressed="pressed"
@@ -98,5 +99,12 @@ withDefaults(
 
 .icon-button__icon {
   @include icon-size;
+}
+
+// A tone colors the icon, e.g. to confirm an action (success) or report that it failed (danger).
+@each $tone in primary, success, warning, danger {
+  .icon-button--tone-#{$tone} .icon-button__icon {
+    color: var(--color-#{$tone});
+  }
 }
 </style>

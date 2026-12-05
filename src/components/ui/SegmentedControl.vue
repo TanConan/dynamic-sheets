@@ -155,15 +155,7 @@ watch(
 
 @each $breakpoint, $width in $breakpoints {
   .segmented-control--labels-from-#{$breakpoint} .segmented-control__text--responsive {
-    @include visually-hidden;
-
-    @include respond-to($breakpoint) {
-      position: static;
-      width: auto;
-      height: auto;
-      overflow: visible;
-      clip-path: none;
-    }
+    @include visually-hidden-below($breakpoint);
   }
 }
 </style>

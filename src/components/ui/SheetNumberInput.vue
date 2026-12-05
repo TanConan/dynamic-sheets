@@ -23,8 +23,10 @@ const props = withDefaults(
     segments?: number;
     orientation?: Orientation;
     label?: string;
+    layout: "fill" | "inline";
+    barWidth?: number;
   }>(),
-  { display: "dropdown", segments: 0, orientation: "horizontal", label: undefined },
+  { display: "dropdown", segments: 0, orientation: "horizontal", label: undefined, barWidth: undefined },
 );
 
 const emit = defineEmits<{
@@ -45,10 +47,15 @@ const listOptions = computed(() => options.value?.map((option) => ({ value: Stri
 const vertical = computed(() => props.display === "progress" && props.orientation === "vertical");
 const decreaseLabel = computed(() => (props.label === undefined ? t("sheet.decrease") : t("sheet.decreaseNamed", { name: props.label })));
 const increaseLabel = computed(() => (props.label === undefined ? t("sheet.increase") : t("sheet.increaseNamed", { name: props.label })));
+const style = computed(() => [rootStyle.value, props.barWidth === undefined ? {} : { "--sheet-number-input-bar-width": `${props.barWidth}em` }]);
 </script>
 
 <template>
-  <span class="sheet-number-input" :class="[`sheet-number-input--${display}`, { 'sheet-number-input--vertical': vertical }, rootClass]" :style="rootStyle">
+  <span
+    class="sheet-number-input"
+    :class="[`sheet-number-input--${display}`, `sheet-number-input--${layout}`, { 'sheet-number-input--vertical': vertical }, rootClass]"
+    :style="style"
+  >
     <button v-if="buttons" type="button" class="sheet-number-input__step" :aria-label="decreaseLabel" :disabled="value <= range.min" @click="step(-1)">
       <IconMinus aria-hidden="true" />
     </button>
@@ -98,8 +105,8 @@ const increaseLabel = computed(() => (props.label === undefined ? t("sheet.incre
 <style lang="scss" scoped>
 // The number control of the sheet – used by number elements and inline numbers in textareas: the optional −/+ buttons
 // around the value, with the focus ring around all of it. As a dropdown, one frame surrounds the buttons and the value;
-// as a progress bar only the bar has a frame. The parent sets its size; the size of the buttons along the control
-// comes from `--sheet-number-input-step-size`. A vertical bar has + above and − below it.
+// as a progress bar only the bar has a frame. A vertical bar has + above and − below it.
+// `layout` says where it lives: `fill` takes the size of its parent (a number element), `inline` sits in running text.
 .sheet-number-input {
   @include sheet-control-frame;
   display: inline-flex;
@@ -116,6 +123,56 @@ const increaseLabel = computed(() => (props.label === undefined ? t("sheet.incre
 
 .sheet-number-input--vertical {
   flex-direction: column-reverse;
+}
+
+// Filling its parent, the control is the container its buttons are sized by: at most square, never more than 30 % of
+// the length each. Too short for buttons, only the value remains.
+.sheet-number-input--fill {
+  --sheet-number-input-step-size: min(100cqh, 30cqw);
+
+  display: flex;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+
+  &.sheet-number-input--vertical {
+    --sheet-number-input-step-size: min(100cqw, 30cqh);
+  }
+}
+
+@container (width < 4em) {
+  .sheet-number-input--fill:not(.sheet-number-input--vertical) .sheet-number-input__step {
+    display: none;
+  }
+}
+
+@container (height < 4em) {
+  .sheet-number-input--fill.sheet-number-input--vertical .sheet-number-input__step {
+    display: none;
+  }
+}
+
+// Inline, the value gives the control its baseline and the −/+ buttons stretch to its height. A progress bar has no
+// text: it is `barWidth` em wide, as high as capital letters and sits on the baseline. Its −/+ buttons get their
+// baseline and their height of one line from an invisible character, like the value of a number gives them.
+.sheet-number-input--inline {
+  :is(.sheet-number-input__select, .sheet-number-input__input) {
+    align-self: baseline;
+  }
+
+  &.sheet-number-input--progress {
+    align-items: baseline;
+
+    .sheet-number-input__bar {
+      flex: none;
+      width: var(--sheet-number-input-bar-width);
+      height: 1cap;
+    }
+
+    .sheet-number-input__step::before {
+      content: "\200b";
+    }
+  }
 }
 
 .sheet-number-input__bar {

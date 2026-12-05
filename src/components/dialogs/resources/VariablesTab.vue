@@ -123,15 +123,16 @@ function usesId(name: string) {
             </td>
             <td class="variables-tab__uses">
               <DisclosureButton
-                v-if="row.uses.length > 0"
                 class="variables-tab__uses-toggle"
                 :expanded="expanded.has(row.name)"
+                :disabled="row.uses.length === 0"
                 :text="String(row.uses.length)"
-                :label="t('variablesTab.showUses', { name: row.name, count: row.uses.length }, row.uses.length)"
-                :controls="usesId(row.name)"
+                :label="
+                  row.uses.length === 0 ? t('variablesTab.noUses') : t('variablesTab.showUses', { name: row.name, count: row.uses.length }, row.uses.length)
+                "
+                :controls="row.uses.length === 0 ? undefined : usesId(row.name)"
                 @update:expanded="setExpanded(row.name, $event)"
               />
-              <span v-else class="variables-tab__no-uses" :aria-label="t('variablesTab.noUses')">0</span>
             </td>
           </tr>
           <tr v-if="expanded.has(row.name)" :id="usesId(row.name)" class="variables-tab__uses-row">
@@ -179,7 +180,7 @@ function usesId(name: string) {
   thead th {
     position: sticky;
     z-index: 2;
-    top: calc(var(--sticky-top, 0px) + var(--app-tabs-height, 0px));
+    top: var(--app-tabs-height, 0px);
     border-bottom: none;
     background: var(--color-surface);
     box-shadow: inset 0 -1px var(--color-border);
@@ -203,19 +204,13 @@ function usesId(name: string) {
 
 // The menu button covers the whole row on phones; from `sm` on the row shows its actions as buttons instead.
 .variables-tab__row-menu {
-  position: absolute;
-  inset: 0;
-
-  &:focus-visible {
-    @include focus-ring(-2px);
-  }
+  @include stretched-button;
 
   @include respond-to(sm) {
     display: none;
   }
 }
 
-// The row menu lives in the name cell, so the cell keeps the regular font and only the name is set in code.
 .variables-tab__name {
   font-weight: var(--font-weight-regular);
 }
@@ -256,14 +251,9 @@ function usesId(name: string) {
 }
 
 .variables-tab__source-text {
-  @include visually-hidden;
+  @include visually-hidden-below(sm);
 
   @include respond-to(sm) {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
     margin-inline-end: auto;
   }
 }
@@ -276,8 +266,8 @@ function usesId(name: string) {
   }
 }
 
-// The uses toggle stays usable on phones, above the row's menu button.
-.variables-tab__uses-toggle {
+// The uses toggle stays usable on phones, above the row's menu button (a disabled one lets the tap through to it).
+.variables-tab__uses-toggle:not(:disabled) {
   position: relative;
   z-index: 1;
 }
@@ -287,16 +277,6 @@ function usesId(name: string) {
   width: 1%;
   text-align: end;
   white-space: nowrap;
-}
-
-// A count without uses takes the place of the toggle's number, so all counts line up.
-.variables-tab__no-uses {
-  display: inline-flex;
-  align-items: center;
-  height: var(--control-height-sm);
-  padding-inline: var(--space-xs) calc(var(--space-2xs) * 2 + var(--icon-size-sm));
-  color: var(--color-text-muted);
-  font-variant-numeric: tabular-nums;
 }
 
 // The uses of a variable unfold below its row, slightly tinted so they read as part of it. Their one-line entries

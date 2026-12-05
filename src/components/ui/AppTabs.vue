@@ -62,9 +62,8 @@ function handleKeydown(event: KeyboardEvent) {
 </template>
 
 <style lang="scss" scoped>
-// The tab bar sticks to the top of the scrolling container (at `--sticky-top`, see AppDialog), so the tabs never
-// scroll away. Its height is exposed as `--app-tabs-height`, so sticky content of a panel (table headers) can stick
-// right below it.
+// The tab bar sticks to the top of the scrolling container, so the tabs never scroll away. Its height is exposed as
+// `--app-tabs-height`, so sticky content of a panel (table headers) can stick right below it.
 .app-tabs {
   --app-tabs-height: calc(var(--control-height) + 1px);
 
@@ -76,7 +75,7 @@ function handleKeydown(event: KeyboardEvent) {
   @include flex(row, flex-start, stretch, var(--space-2xs));
   position: sticky;
   z-index: 2;
-  top: var(--sticky-top, 0px);
+  top: 0;
   height: var(--app-tabs-height);
   overflow-x: auto;
   background: var(--color-surface);

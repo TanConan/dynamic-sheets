@@ -5,6 +5,7 @@ defineProps<{
   label: string;
   text?: string;
   controls?: string;
+  disabled?: boolean;
 }>();
 
 const expanded = defineModel<boolean>("expanded", { required: true });
@@ -19,6 +20,7 @@ const expanded = defineModel<boolean>("expanded", { required: true });
     :aria-controls="controls"
     :aria-label="label"
     :title="label"
+    :disabled="disabled"
     @click="expanded = !expanded"
   >
     <span v-if="text !== undefined" class="disclosure-button__text" aria-hidden="true">{{ text }}</span>
@@ -46,7 +48,7 @@ const expanded = defineModel<boolean>("expanded", { required: true });
     padding-inline: var(--space-xs) var(--space-2xs);
   }
 
-  &:hover {
+  &:hover:not(:disabled) {
     background: var(--color-surface-hover);
     color: var(--color-text);
   }
@@ -56,9 +58,14 @@ const expanded = defineModel<boolean>("expanded", { required: true });
   }
 }
 
+// A disabled toggle (nothing to unfold) keeps the room of its chevron, so its text lines up with the others.
 .disclosure-button__icon {
   @include icon-size(var(--icon-size-sm));
   transition: rotate var(--duration-fast) var(--easing-standard);
+
+  :disabled > & {
+    visibility: hidden;
+  }
 
   [aria-expanded="true"] > & {
     rotate: 90deg;

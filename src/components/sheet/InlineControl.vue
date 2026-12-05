@@ -47,10 +47,11 @@ function choose(key: string) {
 
   <SheetNumberInput
     v-else-if="control.kind === 'number'"
-    class="inline-control inline-control--number"
+    class="inline-control"
     :class="{ 'inline-control--bar': control.display === 'progress' }"
-    :style="{ '--inline-bar-width': `${control.width}em` }"
     data-control
+    layout="inline"
+    :bar-width="control.width"
     :value="control.value"
     :range="control.range"
     :buttons="control.buttons"
@@ -95,26 +96,9 @@ function choose(key: string) {
   vertical-align: calc((1cap - var(--sheet-checkbox-size)) / 2);
 }
 
-// The value gives the control its baseline; the −/+ buttons stretch to its height.
-.inline-control--number :deep(:is(.sheet-number-input__select, .sheet-number-input__input)) {
-  align-self: baseline;
-}
-
-// A progress bar has no text: it is as high as capital letters and sits on the baseline. Its −/+ buttons get their
-// baseline and their height of one line from an invisible character, like the value of a number gives them.
+// A number lines up with the text by itself (`layout="inline"` of SheetNumberInput); a bar keeps a little distance.
 .inline-control--bar {
-  align-items: baseline;
   margin: 0 0.1em;
-
-  :deep(.sheet-number-input__bar) {
-    flex: none;
-    width: var(--inline-bar-width);
-    height: 1cap;
-  }
-
-  :deep(.sheet-number-input__step::before) {
-    content: "\200b";
-  }
 }
 
 .inline-control--dropdown {

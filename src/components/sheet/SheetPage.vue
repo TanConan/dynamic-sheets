@@ -64,7 +64,7 @@ const gridStyle = computed(() => ({
   <section class="sheet-page" :aria-labelledby="showsName ? nameId : undefined" :aria-label="showsName ? undefined : page.name || fallbackName">
     <h2 v-if="showsName" :id="nameId" class="sheet-page__name">{{ page.name }}</h2>
     <div class="sheet-page__frame">
-      <div class="sheet-page__paper">
+      <div class="sheet-page__paper" :class="{ 'sheet-page__paper--design': editor.mode === 'design' }">
         <div
           class="sheet-page__grid"
           :class="{ 'sheet-page__grid--spotlight': spotlight !== undefined }"
@@ -151,9 +151,10 @@ const gridStyle = computed(() => ({
 }
 
 // Each page is its own stacking context (the scale transform), so later pages paint above earlier ones. While a page
-// shows an overlay (an open dropdown or completion list, the problems panel), it is raised above the other pages, so
-// the overlay is never covered by the next page. The app header stays on top: the sheet viewport clips its content.
-.sheet-page__paper:has(.floating-listbox--open, .element-problems-panel) {
+// shows an overlay (anything marked `data-overlay`: an open dropdown or completion list, the problems panel), it is
+// raised above the other pages, so the overlay is never covered by the next page. The app header stays on top: the
+// sheet viewport clips its content.
+.sheet-page__paper:has([data-overlay]) {
   z-index: 1;
 }
 
@@ -192,5 +193,27 @@ const gridStyle = computed(() => ({
     opacity: 1;
     transition-duration: var(--duration-fast);
   }
+}
+
+// Design mode is marked by a construction-tape frame around every page. The mask cuts out the page area,
+// so the tape is only painted outside the page and never covers its content or changes the layout.
+.sheet-page__paper--design::before {
+  --tape-width: 3mm;
+  --tape-stripe: 2.5mm;
+
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--tape-width));
+  padding: var(--tape-width);
+  border-radius: calc(var(--page-radius) + var(--tape-width));
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--color-caution) 0 var(--tape-stripe),
+    var(--color-caution-contrast) var(--tape-stripe) calc(2 * var(--tape-stripe))
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
 }
 </style>

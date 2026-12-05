@@ -71,7 +71,7 @@ async function pasteFromClipboard() {
             :icon="copied ? IconCheck : IconCopy"
             :label="copied ? t('common.copied') : t('common.copy')"
             size="sm"
-            :class="{ 'color-field__action--success': copied }"
+            :tone="copied ? 'success' : 'neutral'"
             @click="copy(model.toUpperCase())"
           />
           <IconButton
@@ -79,7 +79,7 @@ async function pasteFromClipboard() {
             :icon="pasteFailed ? IconX : IconClipboardPaste"
             :label="pasteLabel"
             size="sm"
-            :class="{ 'color-field__action--failure': pasteFailed }"
+            :tone="pasteFailed ? 'danger' : 'neutral'"
             @click="pasteFromClipboard"
           />
         </span>
@@ -119,13 +119,5 @@ async function pasteFromClipboard() {
 
 .color-field__actions {
   @include flex(row, flex-start, center, var(--space-2xs));
-}
-
-.color-field__action--success :deep(.icon-button__icon) {
-  color: var(--color-success);
-}
-
-.color-field__action--failure :deep(.icon-button__icon) {
-  color: var(--color-danger);
 }
 </style>
