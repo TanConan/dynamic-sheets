@@ -8,14 +8,14 @@ Each section lists what is **decided** and what is still **open**.
 
 The Resources dialog with its Variables tab, the uses of variables and the paste dialog exist (spec 6.9). The other tabs are there as placeholders ("Not yet implemented"); later phases fill them:
 
-| Tab           | Content                                               | Section |
-| ------------- | ----------------------------------------------------- | ------- |
-| **Functions** | procedures run by buttons                             | 12      |
-| **Icons**     | the built-in icon set, read-only                      | 4       |
-| **Images**    | images embedded in the sheet                          | 5       |
-| **Colors**    | named colors, including the former palette            | 3       |
-| **Tables**    | value tables for lookups                              | 7       |
-| **Groups**    | named groups of elements with a visibility condition  | 10      |
+| Tab           | Content                                              | Section |
+| ------------- | ---------------------------------------------------- | ------- |
+| **Functions** | procedures run by buttons                            | 12      |
+| **Icons**     | the built-in icon set, read-only                     | 4       |
+| **Images**    | images embedded in the sheet                         | 5       |
+| **Colors**    | named colors, including the former palette           | 3       |
+| **Tables**    | value tables for lookups                             | 7       |
+| **Groups**    | named groups of elements with a visibility condition | 10      |
 
 Decided for every new tab:
 
@@ -27,15 +27,13 @@ Decided for every new tab:
 - Images are images only – the sheet does not store arbitrary files.
 - The settings are not part of the resources: they keep their own toolbar button (section 11).
 - A tab whose resources can be pasted registers a `ResourceKind` in `RESOURCE_KINDS` (spec 6.9.3) and, where it has one, a preview component in `resourceTabInfo`. Collecting the resources referenced by copied elements and renaming `#tab.key` references in pasted elements come with the reference syntax (section 2).
-- **Undo toast for resources:** when undo restores a step that created, changed or removed a resource, an info toast says so (spec 6.8) – such a change is usually invisible on the sheet, so without it the user would think undo did nothing and keep pressing it. Built with the first editable resources (Phase 11, colors).
-
-Open (to settle before Phase 11):
-
-- Redo too, or only undo?
-- What the toast names: just "Undone: a change in the resources", or the tab and key ("Undone: color `red` changed"), and how several resources in one step are summarized.
-- Always when a step touched resources, or only when nothing visible on the sheet changed with it?
-- Does the toast offer to open the Resources dialog at that tab (toasts have no actions yet)?
-- Undo steps inside the Resources dialog: renaming a variable already commits a step of its own (spec 6.9.1). Once a tab can edit resources, a rename would sweep the session's earlier uncommitted edits into its step. Should every resource edit in the dialog be a step of its own too, or should the rename commit only its own change?
+- **Undo toast for resources** (built in Phase 11, with colors): when undo or redo restores a step that touched a stored resource, a toast says so (spec 6.8) – such a change is often invisible on the sheet, so without it the user would think undo did nothing and keep pressing it.
+  - Shown for **undo and redo**, whenever the step touched a resource – even when the sheet visibly changed too (a theme color).
+  - The text says what undo or redo **does** to the resource, with tab and key, and the tone follows it: brought back (undo of a remove, redo of an add) – "Color red restored", `success`; made to disappear (undo of an add, redo of a remove) – "Color red removed", `warning`; otherwise "Color red changed back" (undo) or "Color red changed again" (redo), `neutral`. Several resources in one step are counted ("3 colors restored", "Changes to 3 colors undone"); several tabs are listed ("Changes to 2 colors and 1 table undone").
+  - **Variable renames** get the toast too, although variables are not stored resources: "Variable hp renamed back to health" (undo), "Variable health renamed to hp again" (redo). Show opens the Variables tab and highlights the variable's row.
+  - **Show:** `AppToast` gets a generic optional action (label and callback). The resource toast uses it to open the Resources dialog at the tab; when exactly one resource is affected and it still exists, its row is scrolled into view and pulses briefly (like locate on the sheet).
+- **Undo steps in the Resources dialog:** every confirmed change is applied at once as an undo step of its own – saving an edit dialog, adding, removing or moving a resource, renaming a variable. Nothing in the Resources dialog is ever left uncommitted, so closing it never asks "Discard changes?".
+- **Reordering** uses `ReorderHandle` (`src/components/ui`), shared by every list that can be reordered (resources, the pages in the sheet settings): with a coarse primary pointer (`@media (pointer: coarse)`, phones and tablets without a trackpad) it is a drag handle, otherwise Move up and Move down buttons. The drag starts as soon as the finger moves on the handle (the handle takes no scroll gestures); the row follows the finger, the other rows slide aside to show the gap, and the list scrolls when the finger nears its top or bottom edge. Lifting the finger drops the row. The handle is a focusable button: Arrow Up and Arrow Down move the row by one, and the move is announced.
 
 ## 2. Resource references
 
@@ -73,18 +71,20 @@ The sheet's colors live in the **Colors** tab. They replace the palette of the s
 
 Decided:
 
-- A color has a **key**, a **light value** and a **dark value**. The dark value is derived from the light one (relative color syntax, `oklch(from …)`) and can be overridden.
-- Many **standard colors** are predefined (red, orange, yellow, green, blue, purple, …); they have the same value in light and dark.
-- The **palette becomes part of it**: `primary`, `accent`, `paper`, `ink` and `border` are ordinary colors that the app uses for the sheet's theme. They cannot be removed.
-- `color` is a **value type** in expressions, written as a reference (`#color.red`), so colors can be dynamic: `color: hp < max_hp / 2 ? #color.red : #color.ink`.
-- The old `layout.palette` is replaced; no migration before 1.0.0 (see CLAUDE.md).
+- A color has a **key**, a **light value** and a **dark value**. Values are opaque hex colors (`#rrggbb`), edited with `ColorField` as today.
+- **Dark value:** automatic unless overridden. The automatic dark value inverts the lightness in OKLCH (`oklch(from <light> calc(1 - l) c h)`: chroma and hue stay), computed in CSS and not stored. White paper becomes black, dark ink becomes light, mid colors barely change. A stored dark value overrides it.
+- **Theme colors:** `primary`, `accent`, `paper`, `ink` and `border` are ordinary colors that the app uses for the sheet's theme. Their keys are fixed – they cannot be renamed or removed, only their values edited – and the tab marks them as theme colors. Their dark values are automatic by default.
+- **Standard colors** are seeded into every new sheet as ordinary colors: editable, renamable, removable, like any color the author adds. One mid shade per hue, each with a stored dark value equal to its light value (they read well on both papers), so they look the same in dark mode: `red` #ef4444, `orange` #f97316, `amber` #f59e0b, `yellow` #eab308, `lime` #84cc16, `green` #22c55e, `teal` #14b8a6, `cyan` #06b6d4, `blue` #3b82f6, `indigo` #6366f1, `purple` #a855f7, `pink` #ec4899, `brown` #92400e, `gray` #6b7280, `black` #000000, `white` #ffffff.
+- `color` is a **value type** in expressions, written as a reference (`#color.red`), so colors can be dynamic: `color: hp < max_hp / 2 ? #color.red : #color.ink` (Phase 12).
+- **Colors tab:** one row per color with its light and dark swatch, key and hex value; theme colors carry a "Theme" mark. The search matches the key only (fuzzy, like variables).
+  - **Order:** the theme colors are pinned at the top in their fixed order and have no handle. All other colors keep their stored order (standard colors in hue order, new ones appended) and can be reordered with `ReorderHandle` (section 1); a move is one undo step.
+  - **Editing:** tapping or clicking a row opens a small **Edit color** dialog (like Rename variable): key (an identifier, unique among the colors; read-only for theme colors), light value, dark value (an "Automatic" switch; turned off, a `ColorField` for the override), and **Remove** (danger, not for theme colors). Its own swatches preview the color in light and dark; the sheet is not previewed live. **Save** applies everything as one undo step, **Cancel** changes nothing. Removing asks nothing – undo brings it back; nothing can use a color before references exist (Phase 12 lists the uses first, section 1).
+  - **Adding:** an "Add color" button below the list opens the same dialog with the first free key (`color`, `color_2`, …) and a neutral gray; **Add** appends the color, Cancel adds nothing.
+- The **palette section leaves the sheet settings** entirely; colors are edited only in the Colors tab.
+- **File:** the colors are stored as an ordered list `resources.colors: [{ key, light, dark? }]` at the top level of the sheet (the place where later tabs store their resources too). Keys are unique; the five theme colors must be present (anywhere in the list – the tab pins them at the top). The old `layout.palette` is replaced; no migration before 1.0.0 (see CLAUDE.md).
+- **Pasting:** colors register their `ResourceKind` (section 1) with a swatch preview now, so the paste dialog knows them; it only starts to list colors when copied elements can reference them (Phase 12).
 - The undo toast for resources (section 1) is built in this phase, with colors as its first resources.
-
-Open:
-
-- The list of standard colors and their values; can the standard colors be changed or removed?
-- Whether a dark value is still derived automatically when the light value is a standard color.
-- Contrast warnings when text and background colors are too close.
+- **Contrast warnings** are postponed to text markup (section 6) and element styling (section 19), where text and background colors actually meet.
 
 ## 4. Icons
 
@@ -144,6 +144,7 @@ Open:
 - Exact option names (`bold`, `italic`, `color`, `marker`, `tag`) and how they combine.
 - What markup becomes where a template is reduced to plain text.
 - Whether markup of plain text without an expression needs a shorter form than `${"text"; bold}`.
+- Contrast warnings (postponed from section 3) when a text color and a marker or tag color, or the paper, are too close – in light and dark.
 
 ## 7. Tables
 
@@ -385,3 +386,4 @@ Open:
 - Defaults per element type, and whether input elements keep their own frame (`sheet-control-frame`) or it becomes a style.
 - Multiple selection: changing a style for all selected elements at once.
 - Does this make the box element of section 18 redundant (a text element with a border and no content)?
+- Contrast warnings (postponed from section 3) when an element's text color and background are too close – in light and dark.
