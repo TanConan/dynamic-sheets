@@ -22,6 +22,7 @@
     "@vueuse/components": "^15.1.0",
     "@vueuse/core": "^15.1.0",
     "@vueuse/integrations": "^15.1.0",
+    "fuzzysort": "^4.0.2",
     "idb-keyval": "^6.3.0",
     "pinia": "^4.1.0",
     "pinia-plugin-persistedstate": "^4.7.1",

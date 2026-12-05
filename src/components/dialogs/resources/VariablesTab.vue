@@ -6,17 +6,23 @@ import RenameVariableDialog from "@/components/dialogs/resources/RenameVariableD
 import UsesTree from "@/components/dialogs/resources/UsesTree.vue";
 import { elementIcons } from "@/components/sheet/element-icons";
 import DisclosureButton from "@/components/ui/DisclosureButton.vue";
+import HighlightedText from "@/components/ui/HighlightedText.vue";
 import IconButton from "@/components/ui/IconButton.vue";
 import MenuItem from "@/components/ui/MenuItem.vue";
 import PopoverMenu from "@/components/ui/PopoverMenu.vue";
 import { useLocate, type LocateTarget } from "@/composables/use-locate";
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
+import { fuzzySearch } from "@/model/fuzzy-search";
 import { formatValue } from "@/script";
 import { useScriptStore, type VariableOrigin } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import { useVariableRenameStore } from "@/stores/variable-rename-store";
 import IconLocate from "~icons/lucide/locate";
 import IconPencil from "~icons/lucide/pencil";
+
+const props = defineProps<{
+  query: string;
+}>();
 
 const { t } = useI18n();
 const script = useScriptStore();
@@ -39,6 +45,8 @@ const rows = computed(() =>
     uses: entry.uses,
   })),
 );
+
+const matches = computed(() => fuzzySearch(rows.value, props.query, (row) => row.name));
 
 function sourceLabel(origin: VariableOrigin) {
   const element = sheetStore.findElement(origin.elementId);
@@ -70,6 +78,7 @@ function usesId(name: string) {
 <template>
   <div class="variables-tab">
     <p v-if="rows.length === 0" class="variables-tab__empty">{{ t("variablesTab.empty") }}</p>
+    <p v-else-if="matches.length === 0" class="variables-tab__empty">{{ t("variablesTab.noMatches", { query: query.trim() }) }}</p>
     <table v-else class="variables-tab__table">
       <thead>
         <tr>
@@ -80,10 +89,10 @@ function usesId(name: string) {
         </tr>
       </thead>
       <tbody>
-        <template v-for="row in rows" :key="row.name">
+        <template v-for="{ item: row, highlights } in matches" :key="row.name">
           <tr class="variables-tab__row" :class="{ 'variables-tab__row--expanded': expanded.has(row.name) }">
             <th scope="row" class="variables-tab__name">
-              <span class="variables-tab__name-text" :title="row.name">{{ row.name }}</span>
+              <HighlightedText class="variables-tab__name-text" :title="row.name" :text="row.name" :highlights="highlights" />
               <PopoverMenu>
                 <template #trigger="{ trigger }">
                   <button v-bind="trigger" type="button" class="variables-tab__row-menu" :aria-label="t('variablesTab.actions', { name: row.name })" />
@@ -156,7 +165,11 @@ function usesId(name: string) {
 
   th,
   td {
-    padding: var(--space-2xs) var(--space-xs);
+    padding: var(--space-2xs);
+
+    @include respond-to(sm) {
+      padding-inline: var(--space-xs);
+    }
     border-bottom: 1px solid var(--color-border);
     text-align: start;
     vertical-align: middle;

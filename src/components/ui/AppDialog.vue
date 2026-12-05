@@ -1,8 +1,11 @@
-<script lang="ts" setup>
+<script lang="ts" setup generic="Tab extends string = string">
 import { nextTick, onMounted, useId, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
+import AppTabs from "@/components/ui/AppTabs.vue";
 import IconButton from "@/components/ui/IconButton.vue";
+import SearchField from "@/components/ui/SearchField.vue";
+import type { ChoiceOption } from "@/components/ui/types";
 import IconX from "~icons/lucide/x";
 
 const props = withDefaults(
@@ -10,15 +13,25 @@ const props = withDefaults(
     title: string;
     size?: "sm" | "md" | "lg";
     guarded?: boolean;
+    searchLabel?: string;
+    tabs?: readonly ChoiceOption<Tab>[];
+    tabsLabel?: string;
   }>(),
-  { size: "md", guarded: false },
+  { size: "md", guarded: false, searchLabel: undefined, tabs: undefined, tabsLabel: undefined },
 );
 
 const emit = defineEmits<{
   closeRequest: [];
 }>();
 
+defineSlots<{
+  default(props: { tab: Tab | undefined }): unknown;
+  footer?(): unknown;
+}>();
+
 const open = defineModel<boolean>("open", { required: true });
+const search = defineModel<string>("search");
+const tab = defineModel<Tab>("tab");
 
 const { t } = useI18n();
 const titleId = useId();
@@ -66,6 +79,15 @@ onMounted(() => syncOpenState(open.value));
   >
     <header class="app-dialog__header">
       <h2 :id="titleId" class="app-dialog__title">{{ title }}</h2>
+      <SearchField
+        v-if="search !== undefined"
+        class="app-dialog__search"
+        :model-value="search"
+        find-shortcut
+        :label="searchLabel ?? t('common.search')"
+        :placeholder="t('common.search')"
+        @update:model-value="search = $event"
+      />
       <IconButton v-if="guarded" :icon="IconX" :label="t('common.close')" @click="emit('closeRequest')" />
       <form v-else method="dialog">
         <IconButton :icon="IconX" :label="t('common.close')" type="submit" />
@@ -73,7 +95,17 @@ onMounted(() => syncOpenState(open.value));
     </header>
 
     <div class="app-dialog__body">
-      <slot />
+      <AppTabs
+        v-if="tabs !== undefined && tab !== undefined"
+        class="app-dialog__tabs"
+        :model-value="tab"
+        :label="tabsLabel ?? title"
+        :tabs="tabs"
+        @update:model-value="tab = $event"
+      >
+        <slot :tab="tab" />
+      </AppTabs>
+      <slot v-else :tab="tab" />
     </div>
 
     <footer v-if="$slots.footer" class="app-dialog__footer">
@@ -199,6 +231,15 @@ onMounted(() => syncOpenState(open.value));
   font-weight: var(--font-weight-semibold);
 }
 
+// The search field (with `v-model:search`) sits between the title and the close button. It takes the room the title
+// leaves, at least 6rem; only below that the title is truncated. It sits at the end, next to the close button.
+.app-dialog__search {
+  flex: 1 1 0;
+  min-width: 6rem;
+  max-width: 20rem;
+  margin-inline-start: auto;
+}
+
 // `flex: 1` (a 0% basis) would collapse the body to zero height in Safari, because the dialog has no definite
 // height. An auto basis sizes it to its content; `min-height: 0` lets it shrink and scroll within max-height.
 // Sticky content sticks below the padding; `--sticky-top` moves it up to the body's top edge instead.
@@ -210,6 +251,12 @@ onMounted(() => syncOpenState(open.value));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--space-lg);
+}
+
+// With `tabs`, the tab bar starts right at the top edge of the body (where it sticks, see AppTabs), so it never moves
+// while the body scrolls.
+.app-dialog__tabs {
+  margin-top: var(--sticky-top);
 }
 
 .app-dialog__footer {

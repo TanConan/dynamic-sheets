@@ -313,13 +313,15 @@ The **Resources** dialog is the one place for everything a sheet defines besides
 |---|---|
 | **Variables** | every variable with its current value or error, its source and its uses (6.9.1) |
 
-- A modal dialog like every other (bottom sheet on small viewports). The tab bar is always shown and stays at the top while the dialog scrolls; the dialog remembers the last open tab while the app runs (not saved).
+- A modal dialog like every other (bottom sheet on small viewports). The tab bar is always shown and stays at the top while the dialog scrolls (tabs and search are options of `AppDialog`, see below); the dialog remembers the last open tab while the app runs (not saved).
+- **Search:** a search field in the dialog header, between the title and the close button (`SearchField` in `src/components/ui`). It filters the open tab with a fuzzy search (`fuzzySearch` in `src/model/fuzzy-search.ts`, built on `fuzzysort`): the letters of the term must appear in that order, not necessarily next to each other (`bia` finds `bar_in_ammo`), case is ignored. While a term is set, the best matches come first and the matched letters are highlighted (`HighlightedText`); an empty field shows everything in the tab's usual order. A tab without matches says so. The term is remembered like the tab while the app runs. The field has its own clear button; Escape clears a filled field first and only closes the dialog when it is empty. The dialog does not focus the field on opening (it would raise the keyboard on phones); **Ctrl+F** (⌘F on Apple devices) focuses it and selects its text while the dialog is open and has the focus (`find-shortcut` of `SearchField`). Everywhere else – no dialog open, or another dialog on top – the browser's own find stays. With a mouse or trackpad the empty field shows the shortcut at its end, when it is wide enough.
+- **Dialog options:** search and tabs are generic options of `AppDialog`, so any dialog gets them the same way. `v-model:search` shows the search field in the header (with Ctrl+F; `search-label` names it, "Search" by default); the dialog only holds the term, each dialog filters its own content. `tabs` (with `v-model:tab` and `tabs-label`) wraps the body in `AppTabs`, with the tab bar at the top edge of the body where it sticks, and passes the open tab to the default slot. Without them a dialog looks as before.
 - **Undo:** like the other editing dialogs (6.5, 6.6) – everything changed in it, across all tabs, is one step; "Done" applies, closing with changes asks "Discard changes?", closing without changes simply closes. The exception is renaming a variable (6.9.1), which is a step of its own.
 - **Locate buttons** show an element and close the dialog – there is only ever one dialog open. They switch to the mode that comes closest to the exact place: a place inside a textarea (its content is a value, there is no field for it in the configuration dialog) switches to **fill mode** and opens the textarea editor with the caret right after that place, and the textarea pulses three times (about 3 s); every other place (a name, the text of a text or label, an option label, min/max/step/segments) switches to **design mode**, selects the element, scrolls to it and opens its configuration dialog with that field focused and the caret right after the place.
 
 #### 6.9.1 Variables tab
 
-A table of every variable, sorted by name: name, current value or error, source and number of uses. Its header row stays below the tab bar while the dialog scrolls.
+A table of every variable, sorted by name: name, current value or error, source and number of uses. The search (6.9) matches the name only. Its header row stays below the tab bar while the dialog scrolls.
 
 - **Source:** the type of the source element ("Number", "Declared in Textarea"), on phones only its type icon. Its locate button opens the configuration dialog with the name field focused (in design mode). A variable declared in a textarea opens the textarea editor with the caret right after the declared value (`@{name = value|}`, in fill mode).
 - **Unknown variables:** names that are used but declared nowhere (e.g. a typo) are listed too, with the error "unknown variable", no source and their uses, so broken references can be found.
@@ -403,7 +405,7 @@ All providers implement the same interface (open, save, save as).
 ```
 src/
   components/
-    ui/          reusable component library (AppDialog, AppTabs, IconButton, SegmentedControl, TreeList, PopoverMenu, ContextMenu, form fields, …)
+    ui/          reusable component library (AppDialog, AppTabs, IconButton, SearchField, SegmentedControl, TreeList, PopoverMenu, ContextMenu, form fields, …)
     sheet/       page and element renderers
     dialogs/     feature dialogs (resources/: the tabs of the Resources dialog)
     toolbar/
@@ -434,7 +436,7 @@ src/
 
 ### 9.3 Libraries
 
-Runtime: `vue`, `pinia`, `pinia-plugin-persistedstate`, `@vueuse/core`, `@vueuse/components`, `@vueuse/integrations`, `idb-keyval`, `vue-i18n`, `zod`, `@fontsource-variable/figtree` (the Figtree font, self-hosted; `src/assets/styles/_fonts.scss` loads its Latin subsets).
+Runtime: `vue`, `pinia`, `pinia-plugin-persistedstate`, `@vueuse/core`, `@vueuse/components`, `@vueuse/integrations`, `idb-keyval`, `vue-i18n`, `zod`, `fuzzysort` (fuzzy search, 6.9), `@fontsource-variable/figtree` (the Figtree font, self-hosted; `src/assets/styles/_fonts.scss` loads its Latin subsets).
 Build/dev: `vite`, `unplugin-icons` with `@iconify-json/lucide` and `@iconify-json/logos`, `vitest`, `vite-plugin-qrcode` and `@vitejs/plugin-basic-ssl` (`pnpm dev:phone`: HTTPS dev server with QR code for testing on phones), `vite-plugin-vue-devtools`, plus the existing lint/format tooling.
 
 ### 9.4 Internationalization

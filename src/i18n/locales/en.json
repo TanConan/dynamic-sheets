@@ -8,10 +8,14 @@
     "copied": "Copied",
     "paste": "Paste",
     "cancel": "Cancel",
+    "search": "Search",
     "save": "Save",
     "done": "Done",
     "moveUp": "Move up",
     "moveDown": "Move down"
+  },
+  "searchField": {
+    "clear": "Clear search"
   },
   "colorField": {
     "pasteFailed": "The clipboard does not contain a color"
@@ -161,6 +165,7 @@
   },
   "resourcesDialog": {
     "title": "Resources",
+    "search": "Search resources",
     "tabList": "Resource types",
     "tabs": {
       "variables": "Variables"
@@ -176,6 +181,7 @@
     "showSource": "Show where {name} is declared",
     "showUses": "Show the use of {name} | Show the {count} uses of {name}",
     "noUses": "Not used",
+    "noMatches": "No variable matches \"{query}\".",
     "rename": "Rename {name}",
     "actions": "Actions for {name}",
     "showSourceAction": "Show source",

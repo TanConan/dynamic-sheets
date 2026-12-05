@@ -6,7 +6,6 @@ import { RESOURCE_TABS, resourceTabInfo, type ResourceTab } from "@/components/d
 import VariablesTab from "@/components/dialogs/resources/VariablesTab.vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import AppDialog from "@/components/ui/AppDialog.vue";
-import AppTabs from "@/components/ui/AppTabs.vue";
 import type { ChoiceOption } from "@/components/ui/types";
 import { useDialogOpen } from "@/composables/use-dialog-open";
 import { useDialogStore } from "@/stores/dialog-store";
@@ -16,6 +15,7 @@ const dialogs = useDialogStore();
 
 const open = useDialogOpen("resources");
 const tab = ref<ResourceTab>("variables");
+const query = ref("");
 
 const tabs = computed<ChoiceOption<ResourceTab>[]>(() =>
   RESOURCE_TABS.map((value) => ({ value, label: t(`resourcesDialog.tabs.${value}`), icon: resourceTabInfo[value].icon })),
@@ -23,20 +23,22 @@ const tabs = computed<ChoiceOption<ResourceTab>[]>(() =>
 </script>
 
 <template>
-  <AppDialog v-model:open="open" guarded :title="t('resourcesDialog.title')" size="lg" @close-request="dialogs.requestClose">
-    <AppTabs v-model="tab" class="resources-dialog__tabs" :label="t('resourcesDialog.tabList')" :tabs="tabs">
-      <VariablesTab v-if="tab === 'variables'" />
-    </AppTabs>
+  <AppDialog
+    v-model:open="open"
+    v-model:search="query"
+    v-model:tab="tab"
+    guarded
+    :title="t('resourcesDialog.title')"
+    size="lg"
+    :search-label="t('resourcesDialog.search')"
+    :tabs="tabs"
+    :tabs-label="t('resourcesDialog.tabList')"
+    @close-request="dialogs.requestClose"
+  >
+    <VariablesTab v-if="tab === 'variables'" :query="query" />
 
     <template #footer>
       <AppButton variant="primary" @click="dialogs.done">{{ t("common.done") }}</AppButton>
     </template>
   </AppDialog>
 </template>
-
-<style lang="scss" scoped>
-// The tab bar starts right at the top edge of the dialog body (where it sticks), so it never moves while scrolling.
-.resources-dialog__tabs {
-  margin-top: var(--sticky-top);
-}
-</style>

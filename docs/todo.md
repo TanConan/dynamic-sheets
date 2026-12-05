@@ -22,6 +22,7 @@ Decided for every new tab:
 - **Every resource has a key** – an identifier (`[a-zA-Z_][a-zA-Z0-9_]*`), unique within its tab. The key is how the sheet refers to it (section 2).
 - Renaming a key rewrites every reference to it, like renaming a variable (spec 6.5).
 - Each resource shows where it is used, with the tree and locate buttons of the Variables tab (spec 6.9.2). Removing a resource that is in use lists its uses first.
+- The search in the dialog header filters every tab with `fuzzySearch` (spec 6.9), on its key at least; which other texts a tab matches is settled with the tab.
 - Icons are read-only at first; adding custom icons stays possible later.
 - Images are images only – the sheet does not store arbitrary files.
 - The settings are not part of the resources: they keep their own toolbar button (section 11).
