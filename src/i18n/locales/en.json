@@ -168,8 +168,15 @@
     "search": "Search resources",
     "tabList": "Resource types",
     "tabs": {
-      "variables": "Variables"
-    }
+      "variables": "Variables",
+      "functions": "Functions",
+      "icons": "Icons",
+      "images": "Images",
+      "colors": "Colors",
+      "tables": "Tables",
+      "groups": "Groups"
+    },
+    "notImplemented": "Not yet implemented"
   },
   "variablesTab": {
     "empty": "There are no variables yet. Input elements and declarations in textareas create them.",

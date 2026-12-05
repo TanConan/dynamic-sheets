@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { RESOURCE_TABS, resourceTabInfo, type ResourceTab } from "@/components/dialogs/resources/resource-tabs";
+import PlaceholderTab from "@/components/dialogs/resources/PlaceholderTab.vue";
 import VariablesTab from "@/components/dialogs/resources/VariablesTab.vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import AppDialog from "@/components/ui/AppDialog.vue";
@@ -36,6 +37,7 @@ const tabs = computed<ChoiceOption<ResourceTab>[]>(() =>
     @close-request="dialogs.requestClose"
   >
     <VariablesTab v-if="tab === 'variables'" :query="query" />
+    <PlaceholderTab v-else :icon="resourceTabInfo[tab].icon" />
 
     <template #footer>
       <AppButton variant="primary" @click="dialogs.done">{{ t("common.done") }}</AppButton>

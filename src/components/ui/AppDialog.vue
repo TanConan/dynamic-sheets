@@ -6,6 +6,7 @@ import AppTabs from "@/components/ui/AppTabs.vue";
 import IconButton from "@/components/ui/IconButton.vue";
 import SearchField from "@/components/ui/SearchField.vue";
 import type { ChoiceOption } from "@/components/ui/types";
+import { useDialogLightDismiss } from "@/composables/use-dialog-light-dismiss";
 import IconX from "~icons/lucide/x";
 
 const props = withDefaults(
@@ -57,10 +58,20 @@ function handleCancel(event: Event) {
   }
 }
 
+function dismiss() {
+  if (props.guarded) {
+    emit("closeRequest");
+  } else {
+    dialog.value?.close();
+  }
+}
+
 function handleClose() {
   open.value = false;
   void nextTick(() => syncOpenState(open.value));
 }
+
+useDialogLightDismiss(dialog, dismiss);
 
 watch(open, syncOpenState);
 onMounted(() => syncOpenState(open.value));
@@ -261,13 +272,19 @@ onMounted(() => syncOpenState(open.value));
 }
 
 // With `tabs` the tab bar comes first, right at the top edge of the body where it sticks, so it never moves while the
-// body scrolls.
+// body scrolls. It spans the full width of the body, so tabs that do not fit scroll out at the edge of the dialog;
+// the tabs and the panel get the dialog's padding as `--app-tabs-inset`.
 .app-dialog__content {
   padding: var(--space-lg);
 
   &--tabbed {
-    padding-top: 0;
+    padding-block-start: 0;
+    padding-inline: 0;
   }
+}
+
+.app-dialog__tabs {
+  --app-tabs-inset: var(--space-lg);
 }
 
 .app-dialog__footer {

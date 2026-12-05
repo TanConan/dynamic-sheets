@@ -6,7 +6,7 @@ Each section lists what is **decided** and what is still **open**.
 
 ## 1. Resources tab
 
-The Resources dialog with its Variables tab, the uses of variables and the paste dialog exist (spec 6.9). Later phases add their tabs to it:
+The Resources dialog with its Variables tab, the uses of variables and the paste dialog exist (spec 6.9). The other tabs are there as placeholders ("Not yet implemented"); later phases fill them:
 
 | Tab           | Content                                               | Section |
 | ------------- | ----------------------------------------------------- | ------- |

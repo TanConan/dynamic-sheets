@@ -64,32 +64,37 @@ function handleKeydown(event: KeyboardEvent) {
 <style lang="scss" scoped>
 // The tab bar sticks to the top of the scrolling container, so the tabs never scroll away. Its height is exposed as
 // `--app-tabs-height`, so sticky content of a panel (table headers) can stick right below it.
+// `--app-tabs-inset` (default 0) indents the tabs and the panel from the sides. The bar itself spans the full width:
+// when the tabs do not fit, they scroll sideways and are cut off at its edge, and the last one keeps the inset at the
+// end of the scrolled bar.
 .app-tabs {
   --app-tabs-height: calc(var(--control-height) + 1px);
+  --app-tabs-inset: 0px;
 
   @include flex(column, flex-start, stretch, var(--space-md));
 }
 
-// The tabs scroll sideways when there are more than fit; the selected one is underlined.
+// The bottom line is an inset shadow, so the underline of the selected tab covers it without reaching out of the bar
+// (that would make the bar scrollable up and down). The bar only scrolls sideways, and only when the tabs do not fit.
 .app-tabs__list {
   @include flex(row, flex-start, stretch, var(--space-2xs));
   position: sticky;
   z-index: 2;
   top: 0;
   height: var(--app-tabs-height);
-  overflow-x: auto;
+  padding-inline: var(--app-tabs-inset);
+  overflow: auto hidden;
+  scroll-padding-inline: var(--app-tabs-inset);
   background: var(--color-surface);
+  box-shadow: inset 0 -1px 0 var(--color-border);
   scrollbar-width: none;
-  border-bottom: 1px solid var(--color-border);
 }
 
 .app-tabs__tab {
   @include flex(row, center, center, var(--space-xs));
   flex-shrink: 0;
-  min-height: var(--control-height);
   padding: 0 var(--space-sm);
   border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
@@ -110,6 +115,10 @@ function handleKeydown(event: KeyboardEvent) {
   &:focus-visible {
     @include focus-ring(-2px);
   }
+}
+
+.app-tabs__panel {
+  padding-inline: var(--app-tabs-inset);
 }
 
 .app-tabs__icon {
