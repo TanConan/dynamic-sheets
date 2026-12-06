@@ -5,12 +5,12 @@ import { useI18n } from "vue-i18n";
 import AppButton from "@/components/ui/AppButton.vue";
 import AppDialog from "@/components/ui/AppDialog.vue";
 import TextField from "@/components/ui/TextField.vue";
-import { useVariableNameMessage } from "@/composables/use-variable-name-message";
 import { useOpenModel } from "@/composables/use-open-model";
-import { useVariableRenameStore } from "@/stores/variable-rename-store";
+import { useVariableNameMessage } from "@/composables/use-variable-name-message";
+import { useResourceRenameStore } from "@/stores/resource-rename-store";
 
 const { t } = useI18n();
-const renames = useVariableRenameStore();
+const renames = useResourceRenameStore();
 const nameMessage = useVariableNameMessage();
 const formId = useId();
 
@@ -26,13 +26,13 @@ const error = computed(() => {
 </script>
 
 <template>
-  <AppDialog v-model:open="open" :title="t('renameVariableDialog.title')" size="sm">
+  <AppDialog v-model:open="open" :title="t(`renameDialog.${renames.last.tab}.title`)" size="sm">
     <form :id="formId" @submit.prevent="renames.confirm">
       <TextField
         autofocus
         v-model="renames.name"
-        :label="t('renameVariableDialog.name')"
-        :hint="t('renameVariableDialog.hint', { name: renames.lastRenamed })"
+        :label="t('renameDialog.name')"
+        :hint="t(`renameDialog.${renames.last.tab}.hint`, { name: renames.last.from })"
         :error="error"
         code
       />
@@ -40,7 +40,7 @@ const error = computed(() => {
     <template #footer>
       <AppButton @click="renames.cancel">{{ t("common.cancel") }}</AppButton>
       <AppButton variant="primary" type="submit" :form="formId" :disabled="renames.problem !== undefined">
-        {{ t("renameVariableDialog.rename") }}
+        {{ t("renameDialog.rename") }}
       </AppButton>
     </template>
   </AppDialog>

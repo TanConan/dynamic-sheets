@@ -18,75 +18,15 @@ The Resources dialog with its Variables and Colors tabs, the uses of variables a
 
 Decided for every new tab:
 
-- **Every resource has a key** – an identifier (`[a-zA-Z_][a-zA-Z0-9_]*`), unique within its tab. The key is how the sheet refers to it (section 2).
+- **Every resource has a key** – an identifier (`[a-zA-Z_][a-zA-Z0-9_]*`), unique within its tab. The key is how the sheet refers to it (`#tab.key`, spec 3.11).
 - Renaming a key rewrites every reference to it, like renaming a variable (spec 6.5).
 - Each resource shows where it is used, with the tree and locate buttons of the Variables tab (spec 6.9.2). Removing a resource that is in use lists its uses first.
 - The search in the dialog header filters every tab with `fuzzySearch` (spec 6.9), on its key at least; which other texts a tab matches is settled with the tab.
 - Icons are read-only at first; adding custom icons stays possible later.
 - Images are images only – the sheet does not store arbitrary files.
 - The settings are not part of the resources: they keep their own toolbar button (section 11).
-- A tab whose resources can be pasted registers a `ResourceKind` in `RESOURCE_KINDS` (spec 6.9.3) and, where it has one, a preview component in `resourceTabInfo`. Collecting the resources referenced by copied elements and renaming `#tab.key` references in pasted elements come with the reference syntax (section 2).
+- A tab whose resources can be pasted registers a `ResourceKind` in `RESOURCE_KINDS` (spec 6.9.3) and, where it has one, a preview component in `resourceTabInfo`. Copied elements carry the resources they reference and pasted ones follow the renames (spec 6.9.3): a new tab's `ResourceKind` names its reference tab.
 - Every change in a tab is an undo step of its own, and undoing it shows the undo toast with the tab's resource name ("Color red restored", spec 6.6) – a new tab adds its `undoToast.resource` and `undoToast.count` messages. Lists that can be reordered use `ReorderHandle` (spec 6.6). The tab marks its rows with `data-resource-key`, so the toast's Show can highlight a row (spec 6.9).
-
-## 2. Resource references
-
-A reference to a resource is written `#tab.key` inside expressions. The tab name decides the **type** of the value, so every reference is checked while editing, like a variable.
-
-```
-${#icon.heart} HP: @{hp = 12}
-${hp < hp_max / 2 ? #icon.heart_crack : #icon.heart}
-${#icon.shield; style: {color: #color.blue}}
-${!cb_blessed; display: "square", style: {color: #color.red}}
-${#table.spell_slots.slots_2[level: level]}
-```
-
-Decided:
-
-- **Tabs and types:** `#icon.key` (type `icon`), `#color.key` (`color`), `#image.key` (`image`), `#table.key` (`table`, only usable in lookups, section 7). `#group.key` is reserved for later. Phase 12 brings `#color` only; the other tabs come with their phases, until then they are unknown tabs.
-- Not referenced with `#`: **variables** keep their bare names (`strength`, `@strength` in functions), **functions** are only called from function bodies and chosen in button settings.
-- References are values: they can be stored in variables and chosen with conditions (`@{mood_icon = happy ? #icon.smile : #icon.frown}`). Theme colors are colors like the others (`#color.primary`).
-- **`${…}` renders any value**: an icon value renders as the icon, an image value as the image, a **color value as a swatch** (a small square in the color, as large as an inline checkbox and aligned like it; its accessible name is the key). The template form `#{key}` planned earlier is dropped – there is one rule: `#` is a resource, `${}` renders a value, `@{}` declares a variable.
-- **No hex color literals** (`#ff0000`): colors are always resources, so they always have a dark variant. A new color is added in the Colors tab.
-- **Rendered colors** use the light value until the sheet gets a dark mode (phase 13).
-- **Plain text:** where a template is reduced to plain text (the value of a named textarea), options are dropped – a styled value or a read-only progress bar becomes its plain value. A color cannot become text: there, and in `+` with a string, it is an error (a type error for `+`). A **map** renders like its literal, so a color inside it shows as its reference: `${ {hp: #color.red} }` renders `{hp: #color.red}`.
-- `#` has a meaning only inside expressions; `#hashtag` in plain text stays text, so no escape is needed.
-- **Errors:** an unknown tab or key is a template error with a span (e.g. `unknownResource`). Using a value of the wrong type (a color where a number is expected) is a type error.
-- **Completion:** after `#` the tabs that exist are offered, after `#color.` the colors with a swatch, after `#icon.` the icons with a preview, after `#table.key.` the columns. Inside a `style` map literal the style properties are offered, after `color:` the colors.
-- `==` / `!=` compare references by tab and key.
-
-**Options of rendered values** – one system for `${…}` and `@{…}`:
-
-- Options follow a `;` inside the braces with the syntax of the inline control options (spec 3.10): `${value; option, option: expression}`. There is **one option system**: every option is defined once (name, the value types and displays it applies to, the type of its value, whether its value must be fixed) and the parser, the validation, the evaluation, the completion and the error messages all read that definition – inline control options become entries of it. Later options (icon size, number formatting in section 16, …) are added there, never as a parallel mechanism. `DISPLAYS` (`src/script/displays.ts`) stays the one place for the displays.
-- **`style`** – an option for every rendered value, in `${…}` and in every `@{…}` declaration (plain values and inline controls; unlike control options, it does not need a fixed value, so `@{total = a + b; style: …}` works). Its value is any expression with a **map** result, so a sheet can define a style once and reuse it like a CSS class: `@{danger = {color: #color.red}}`, `${hp; style: hp < 5 ? danger : {}}`. Properties are camelCase identifiers (`borderColor`, not `border-color`), so access (`danger.color`) and completion work. The properties are checked when the style is evaluated: an unknown property or a value of the wrong type is an evaluation error (shown in the element's error badge, with a span when the map is a literal).
-- **Style properties in phase 12: only `color`** (a `color` value), the main color of what is rendered. Text markup (section 6) and element styling (section 19) add their properties to the same map later. What `color` colors:
-
-  | Rendered as                        | `color` colors                 |
-  | ---------------------------------- | ------------------------------ |
-  | text, number, map                  | the text                       |
-  | number control (dropdown, stepper) | the number's text              |
-  | progress bar                       | the filled part                |
-  | checkbox                           | the checked fill and checkmark |
-  | radio buttons                      | the dot of the chosen option   |
-  | segmented control                  | the selected segment           |
-  | choice dropdown                    | the text of the selected label |
-  | color swatch                       | the swatch itself              |
-
-  Without a style everything keeps its theme colors.
-
-- **`display` in `${…}`:** a boolean takes `display` like an inline checkbox (`"square-checkmark"`, `"square"`, `"circle-checkmark"`, `"circle"`) for its disabled checkbox. A number takes `display: "progress"` and is rendered as a **read-only progress bar** with the options of the inline bar – `min`, `max`, `width`, `segments` (expressions, same defaults: `min: 0`, `max: 20`, `width: 6`, `segments: 0`): `${hp; display: "progress", max: hp_max}`. Without `display` a number stays text.
-- **Element style:** every element gets a **Style** field in the configuration dialog, next to the text style – an expression with a map result (`ƒx` marker, expected type `map`), empty by default, with the same properties and the same meaning of `color` as the table above (a text, label or textarea element: its text; a number, checkbox or choice element: its control). The element's `color` is the main color of everything rendered in it, including the inline controls of a textarea (like CSS inheritance); a style inside the content (`${…; style: …}`) wins over it for what it renders. The Style field is a place of uses (6.9.2) and a locate target like min/max/step.
-- **Option labels render rich:** option labels use the same renderer as text, so swatches and styled values show in the element, in inline controls and in the open dropdown list (`ListboxSelect`); icons in labels (section 4) follow the same way.
-
-**Colors as referenced resources** – the Colors tab works like the Variables tab, with the same building blocks (one shared system, not a copy):
-
-- **Uses:** every `#color.key` in an expression is a use – also inside style maps, variable values and the Style field. Each color row shows the number of uses, unfolding into the same uses tree with locate buttons (spec 6.9.2); the undo toast's Show and the search work as today.
-- **Renaming** a key in the Edit color dialog rewrites every reference (like a variable rename, one undo step, the undo toast names it).
-- **Removing a used color** asks first: Remove in the Edit color dialog opens a confirmation that lists the uses (the same tree with locate buttons); "Remove anyway" removes it and its references become unknown-color errors. Unused colors are removed right away as today.
-- **Unknown colors:** keys that are referenced but match no color are listed like unknown variables – in a third list "Unknown colors" below the others, sorted by key, not reorderable – with the error, no swatch and their uses. Pressing the row opens the Add color dialog with that key, so adding the color fixes every reference; a rename action changes the key in every reference at once, also to an existing color (fixes a typo).
-- **Unknown variables follow suit:** the Variables tab (spec 6.9.1) moves the unknown variables out of the sorted table into their own group "Unknown variables" at the end, sorted by name, with the same columns, error and uses as today – so every tab of the Resources dialog shows its unknown references the same way (one shared building block for the group, not two copies).
-- **Copy and paste:** copied elements carry the colors they reference in the clipboard, so the paste dialog (spec 6.9.3) opens for real; pasted elements follow the key renames it makes.
-
-Open: –
 
 ## 4. Icons
 
@@ -95,9 +35,9 @@ A curated, built-in icon set that works wherever a value can be rendered.
 Decided:
 
 - **Icon set:** about 100 icons suited to tabletop sheets (heart, shield, sword, arrows, dice, …), taken from Lucide and game-icons, bundled with the app so they always work offline.
-- Each icon has a stable `snake_case` key (`heart`, `shield`, `arrow_up`) and is referenced as `#icon.heart` (section 2).
+- Each icon has a stable `snake_case` key (`heart`, `shield`, `arrow_up`) and is referenced as `#icon.heart` (spec 3.11).
 - The **Icons tab** lists all icons with key and preview, read-only. Custom icons may be added later.
-- **Rendering:** an icon is drawn inline at the size of the surrounding text, in its color (`currentColor`) – or in the color of its style (section 2): `${#icon.shield; style: {color: #color.blue}}`. Dropdown lists show the icons of their option labels (`ListboxSelect` renders them).
+- **Rendering:** an icon is drawn inline at the size of the surrounding text, in its color (`currentColor`) – or in the color of its style (spec 3.12): `${#icon.shield; style: {color: #color.blue}}`. Dropdown lists show the icons of their option labels (`ListboxSelect` renders them). Like colors, icons join text with `+` (spec 3.2, strings with references): `#icon.heart + " Heal"` renders the icon followed by the text.
 - Works in every template: text and label content, textareas, option labels, the label of buttons (section 12).
 - Dialog fields that edit templates get an icon picker that inserts `${#icon.key}` at the caret.
 
@@ -127,7 +67,7 @@ Open:
 
 ## 6. Text markup
 
-Make entries stand out at a glance – e.g. telling attacks, bonus actions and reactions apart in a list of actions. Markup uses the `style` map of rendered values (section 2) instead of a separate markdown syntax; the text color is its `color` property, which exists since phase 12.
+Make entries stand out at a glance – e.g. telling attacks, bonus actions and reactions apart in a list of actions. Markup uses the `style` map of rendered values (spec 3.12) instead of a separate markdown syntax; `color`, `fontSize` and `fontWeight` exist since phase 12.
 
 ```
 ${"Off-hand attack"; style: {fontWeight: "bold", color: #color.orange}}
@@ -136,7 +76,7 @@ ${"Opportunity attack"; style: {background: #color.yellow}}
 
 Decided:
 
-- Markup: **bold**, **italic**, **text color** (`color`, phase 12), **marker** (colored background behind the text) and **tag** (a small colored box with short text, e.g. "Bonus" or "Reaction"). Colors come from the Colors tab. They are properties of the `style` map (camelCase), defined in the one option system of section 2.
+- Markup: **bold** (`fontWeight`, phase 12), **italic**, **text color** (`color`, phase 12), **marker** (colored background behind the text) and **tag** (a small colored box with short text, e.g. "Bonus" or "Reaction"). Colors come from the Colors tab. They are properties of the `style` map (camelCase), defined in `STYLE_PROPERTIES` like the existing ones (spec 3.12).
 - Option values are expressions, so markup can be dynamic.
 - Works in every template (text, label, textarea, option labels, button labels).
 
@@ -349,7 +289,7 @@ Open: hidden elements (section 10) – print the current state only, or offer al
 
 ## 16. Number formatting
 
-Richer rendering of numbers than "at most 2 fraction digits", as render options of `${…}` (section 2): e.g. `${gold; decimals: 0}`, a sign like `signed()`, thousands separators, units.
+Richer rendering of numbers than "at most 2 fraction digits", as options of `${…}` in the one option system (spec 3.12): e.g. `${gold; decimals: 0}`, a sign like `signed()`, thousands separators, units.
 
 Open: the option names; whether formatting follows the app language (section 17) or is fixed per sheet.
 
@@ -371,19 +311,18 @@ Open: border styles (solid, dashed, double, decorative), whether a box can have 
 
 ## 19. Element styling
 
-Every element can be styled individually beyond today's text style (`fontSize`, `fontWeight`, `textAlign`, spec 4.1), so a sheet can set basic visual properties per element.
+Every element can be styled individually beyond today's style map (`color`, `fontSize`, `fontWeight`, `textAlign`, spec 4.1 and 3.12), so a sheet can set basic visual properties per element.
 
 Decided:
 
-- Basic box properties per element: **border** (width, style, color), **border radius**, **background**, **padding**, **text color**.
+- Basic box properties per element: **border** (width, style, color), **border radius**, **background**, **padding**. The text color is `color` (phase 12).
 - Colors come from the Colors tab (spec 6.9.4), so every style works in light and dark mode. No free color values.
-- The element's **Style** field (an expression with a map result, phase 12, section 2) carries them: they are further properties of the same `style` map, so style values are expressions and a style can be reused through a variable (`@{card = {borderColor: #color.gray}}`).
+- The element's **Style** field (an expression with a map result, spec 4.1) carries them: they are further properties of the same `style` map, so style values are expressions and a style can be reused through a variable (`@{card = {borderColor: #color.gray}}`).
 
 Open:
 
 - The exact list of properties and their units (grid-friendly mm/pt values or a few presets like thin/medium/thick).
 - Whether a **Styles** tab in the resources is still needed for named styles, now that a variable can hold a style map.
-- Whether the existing text style (`fontSize`, `fontWeight`, `textAlign`) moves into the style map.
 - Defaults per element type, and whether input elements keep their own frame (`sheet-control-frame`) or it becomes a style.
 - Multiple selection: changing a style for all selected elements at once.
 - Does this make the box element of section 18 redundant (a text element with a border and no content)?

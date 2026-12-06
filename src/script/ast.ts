@@ -12,6 +12,7 @@ export type UnaryOperator = "!" | "-";
 export type Expression =
   | { kind: "literal"; value: Value; span: Span }
   | { kind: "identifier"; name: string; span: Span }
+  | { kind: "reference"; tab: string; key: string; tabSpan: Span; keySpan: Span; span: Span }
   | { kind: "unary"; operator: UnaryOperator; operand: Expression; span: Span }
   | { kind: "binary"; operator: BinaryOperator; left: Expression; right: Expression; span: Span }
   | { kind: "conditional"; condition: Expression; consequent: Expression; alternate: Expression; span: Span }
@@ -25,7 +26,7 @@ export interface MapEntry {
   value: Expression;
 }
 
-export interface DeclarationOption {
+export interface ValueOption {
   name: string;
   nameSpan: Span;
   value?: Expression;
@@ -36,7 +37,12 @@ export interface Declaration {
   name: string;
   nameSpan: Span;
   expression: Expression;
-  options?: DeclarationOption[];
+  options?: ValueOption[];
+}
+
+export interface Interpolation {
+  expression: Expression;
+  options?: ValueOption[];
 }
 
 export function collectIdentifiers(expression: Expression): string[] {
@@ -60,6 +66,7 @@ function childrenOf(expression: Expression): Expression[] {
   switch (expression.kind) {
     case "literal":
     case "identifier":
+    case "reference":
       return [];
     case "unary":
       return [expression.operand];

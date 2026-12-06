@@ -29,6 +29,10 @@ const props = withDefaults(
 
 const model = defineModel<Value>({ required: true });
 
+defineSlots<{
+  label?: (props: { option: ListboxOption<Value> }) => unknown;
+}>();
+
 const { attrs, rootClass, rootStyle, controlAttrs } = useForwardedAttrs();
 const listId = useId();
 const root = useTemplateRef("root");
@@ -188,7 +192,9 @@ useTap(
       @keydown="handleKeydown"
     >
       <component :is="selected.icon" v-if="selected?.icon" class="listbox-select__icon" aria-hidden="true" />
-      <span class="listbox-select__value">{{ selected?.label }}</span>
+      <span class="listbox-select__value">
+        <slot v-if="selected" name="label" :option="selected">{{ selected.label }}</slot>
+      </span>
       <IconChevronDown v-if="chevron" class="listbox-select__chevron" aria-hidden="true" />
     </button>
     <FloatingListbox
@@ -203,7 +209,9 @@ useTap(
     >
       <template #item="{ item, index }">
         <component :is="item.icon" v-if="item.icon" class="listbox-select__icon" aria-hidden="true" />
-        <span class="listbox-select__option" :class="{ 'listbox-select__option--current': index === selectedIndex }">{{ item.label }}</span>
+        <span class="listbox-select__option" :class="{ 'listbox-select__option--current': index === selectedIndex }">
+          <slot name="label" :option="item">{{ item.label }}</slot>
+        </span>
         <IconCheck v-if="variant === 'field' && index === selectedIndex" class="listbox-select__check" aria-hidden="true" />
       </template>
     </FloatingListbox>
@@ -296,7 +304,7 @@ useTap(
   }
 
   .listbox-select__chevron {
-    color: var(--sheet-primary);
+    color: var(--sheet-main, var(--sheet-primary));
     font-size: 0.7em;
   }
 

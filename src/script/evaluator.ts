@@ -1,10 +1,26 @@
 import type { Expression, Span } from "@/script/ast";
 import { builtins } from "@/script/builtins";
 import { capture, raise, type Result } from "@/script/errors";
-import { formatValue, isMapValue, typeOf, valuesEqual, type MapValue, type Value } from "@/script/values";
+import {
+  concatenate,
+  isMapValue,
+  isReferenceTab,
+  isReferenceValue,
+  isStringValue,
+  REFERENCE_TABS,
+  referenceIn,
+  referenceLiteral,
+  referenceValue,
+  typeOf,
+  valuesEqual,
+  type MapValue,
+  type ReferenceTab,
+  type Value,
+} from "@/script/values";
 
 export interface Scope {
   lookup(name: string): Result<Value> | undefined;
+  hasResource(tab: ReferenceTab, key: string): boolean;
 }
 
 export function evaluateExpression(expression: Expression, scope: Scope): Result<Value> {
@@ -17,6 +33,8 @@ function evaluate(expression: Expression, scope: Scope): Value {
       return expression.value;
     case "identifier":
       return lookupVariable(expression.name, expression.span, scope);
+    case "reference":
+      return resolveReference(expression, scope);
     case "unary":
       return evaluateUnary(expression, scope);
     case "binary":
@@ -37,11 +55,26 @@ function evaluate(expression: Expression, scope: Scope): Value {
 function evaluateAccess(expression: Extract<Expression, { kind: "access" }>, scope: Scope): Value {
   const target = expectMap(evaluate(expression.target, scope), expression.target.span);
   const key = evaluate(expression.key, scope);
+  const reference = referenceIn(key);
+  if (reference !== undefined) {
+    return raise("referenceAsText", { reference: referenceLiteral(reference) }, expression.key.span);
+  }
   if (typeof key !== "string") {
     return raise("typeMismatch", { operator: "[]", expected: "string", actual: typeOf(key) }, expression.key.span);
   }
   const value = target.get(key);
   return value === undefined ? raise("unknownKey", { key }, expression.key.span) : value;
+}
+
+function resolveReference(expression: Extract<Expression, { kind: "reference" }>, scope: Scope): Value {
+  const { tab, key } = expression;
+  if (!isReferenceTab(tab)) {
+    return raise("unknownResourceTab", { tab, tabs: REFERENCE_TABS.map((known) => `#${known}`).join(", ") }, expression.tabSpan);
+  }
+  if (!scope.hasResource(tab, key)) {
+    return raise("unknownResource", { tab, key }, expression.span);
+  }
+  return referenceValue(tab, key);
 }
 
 function lookupVariable(name: string, span: Span, scope: Scope): Value {
@@ -82,8 +115,8 @@ function evaluateBinary(expression: BinaryExpression, scope: Scope): Value {
     case "!=":
       return !valuesEqual(left, right);
     case "+":
-      if (typeof left === "string" || typeof right === "string") {
-        return formatValue(left) + formatValue(right);
+      if (concatenates(left) || concatenates(right)) {
+        return concatenate(left, right);
       }
       return arithmetic(expression, left, right, (a, b) => a + b);
     case "-":
@@ -145,6 +178,10 @@ function evaluateCall(expression: Extract<Expression, { kind: "call" }>, scope: 
     return raise("invalidArgumentCount", { name, expected: 1 }, span);
   }
   return builtin.evaluate(value);
+}
+
+function concatenates(value: Value) {
+  return isStringValue(value) || isReferenceValue(value);
 }
 
 function expectNumber(value: Value, operator: string, span: Span): number {

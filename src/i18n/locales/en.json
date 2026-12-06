@@ -96,7 +96,7 @@
     "orientation": "Orientation",
     "vertical": "Vertical",
     "horizontal": "Horizontal",
-    "textStyle": "Text style",
+    "style": "Style",
     "fontSize": "Font size",
     "alignment": "Alignment",
     "alignStart": "Left",
@@ -109,7 +109,11 @@
     "width": "Width",
     "height": "Height",
     "cells": "cells",
-    "stepButtons": "Show − and + buttons"
+    "stepButtons": "Show − and + buttons",
+    "color": "Color",
+    "styleExpression": "Style expression",
+    "styleHint": "A map like {example}. The fields above write into it.",
+    "setByStyle": "Set by the style expression"
   },
   "displays": {
     "checkbox": {
@@ -168,7 +172,8 @@
       "tables": "Tables",
       "groups": "Groups"
     },
-    "notImplemented": "Not yet implemented"
+    "notImplemented": "Not yet implemented",
+    "renameReferences": "Rename the references to {name}"
   },
   "variablesTab": {
     "empty": "There are no variables yet. Input elements and declarations in textareas create them.",
@@ -178,13 +183,12 @@
     "uses": "Uses",
     "declaredIn": "Declared in {type}",
     "showSource": "Show where {name} is declared",
-    "showUses": "Show the use of {name} | Show the {count} uses of {name}",
-    "noUses": "Not used",
     "noMatches": "No variable matches \"{query}\".",
     "rename": "Rename {name}",
     "actions": "Actions for {name}",
     "showSourceAction": "Show source",
-    "renameAction": "Rename"
+    "renameAction": "Rename",
+    "unknown": "Unknown variables"
   },
   "colorsTab": {
     "themeColors": "Theme colors",
@@ -197,7 +201,9 @@
     "darkAutomaticOf": "{title}, dark (automatic)",
     "edit": "Edit color {key}",
     "add": "Add color",
-    "noMatches": "No color matches \"{query}\"."
+    "noMatches": "No color matches \"{query}\".",
+    "unknown": "Unknown colors",
+    "addUnknown": "Add the color {key}"
   },
   "editColorDialog": {
     "title": "Edit color",
@@ -213,7 +219,10 @@
     "taken": "There already is a color named \"{key}\"",
     "remove": "Remove",
     "save": "Save",
-    "add": "Add"
+    "add": "Add",
+    "removeUsedTitle": "Remove a used color?",
+    "removeUsedMessage": "The color {key} is used once. Its reference becomes an error. | The color {key} is used {count} times. Its references become errors.",
+    "removeAnyway": "Remove anyway"
   },
   "undoToast": {
     "resource": {
@@ -247,11 +256,17 @@
     "required": "A name is required",
     "taken": "There already is a variable named \"{name}\""
   },
-  "renameVariableDialog": {
-    "title": "Rename variable",
+  "renameDialog": {
     "name": "New name",
-    "hint": "Every use of {name} on the sheet is renamed with it.",
-    "rename": "Rename"
+    "rename": "Rename",
+    "variables": {
+      "title": "Rename variable",
+      "hint": "Every use of {name} on the sheet is renamed with it."
+    },
+    "colors": {
+      "title": "Rename color references",
+      "hint": "Every reference to the unknown color {name} gets the new key, which may also be an existing color."
+    }
   },
   "uses": {
     "occurrences": "{count} time | {count} times",
@@ -266,8 +281,11 @@
       "min": "Minimum",
       "max": "Maximum",
       "step": "Step",
-      "segments": "Segments"
-    }
+      "segments": "Segments",
+      "style": "Style"
+    },
+    "none": "Not used",
+    "showUses": "Show the use of {name} | Show the {count} uses of {name}"
   },
   "pasteResourcesDialog": {
     "title": "Paste resources",
@@ -301,6 +319,14 @@
       "declarationNotAllowed": "Variables can only be declared in textareas",
       "unknownVariable": "Unknown variable \"{name}\"",
       "unknownFunction": "Unknown function \"{name}\"",
+      "unknownResourceTab": "There is no resource tab \"{tab}\" – use {tabs}",
+      "unknownResource": "There is no {tab} \"{key}\"",
+      "referenceAsText": "{reference} cannot be shown as text here",
+      "unknownStyleProperty": "Unknown style property \"{name}\" – use {properties}",
+      "elementOnlyStyle": "\"{name}\" can only style a whole element",
+      "invalidStyleValue": "{name} must be one of {values}",
+      "fontSizeNotPositive": "The font size must be greater than 0",
+      "displayNotForType": "The display {display} does not fit a {type}",
       "invalidArgumentCount": "Wrong number of arguments for {name}, expected {expected}",
       "tooFewArguments": "Too few arguments for {name}, expected at least {minimum}",
       "typeMismatch": "\"{operator}\" expects a {expected} but got a {actual}",
@@ -371,7 +397,12 @@
       "function": "Function",
       "boolean": "Boolean",
       "option": "Option",
-      "key": "Key"
+      "key": "Key",
+      "valueOption": "Value option",
+      "styleProperty": "Style property",
+      "styleValue": "Style value",
+      "resourceTab": "Resource",
+      "reference": "Color"
     }
   },
   "discardDialog": {

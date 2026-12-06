@@ -1,31 +1,13 @@
-import type { Declaration, DeclarationOption, Expression, Span } from "@/script/ast";
-import { DEFAULT_DISPLAYS, DISPLAYS, isDisplayOf, type Display, type DisplayKind } from "@/script/displays";
+import type { Declaration, Expression, Interpolation, Span, ValueOption } from "@/script/ast";
+import { DEFAULT_DISPLAYS, isDisplayOf, VALUE_DISPLAYS, type Display, type DisplayKind } from "@/script/displays";
 import { failure, scriptError, success, type Result, type ScriptError } from "@/script/errors";
 import { evaluateExpression, type Scope } from "@/script/evaluator";
 import { combineNumberFields, evaluateNumber, NO_SEGMENTS, numberFieldErrors, type NumberFieldResults, type NumberRange } from "@/script/number-range";
-import { formatValue, isMapValue, sourceLiteral, typeOf, type Value } from "@/script/values";
+import { literalDisplay, needsControl, optionNamed, validateOptions, type InlineControlKind, type OptionSubject } from "@/script/options";
+import { evaluateStyle, type ValueStyle } from "@/script/style";
+import { isMapValue, typeOf, type Value } from "@/script/values";
 
-export type InlineControlKind = "checkbox" | "number" | "choice";
-
-interface ControlSpec {
-  options: readonly string[];
-  switches: readonly string[];
-  required: readonly string[];
-  display?: DisplayKind;
-  displayOptions?: Readonly<Record<string, readonly string[]>>;
-}
-
-export const CONTROL_SPECS: Record<InlineControlKind, ControlSpec> = {
-  checkbox: { options: ["display"], switches: [], required: [], display: "checkbox" },
-  number: {
-    options: ["display", "min", "max", "step", "buttons"],
-    switches: ["buttons"],
-    required: [],
-    display: "number",
-    displayOptions: { progress: ["width", "segments"] },
-  },
-  choice: { options: ["display", "options"], switches: [], required: ["options"], display: "choice" },
-};
+export type { InlineControlKind } from "@/script/options";
 
 export const NUMBER_CONTROL_DEFAULTS: NumberRange = { min: 0, max: 20, step: 1 };
 
@@ -38,7 +20,7 @@ export interface FixedValue {
 
 export interface Choice {
   key: string;
-  label: string;
+  label: Value;
 }
 
 export type InlineControl = { name: string } & (
@@ -46,7 +28,7 @@ export type InlineControl = { name: string } & (
   | {
       kind: "number";
       value: number;
-      valueSpan: Span;
+      valueSpan?: Span;
       range: NumberRange;
       buttons: boolean;
       display: Display<"number">;
@@ -56,9 +38,16 @@ export type InlineControl = { name: string } & (
   | { kind: "choice"; value: string; valueSpan: Span; choices: Choice[]; display: Display<"choice"> }
 );
 
-export interface RenderedControl {
+export interface ValuePresentation {
   control?: InlineControl;
+  style?: ValueStyle;
   errors: ScriptError[];
+}
+
+interface Presented {
+  name: string;
+  value: Value;
+  options: readonly ValueOption[];
 }
 
 export function fixedValueOf(expression: Expression): FixedValue | undefined {
@@ -84,62 +73,49 @@ export function controlKindOf(value: Value): InlineControlKind | undefined {
   }
 }
 
+export function declarationSubject(declaration: Declaration): OptionSubject {
+  const fixed = fixedValueOf(declaration.expression);
+  return (fixed === undefined ? undefined : controlKindOf(fixed.value)) ?? "value";
+}
+
 export function validateDeclarationOptions(declaration: Declaration): ScriptError | undefined {
-  const { options } = declaration;
+  const { options, expression } = declaration;
   if (options === undefined) {
     return undefined;
   }
-  const fixed = fixedValueOf(declaration.expression);
-  const kind = fixed === undefined ? undefined : controlKindOf(fixed.value);
-  if (fixed === undefined || kind === undefined) {
-    return scriptError("optionsNeedFixedValue", {}, declaration.expression.span);
+  const subject = declarationSubject(declaration);
+  const display = literalDisplay(optionNamed(options, "display"));
+  if (subject === "value" && options.some((option) => needsControl(option.name, display))) {
+    return scriptError("optionsNeedFixedValue", {}, expression.span);
   }
-  const spec = CONTROL_SPECS[kind];
-  const allowed = controlOptions(kind, literalDisplay(optionNamed(options, "display")));
-  const seen = new Set<string>();
-  for (const option of options) {
-    if (seen.has(option.name)) {
-      return scriptError("duplicateOption", { name: option.name }, option.nameSpan);
-    }
-    seen.add(option.name);
-    const error = controlOptionError(option, spec, allowed);
-    if (error !== undefined) {
-      return error;
-    }
-  }
-  const missing = spec.required.find((name) => !seen.has(name));
-  return missing === undefined ? undefined : scriptError("optionsRequired", {}, fixed.span);
+  return validateOptions(subject, options, fixedValueOf(expression)?.span ?? expression.span);
 }
 
-export function controlOptions(kind: InlineControlKind, display: string | undefined): readonly string[] {
-  const { options, displayOptions } = CONTROL_SPECS[kind];
-  const extra = display === undefined ? undefined : displayOptions?.[display];
-  return extra === undefined ? options : [...options, ...extra];
+export function validateInterpolationOptions({ expression, options }: Interpolation): ScriptError | undefined {
+  return options === undefined ? undefined : validateOptions("value", options, expression.span);
 }
 
-export function expressionControl(source: string, value: Value): InlineControl | undefined {
-  return typeof value === "boolean" ? { name: source.trim(), kind: "checkbox", checked: value, display: DEFAULT_DISPLAYS.checkbox } : undefined;
-}
-
-export function renderDeclarationControl(declaration: Declaration, result: Result<Value>, scope: Scope): RenderedControl {
+export function presentInterpolation(interpolation: Interpolation, source: string, result: Result<Value>, scope: Scope): ValuePresentation {
   if (!result.ok) {
     return { errors: [] };
   }
-  const fixed = fixedValueOf(declaration.expression);
-  const options = declaration.options ?? [];
-  if (typeof result.value === "boolean") {
-    return checkboxControl(declaration.name, result.value, fixed?.span, options);
-  }
-  if (declaration.options === undefined || fixed === undefined) {
+  return presentValue({ name: source.trim(), value: result.value, options: interpolation.options ?? [] }, scope);
+}
+
+export function presentDeclaration(declaration: Declaration, result: Result<Value>, scope: Scope): ValuePresentation {
+  if (!result.ok) {
     return { errors: [] };
   }
-  if (typeof fixed.value === "number") {
-    return numberControl(declaration.name, fixed.value, fixed.span, options, scope);
+  const options = declaration.options ?? [];
+  const presented = { name: declaration.name, value: result.value, options };
+  const fixed = fixedValueOf(declaration.expression);
+  const subject = declarationSubject(declaration);
+  if (fixed === undefined || subject === "value" || (subject !== "checkbox" && declaration.options === undefined)) {
+    return presentValue(presented, scope);
   }
-  if (typeof fixed.value === "string") {
-    return choiceControl(declaration.name, fixed.value, fixed.span, options, scope);
-  }
-  return { errors: [] };
+  const style = styleOf(options, scope);
+  const control = controlOf(subject, presented, fixed, scope);
+  return { ...control, ...style, errors: [...control.errors, ...style.errors] };
 }
 
 export function declarationChoiceKeys(declaration: Declaration, scope?: Scope): string[] | undefined {
@@ -155,48 +131,67 @@ export function declarationChoiceKeys(declaration: Declaration, scope?: Scope): 
   return result?.ok && isMapValue(result.value) ? [...result.value.keys()] : undefined;
 }
 
-function controlOptionError(option: DeclarationOption, spec: ControlSpec, allowed: readonly string[]): ScriptError | undefined {
-  if (!allowed.includes(option.name)) {
-    return scriptError("unknownOption", { name: option.name, options: allowed.join(", ") }, option.nameSpan);
+function presentValue(presented: Presented, scope: Scope): ValuePresentation {
+  const style = styleOf(presented.options, scope);
+  const control = readOnlyControl(presented, scope);
+  return { ...control, ...style, errors: [...control.errors, ...style.errors] };
+}
+
+function styleOf(options: readonly ValueOption[], scope: Scope): { style?: ValueStyle; errors: ScriptError[] } {
+  const expression = optionNamed(options, "style")?.value;
+  if (expression === undefined) {
+    return { errors: [] };
   }
-  if (!spec.switches.includes(option.name) && option.value === undefined) {
-    return scriptError("optionNeedsValue", { name: option.name }, option.span);
+  const result = evaluateStyle(expression, scope, "value");
+  return result.ok ? { style: result.value, errors: [] } : { errors: [result.error] };
+}
+
+function controlOf(kind: InlineControlKind, presented: Presented, fixed: { value: Value; span: Span }, scope: Scope): ValuePresentation {
+  const { name, options } = presented;
+  if (kind === "checkbox" && typeof presented.value === "boolean") {
+    return checkboxControl(name, presented.value, fixed.span, displayOption(options, "checkbox"));
   }
-  if (option.name === "display" && spec.display !== undefined && displayValue(option, spec.display) === undefined) {
-    return scriptError("invalidDisplay", { displays: DISPLAYS[spec.display].map((display) => sourceLiteral(display)).join(", ") }, option.span);
+  if (kind === "number" && typeof fixed.value === "number") {
+    return numberControl(name, fixed.value, fixed.span, options, scope);
   }
-  if (option.name === "options" && option.value?.kind === "map" && option.value.entries.length === 0) {
-    return scriptError("noOptions", {}, option.value.span);
+  if (kind === "choice" && typeof fixed.value === "string") {
+    return choiceControl(name, fixed.value, fixed.span, options, scope);
   }
-  return undefined;
+  return { errors: [] };
 }
 
-function optionNamed(options: readonly DeclarationOption[], name: string) {
-  return options.find((option) => option.name === name);
+function readOnlyControl({ name, value, options }: Presented, scope: Scope): ValuePresentation {
+  const displayEntry = optionNamed(options, "display");
+  const display = literalDisplay(displayEntry);
+  if (typeof value === "boolean") {
+    if (display !== undefined && !isDisplayOf("checkbox", display)) {
+      return { errors: [displayNotForType(display, value, displayEntry)] };
+    }
+    return checkboxControl(name, value, undefined, isDisplayOf("checkbox", display) ? display : DEFAULT_DISPLAYS.checkbox);
+  }
+  if (display === undefined) {
+    return { errors: [] };
+  }
+  if (typeof value === "number" && (VALUE_DISPLAYS.number as readonly string[]).includes(display)) {
+    return numberControl(name, value, undefined, options, scope);
+  }
+  return { errors: [displayNotForType(display, value, displayEntry)] };
 }
 
-function literalDisplay(option: DeclarationOption | undefined): string | undefined {
-  const value = option?.value?.kind === "literal" ? option.value.value : undefined;
-  return typeof value === "string" ? value : undefined;
+function displayNotForType(display: string, value: Value, option: ValueOption | undefined) {
+  return scriptError("displayNotForType", { display, type: typeOf(value) }, option?.span);
 }
 
-function displayValue<Kind extends DisplayKind>(option: DeclarationOption | undefined, kind: Kind): Display<Kind> | undefined {
-  const value = literalDisplay(option);
-  return isDisplayOf(kind, value) ? value : undefined;
+function displayOption<Kind extends DisplayKind>(options: readonly ValueOption[], kind: Kind): Display<Kind> {
+  const display = literalDisplay(optionNamed(options, "display"));
+  return isDisplayOf(kind, display) ? display : DEFAULT_DISPLAYS[kind];
 }
 
-function displayOption<Kind extends DisplayKind>(options: readonly DeclarationOption[], kind: Kind): Display<Kind> {
-  return displayValue(optionNamed(options, "display"), kind) ?? DEFAULT_DISPLAYS[kind];
+function checkboxControl(name: string, checked: boolean, valueSpan: Span | undefined, display: Display<"checkbox">): ValuePresentation {
+  return { control: { name, kind: "checkbox", checked, ...(valueSpan === undefined ? {} : { valueSpan }), display }, errors: [] };
 }
 
-function checkboxControl(name: string, checked: boolean, valueSpan: Span | undefined, options: readonly DeclarationOption[]): RenderedControl {
-  return {
-    control: { name, kind: "checkbox", checked, ...(valueSpan === undefined ? {} : { valueSpan }), display: displayOption(options, "checkbox") },
-    errors: [],
-  };
-}
-
-function numberControl(name: string, value: number, valueSpan: Span, options: readonly DeclarationOption[], scope: Scope): RenderedControl {
+function numberControl(name: string, value: number, valueSpan: Span | undefined, options: readonly ValueOption[], scope: Scope): ValuePresentation {
   const display = displayOption(options, "number");
   const numberOption = (optionName: string, fallback: number): Result<number> => {
     const expression = optionNamed(options, optionName)?.value;
@@ -224,14 +219,27 @@ function numberControl(name: string, value: number, valueSpan: Span, options: re
     return { errors };
   }
   const { range, segments } = settings.value;
-  return { control: { name, kind: "number", value, valueSpan, range, buttons: buttons.value, display, segments, width: width.value }, errors: [] };
+  return {
+    control: {
+      name,
+      kind: "number",
+      value,
+      ...(valueSpan === undefined ? {} : { valueSpan }),
+      range,
+      buttons: buttons.value,
+      display,
+      segments,
+      width: width.value,
+    },
+    errors: [],
+  };
 }
 
 function positiveWidth(width: Result<number>, span: Span | undefined): Result<number> {
   return !width.ok || width.value > 0 ? width : failure(scriptError("widthNotPositive", {}, span));
 }
 
-function switchOption(option: DeclarationOption | undefined, fallback: boolean, scope: Scope): Result<boolean> {
+function switchOption(option: ValueOption | undefined, fallback: boolean, scope: Scope): Result<boolean> {
   if (option === undefined) {
     return success(fallback);
   }
@@ -247,7 +255,7 @@ function switchOption(option: DeclarationOption | undefined, fallback: boolean, 
     : failure(scriptError("expectedType", { expected: "boolean", actual: typeOf(result.value) }, option.value.span));
 }
 
-function choiceControl(name: string, value: string, valueSpan: Span, options: readonly DeclarationOption[], scope: Scope): RenderedControl {
+function choiceControl(name: string, value: string, valueSpan: Span, options: readonly ValueOption[], scope: Scope): ValuePresentation {
   const expression = optionNamed(options, "options")?.value;
   if (expression === undefined) {
     return { errors: [scriptError("optionsRequired", {}, valueSpan)] };
@@ -262,7 +270,7 @@ function choiceControl(name: string, value: string, valueSpan: Span, options: re
   if (result.value.size === 0) {
     return { errors: [scriptError("noOptions", {}, expression.span)] };
   }
-  const choices = [...result.value].map(([key, label]): Choice => ({ key, label: formatValue(label) }));
+  const choices = [...result.value].map(([key, label]): Choice => ({ key, label }));
   if (!choices.some((choice) => choice.key === value)) {
     return { errors: [scriptError("notAnOption", { value }, valueSpan)] };
   }

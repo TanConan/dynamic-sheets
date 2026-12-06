@@ -93,8 +93,13 @@ export const useSheetStore = defineStore("sheet", () => {
 
   function updateColor(key: string, next: SheetColor) {
     const index = colors.value.findIndex((color) => color.key === key);
-    if (index !== -1) {
-      colors.value.splice(index, 1, sheetColor(isThemeColorKey(key) ? key : next.key, next));
+    if (index === -1) {
+      return;
+    }
+    const nextKey = isThemeColorKey(key) ? key : next.key;
+    colors.value.splice(index, 1, sheetColor(nextKey, next));
+    if (nextKey !== key) {
+      renameReferences({ kind: "references", tab: "color", names: new Map([[key, nextKey]]) });
     }
   }
 
@@ -235,8 +240,8 @@ export const useSheetStore = defineStore("sheet", () => {
     option.key = key;
   }
 
-  function renameReferences(rename: Rename) {
-    for (const element of elements.value) {
+  function renameReferences(rename: Rename, elementIds?: ReadonlySet<string>) {
+    for (const element of elements.value.filter((candidate) => elementIds?.has(candidate.id) ?? true)) {
       renameInLayout(element, rename);
       const value = renameInValue(element, sheet.value.values[element.id], rename);
       if (value !== undefined) {
@@ -483,6 +488,7 @@ export const useSheetStore = defineStore("sheet", () => {
 });
 
 function renameInLayout(element: SheetElement, rename: Rename) {
+  element.style = renameInExpressionField(element.style, rename);
   switch (element.type) {
     case "text":
     case "label":

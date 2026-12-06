@@ -6,7 +6,7 @@ import { useDialogStore } from "@/stores/dialog-store";
 import { useHistoryStore } from "@/stores/history-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import { useToastStore } from "@/stores/toast-store";
-import { useVariableRenameStore } from "@/stores/variable-rename-store";
+import { useResourceRenameStore } from "@/stores/resource-rename-store";
 
 function setup() {
   return {
@@ -77,8 +77,8 @@ describe("undo toast", () => {
     }
     sheet.replaceElement({ ...element, name: "health" });
     history.commit();
-    const renames = useVariableRenameStore();
-    renames.start("health");
+    const renames = useResourceRenameStore();
+    renames.start("variables", "health");
     renames.name = "hp";
     renames.confirm();
     history.undo();

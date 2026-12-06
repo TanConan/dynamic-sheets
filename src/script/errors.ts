@@ -13,6 +13,14 @@ export interface ScriptErrorParams {
   declarationNotAllowed: NoParams;
   unknownVariable: { name: string };
   unknownFunction: { name: string };
+  unknownResourceTab: { tab: string; tabs: string };
+  unknownResource: { tab: string; key: string };
+  referenceAsText: { reference: string };
+  unknownStyleProperty: { name: string; properties: string };
+  elementOnlyStyle: { name: string };
+  invalidStyleValue: { name: string; values: string };
+  fontSizeNotPositive: NoParams;
+  displayNotForType: { display: string; type: ValueType };
   invalidArgumentCount: { name: string; expected: number };
   tooFewArguments: { name: string; minimum: number };
   typeMismatch: { operator: string; expected: ValueType; actual: ValueType };

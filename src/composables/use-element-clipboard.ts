@@ -2,11 +2,13 @@ import { pageCellAt, visiblePageAreas } from "@/components/sheet/sheet-dom";
 import { copiedElements, parseElements, serializeElements } from "@/model/clipboard";
 import type { Position } from "@/model/layout";
 import { useDesignStore, type PasteTarget } from "@/stores/design-store";
+import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
 export function useElementClipboard() {
   const design = useDesignStore();
   const sheetStore = useSheetStore();
+  const script = useScriptStore();
 
   async function copySelection() {
     const elements = design.selectedElements;
@@ -14,7 +16,7 @@ export function useElementClipboard() {
       return false;
     }
     try {
-      await navigator.clipboard.writeText(serializeElements(copiedElements(elements, sheetStore.values)));
+      await navigator.clipboard.writeText(serializeElements(copiedElements(elements, sheetStore.values, script.referencedResources(design.selectedIds))));
       return true;
     } catch {
       return false;

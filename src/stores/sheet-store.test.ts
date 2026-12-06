@@ -118,7 +118,7 @@ describe("sheet store", () => {
       throw new Error("Elements were not added");
     }
 
-    store.updateElement(input.id, { style: { ...input.style, fontWeight: "bold" } });
+    store.updateElement(input.id, { style: '{fontWeight: "bold"}' });
     const copies = store.duplicateElements([input.id, label.id]).map((id) => store.findElement(id));
 
     expect(copies).toHaveLength(2);

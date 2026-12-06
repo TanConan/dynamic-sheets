@@ -9,7 +9,7 @@ import TreeList from "@/components/ui/TreeList.vue";
 import { useLocate } from "@/composables/use-locate";
 import { isNamedElement, optionLabelField, type SheetElement } from "@/model/elements";
 import type { Span } from "@/script";
-import type { VariableUse } from "@/stores/script-store";
+import type { Use } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import IconLocate from "~icons/lucide/locate";
 
@@ -19,11 +19,11 @@ interface Label {
 }
 
 type UseItem =
-  | { id: string; kind: "element"; element: SheetElement; label: Label; uses: readonly VariableUse[]; children?: UseItem[] }
-  | { id: string; kind: "occurrence"; use: VariableUse; place: string; highlights: Span[] };
+  | { id: string; kind: "element"; element: SheetElement; label: Label; uses: readonly Use[]; children?: UseItem[] }
+  | { id: string; kind: "occurrence"; use: Use; place: string; highlights: Span[] };
 
 const props = defineProps<{
-  uses: readonly VariableUse[];
+  uses: readonly Use[];
 }>();
 
 const { t } = useI18n();
@@ -47,7 +47,7 @@ const items = computed(() =>
   }),
 );
 
-function labelOf(element: SheetElement, uses: readonly VariableUse[]): Label {
+function labelOf(element: SheetElement, uses: readonly Use[]): Label {
   if (isNamedElement(element) && element.name !== "") {
     return { text: element.name, highlights: [] };
   }
@@ -66,7 +66,7 @@ function shiftSpan(span: Span, offset: number): Span {
   return { start: span.start - offset, end: span.end - offset };
 }
 
-function placeOf(element: SheetElement, use: VariableUse) {
+function placeOf(element: SheetElement, use: Use) {
   if (use.controlOption !== undefined) {
     return t("uses.controlOption", { option: use.controlOption.option, name: use.controlOption.control });
   }
@@ -81,7 +81,7 @@ function toggleLabel(item: UseItem) {
   return item.kind === "element" ? t("uses.showOccurrences", { element: item.label.text }) : "";
 }
 
-function locateUse(use: VariableUse | undefined) {
+function locateUse(use: Use | undefined) {
   if (use !== undefined) {
     void locate({ elementId: use.elementId, field: use.field, caret: use.span.end });
   }

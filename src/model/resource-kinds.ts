@@ -3,6 +3,7 @@ import { colorValue, colorValueSchema, sheetColor, type ColorValue } from "@/mod
 
 export const colorKind: ResourceKind = {
   tab: "colors",
+  referenceTab: "color",
   schema: colorValueSchema,
   resourcesOf: (sheet) => Object.fromEntries(sheet.resources.colors.map((color) => [color.key, colorValue(color)])),
   add: (sheet, key, content) => {

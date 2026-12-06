@@ -1,9 +1,10 @@
 import { builtins } from "@/script/builtins";
-import { CONTROL_SPECS, controlKindOf, controlOptions, declarationChoiceKeys, type InlineControlKind } from "@/script/controls";
-import { DISPLAYS } from "@/script/displays";
+import { controlKindOf, declarationChoiceKeys } from "@/script/controls";
+import { optionNames, SUBJECT_DISPLAYS, type OptionSubject } from "@/script/options";
 import { isValidIdentifier } from "@/script/identifiers";
+import { FONT_WEIGHTS, stylePropertyNames, TEXT_ALIGNS, type StylePlace } from "@/script/style";
 import { parseTemplate, tagAt } from "@/script/template";
-import { isMapValue, type Value } from "@/script/values";
+import { isMapValue, isReferenceTab, REFERENCE_TABS, referenceLiteral, type ReferenceTab, type Value } from "@/script/values";
 
 export type CompletionMode = "template" | "expression";
 
@@ -17,6 +18,11 @@ export type CompletionKind =
   | "numberOption"
   | "checkboxOption"
   | "choiceOption"
+  | "valueOption"
+  | "styleProperty"
+  | "styleValue"
+  | "resourceTab"
+  | "reference"
   | "display"
   | "variable"
   | "function"
@@ -31,6 +37,15 @@ export interface CompletionVariable {
   value?: Value;
 }
 
+export interface CompletionResource {
+  key: string;
+  swatch?: string;
+}
+
+export type CompletionResources = Readonly<Record<ReferenceTab, readonly CompletionResource[]>>;
+
+const NO_RESOURCES: CompletionResources = { color: [] };
+
 export interface CompletionRequest {
   source: string;
   caret: number;
@@ -38,6 +53,7 @@ export interface CompletionRequest {
   allowDeclarations: boolean;
   explicit: boolean;
   typed?: string | null;
+  stylePlace?: StylePlace;
 }
 
 export interface CompletionItem {
@@ -47,6 +63,7 @@ export interface CompletionItem {
   insert: string;
   caret: number;
   reopen?: boolean;
+  swatch?: string;
 }
 
 export interface Completion {
@@ -60,6 +77,24 @@ interface ValueKeys {
   keys: readonly string[];
   before: RegExp;
   outsideString: boolean;
+  items?: readonly CompletionItem[];
+}
+
+interface ValueContext {
+  keys?: ValueKeys;
+  stylePlace?: StylePlace;
+}
+
+interface EntryList {
+  start: number;
+  kind: CompletionKind;
+  names: (previous: readonly string[]) => readonly string[];
+  valueContext: (name: string | undefined) => ValueContext;
+}
+
+interface Context {
+  variables: readonly CompletionVariable[];
+  resources: CompletionResources;
 }
 
 const IDENTIFIER_BEFORE = /[A-Za-z_][A-Za-z0-9_]*$/;
@@ -77,19 +112,31 @@ const OPTION_NAME_AT_END = /^\s*([A-Za-z_][A-Za-z0-9_]*)?$/;
 const OPTION_NAME_BEFORE_COLON = /^\s*"?([^":\s]*)"?\s*$/;
 const OPTION_NAME_AT_START = /^\s*"?([^":\s]*)/;
 const DISPLAY_ENTRY = /^\s*"?display"?\s*:\s*"([^"]*)"\s*$/;
-const OPTION_LIST_TRIGGERS = new Set([";", ",", " "]);
+const REFERENCE_TAB_BEFORE = /#([A-Za-z_][A-Za-z0-9_]*)?$/;
+const REFERENCE_KEY_BEFORE = /#([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)?$/;
+const ENTRY_TRIGGERS = new Set([";", ",", " ", "{"]);
 const DISPLAY_TRIGGERS = new Set([" ", ":"]);
 
-const OPTION_INSERTS: Record<string, { insert: string; caret?: number; reopen?: boolean }> = {
+const ENTRY_INSERTS: Record<string, { insert: string; caret?: number; reopen?: boolean }> = {
   buttons: { insert: "buttons" },
   display: { insert: "display: ", reopen: true },
   options: { insert: "options: {}", caret: "options: {".length },
+  style: { insert: "style: {}", caret: "style: {".length, reopen: true },
+  color: { insert: "color: ", reopen: true },
+  fontWeight: { insert: "fontWeight: ", reopen: true },
+  textAlign: { insert: "textAlign: ", reopen: true },
 };
 
-const OPTION_ITEM_KINDS: Record<InlineControlKind, CompletionKind> = {
+const STYLE_VALUES: Record<string, readonly string[]> = {
+  fontWeight: FONT_WEIGHTS,
+  textAlign: TEXT_ALIGNS,
+};
+
+const OPTION_ITEM_KINDS: Record<OptionSubject, CompletionKind> = {
   checkbox: "checkboxOption",
   number: "numberOption",
   choice: "choiceOption",
+  value: "valueOption",
 };
 
 const CONTROL_TEMPLATES: readonly CompletionItem[] = [
@@ -98,14 +145,20 @@ const CONTROL_TEMPLATES: readonly CompletionItem[] = [
   { kind: "choice", label: '@{… = "a"; options: {a, b}}', insert: '@{ = "a"; options: {a, b}}', caret: 2 },
 ];
 
-export function complete(request: CompletionRequest, variables: readonly CompletionVariable[]): Completion | undefined {
+export function complete(
+  request: CompletionRequest,
+  variables: readonly CompletionVariable[],
+  resources: CompletionResources = NO_RESOURCES,
+): Completion | undefined {
   const { source, caret, mode } = request;
+  const context: Context = { variables, resources };
   const tag = tagAt(source, caret);
+  const fieldStyle = mode === "expression" ? request.stylePlace : undefined;
 
   if (tag.kind === "tag") {
-    return tag.sigil === "@" ? completeDeclaration(request, tag.contentStart, variables) : completeExpression(request, tag.contentStart, variables);
+    return tag.sigil === "@" ? completeDeclaration(request, tag.contentStart, context) : completeInterpolation(request, tag.contentStart, context, fieldStyle);
   }
-  return mode === "expression" ? completeExpression(request, 0, variables) : completeText(request, variables);
+  return mode === "expression" ? completeExpression(request, 0, context, { stylePlace: fieldStyle }) : completeText(request, variables);
 }
 
 function completeText(request: CompletionRequest, variables: readonly CompletionVariable[]): Completion | undefined {
@@ -128,13 +181,21 @@ function completeText(request: CompletionRequest, variables: readonly Completion
   return result(caret - prefix.length, caret, [...brackets, ...filterByPrefix(wrapped, prefix)]);
 }
 
-function completeDeclaration(request: CompletionRequest, contentStart: number, variables: readonly CompletionVariable[]): Completion | undefined {
+function completeInterpolation(request: CompletionRequest, contentStart: number, context: Context, stylePlace?: StylePlace): Completion | undefined {
+  const semicolon = topLevelIndexOf(request.source.slice(contentStart, request.caret), ";");
+  return semicolon === undefined
+    ? completeExpression(request, contentStart, context, { stylePlace })
+    : completeEntries(request, context, optionList(contentStart + semicolon + 1, "value"));
+}
+
+function completeDeclaration(request: CompletionRequest, contentStart: number, context: Context): Completion | undefined {
   const { source, caret, explicit } = request;
   const content = source.slice(contentStart, caret);
   const semicolon = topLevelIndexOf(content, ";");
 
   if (semicolon !== undefined) {
-    return completeOptions(request, contentStart, semicolon, variables);
+    const subject = fixedControlKind(content.slice(0, semicolon)) ?? "value";
+    return completeEntries(request, context, optionList(contentStart + semicolon + 1, subject));
   }
   if (!hasAssignment(content)) {
     return undefined;
@@ -142,58 +203,76 @@ function completeDeclaration(request: CompletionRequest, contentStart: number, v
   if (explicit && FIXED_VALUE_AT_END.test(content)) {
     return { from: caret, to: caret, items: [{ kind: "optionList", label: "; …", insert: "; ", caret: 2, reopen: true }] };
   }
-  const keys = ownChoiceKeys(source, caret, variables);
-  return completeExpression(
-    request,
-    contentStart,
-    variables,
-    keys === undefined ? undefined : { kind: "option", keys, before: DECLARED_VALUE_BEFORE, outsideString: false },
-  );
+  const keys = ownChoiceKeys(source, caret, context.variables);
+  return completeExpression(request, contentStart, context, {
+    keys: keys === undefined ? undefined : { kind: "option", keys, before: DECLARED_VALUE_BEFORE, outsideString: false },
+  });
 }
 
-function completeOptions(
-  request: CompletionRequest,
-  contentStart: number,
-  semicolon: number,
-  variables: readonly CompletionVariable[],
-): Completion | undefined {
+function optionList(start: number, subject: OptionSubject): EntryList {
+  return {
+    start,
+    kind: OPTION_ITEM_KINDS[subject],
+    names: (previous) => {
+      const display = previous.map((entry) => DISPLAY_ENTRY.exec(entry)?.[1]).find((value) => value !== undefined);
+      return optionNames(subject, display);
+    },
+    valueContext: (name) => {
+      if (name === "display") {
+        return { keys: { kind: "display", keys: SUBJECT_DISPLAYS[subject], before: OPTION_VALUE_BEFORE, outsideString: true } };
+      }
+      return name === "style" ? { stylePlace: "value" } : {};
+    },
+  };
+}
+
+function styleList(start: number, place: StylePlace, context: Context): EntryList {
+  return {
+    start,
+    kind: "styleProperty",
+    names: () => stylePropertyNames(place),
+    valueContext: (name) => {
+      if (name === "color") {
+        return { keys: { kind: "reference", keys: [], before: OPTION_VALUE_BEFORE, outsideString: true, items: referenceItems("color", context, true) } };
+      }
+      const values = name === undefined ? undefined : STYLE_VALUES[name];
+      return values === undefined ? {} : { keys: { kind: "styleValue", keys: values, before: OPTION_VALUE_BEFORE, outsideString: true } };
+    },
+  };
+}
+
+function completeEntries(request: CompletionRequest, context: Context, list: EntryList): Completion | undefined {
   const { source, caret, explicit, typed } = request;
-  const content = source.slice(contentStart, caret);
-  const listStart = semicolon + 1;
-  const entries = splitTopLevel(content.slice(listStart));
+  const entries = splitTopLevel(source.slice(list.start, caret));
   const current = entries.at(-1) ?? { text: "", start: 0 };
   const colon = topLevelIndexOf(current.text, ":");
-  const kind = fixedControlKind(content.slice(0, semicolon));
 
   if (colon !== undefined) {
-    const optionName = OPTION_NAME_BEFORE_COLON.exec(current.text.slice(0, colon))?.[1];
-    const display = kind === undefined || optionName !== "display" ? undefined : CONTROL_SPECS[kind].display;
-    const displays =
-      display === undefined ? undefined : { kind: "display" as const, keys: DISPLAYS[display], before: OPTION_VALUE_BEFORE, outsideString: true };
-    return completeExpression(request, contentStart + listStart + current.start + colon + 1, variables, displays);
+    const name = OPTION_NAME_BEFORE_COLON.exec(current.text.slice(0, colon))?.[1];
+    return completeExpression(request, list.start + current.start + colon + 1, context, list.valueContext(name));
   }
   const nameMatch = OPTION_NAME_AT_END.exec(current.text);
-  if (kind === undefined || nameMatch === null) {
+  if (nameMatch === null) {
     return undefined;
   }
   const prefix = nameMatch[1] ?? "";
-  if (!explicit && (typed == null || !(IDENTIFIER_CHAR.test(typed) || (prefix === "" && OPTION_LIST_TRIGGERS.has(typed))))) {
+  if (!explicit && (typed == null || !(IDENTIFIER_CHAR.test(typed) || (prefix === "" && ENTRY_TRIGGERS.has(typed))))) {
     return undefined;
   }
-  const previous = entries.slice(0, -1);
-  const used = new Set(previous.map((entry) => OPTION_NAME_AT_START.exec(entry.text)?.[1]));
-  const display = previous.map((entry) => DISPLAY_ENTRY.exec(entry.text)?.[1]).find((value) => value !== undefined);
-  const items = controlOptions(kind, display)
+  const previous = entries.slice(0, -1).map((entry) => entry.text);
+  const used = new Set(previous.map((entry) => OPTION_NAME_AT_START.exec(entry)?.[1]));
+  const items = list
+    .names(previous)
     .filter((name) => !used.has(name))
     .map((name): CompletionItem => {
-      const { insert, caret: insertCaret, reopen } = OPTION_INSERTS[name] ?? { insert: `${name}: ` };
-      return { kind: OPTION_ITEM_KINDS[kind], label: name, insert, caret: insertCaret ?? insert.length, ...(reopen ? { reopen } : {}) };
+      const { insert, caret: insertCaret, reopen } = ENTRY_INSERTS[name] ?? { insert: `${name}: ` };
+      return { kind: list.kind, label: name, insert, caret: insertCaret ?? insert.length, ...(reopen ? { reopen } : {}) };
     });
   const to = caret + (IDENTIFIER_AFTER.exec(source.slice(caret))?.[0].length ?? 0);
   return result(caret - prefix.length, to, filterByPrefix(items, prefix, !explicit));
 }
 
-function fixedControlKind(declarationStart: string): InlineControlKind | undefined {
+function fixedControlKind(declarationStart: string): OptionSubject | undefined {
   if (FIXED_NUMBER_AT_END.test(declarationStart)) {
     return controlKindOf(0);
   }
@@ -214,16 +293,17 @@ function ownChoiceKeys(source: string, caret: number, variables: readonly Comple
   return declarationChoiceKeys(declaration) ?? variables.find((variable) => variable.name === declaration.name)?.options;
 }
 
-function completeExpression(
-  request: CompletionRequest,
-  contentStart: number,
-  variables: readonly CompletionVariable[],
-  valueKeys?: ValueKeys,
-): Completion | undefined {
+function completeExpression(request: CompletionRequest, contentStart: number, context: Context, valueContext: ValueContext = {}): Completion | undefined {
   const { source, caret, explicit, typed } = request;
+  const { variables } = context;
+  const { keys: valueKeys, stylePlace } = valueContext;
   const content = source.slice(contentStart, caret);
-  const stringStart = openStringStart(content);
+  const styleMap = stylePlace === undefined ? undefined : styleMapStart(content);
+  if (stylePlace !== undefined && styleMap !== undefined) {
+    return completeEntries(request, context, styleList(contentStart + styleMap + 1, stylePlace, context));
+  }
 
+  const stringStart = openStringStart(content);
   if (stringStart !== undefined) {
     const beforeString = content.slice(0, stringStart);
     const comparisonKeys = optionKeysBefore(beforeString, variables);
@@ -244,6 +324,11 @@ function completeExpression(
     return result(from, hasClosingQuote ? closingQuote : caret, filterByPrefix(items, prefix, !explicit));
   }
 
+  const reference = completeReference(request, content, context);
+  if (reference !== undefined) {
+    return reference.completion;
+  }
+
   const accessPath = ACCESS_PATH_BEFORE.exec(content);
   if (accessPath !== null) {
     return completeAccess(request, accessPath, variables);
@@ -257,11 +342,11 @@ function completeExpression(
   const to = caret + (IDENTIFIER_AFTER.exec(source.slice(caret))?.[0].length ?? 0);
   const beforePrefix = content.slice(0, content.length - prefix.length);
 
-  if (valueKeys?.outsideString && valueKeys.before.test(beforePrefix)) {
+  if (valueKeys?.outsideString && valueKeys.before.test(beforePrefix) && !(valueKeys.items !== undefined && prefix !== "")) {
     if (!explicit && (typed == null || !(IDENTIFIER_CHAR.test(typed) || (prefix === "" && DISPLAY_TRIGGERS.has(typed))))) {
       return undefined;
     }
-    return result(from, to, filterByPrefix(quotedKeyItems(valueKeys.kind, valueKeys.keys), prefix, !explicit));
+    return result(from, to, filterByPrefix(valueKeys.items ?? quotedKeyItems(valueKeys.kind, valueKeys.keys), prefix, !explicit));
   }
 
   if (prefix === "") {
@@ -277,6 +362,33 @@ function completeExpression(
   }
 
   return result(from, to, filterByPrefix(nameItems(variables), prefix, !explicit));
+}
+
+function completeReference(request: CompletionRequest, content: string, context: Context): { completion: Completion | undefined } | undefined {
+  const { source, caret, explicit, typed } = request;
+  const to = caret + (IDENTIFIER_AFTER.exec(source.slice(caret))?.[0].length ?? 0);
+  const keyMatch = REFERENCE_KEY_BEFORE.exec(content);
+  if (keyMatch !== null) {
+    const [, tab = "", prefix = ""] = keyMatch;
+    const triggered = explicit || (typed != null && (typed === "." || IDENTIFIER_CHAR.test(typed)));
+    const items = triggered && isReferenceTab(tab) ? referenceItems(tab, context, false) : [];
+    return { completion: result(caret - prefix.length, to, filterByPrefix(items, prefix, !explicit)) };
+  }
+  const tabMatch = REFERENCE_TAB_BEFORE.exec(content);
+  if (tabMatch === null) {
+    return undefined;
+  }
+  const prefix = tabMatch[1] ?? "";
+  const triggered = explicit || (typed != null && (typed === "#" || IDENTIFIER_CHAR.test(typed)));
+  const items = REFERENCE_TABS.map((tab): CompletionItem => ({ kind: "resourceTab", label: tab, insert: `${tab}.`, caret: tab.length + 1, reopen: true }));
+  return { completion: triggered ? result(caret - prefix.length, to, filterByPrefix(items, prefix)) : undefined };
+}
+
+function referenceItems(tab: ReferenceTab, context: Context, withTab: boolean): CompletionItem[] {
+  return context.resources[tab].map((resource): CompletionItem => {
+    const insert = withTab ? referenceLiteral({ tab, key: resource.key }) : resource.key;
+    return { kind: "reference", label: insert, insert, caret: insert.length, ...(resource.swatch === undefined ? {} : { swatch: resource.swatch }) };
+  });
 }
 
 function completeAccess(request: CompletionRequest, match: RegExpExecArray, variables: readonly CompletionVariable[]): Completion | undefined {
@@ -408,20 +520,30 @@ function topLevelIndexOf(content: string, char: string): number | undefined {
   return found;
 }
 
-function isMapKeyPosition(content: string) {
-  const open: { bracket: string; hasValue: boolean }[] = [];
-  scanTopLevel(content, (current) => {
+function openBrackets(content: string) {
+  const open: { bracket: string; index: number; hasValue: boolean }[] = [];
+  scanTopLevel(content, (current, index) => {
     const innermost = open.at(-1);
     if (current in OPENING_BRACKETS) {
-      open.push({ bracket: current, hasValue: false });
+      open.push({ bracket: current, index, hasValue: false });
     } else if (CLOSING_BRACKETS.has(current)) {
       open.pop();
     } else if (innermost !== undefined && (current === ":" || current === ",")) {
       innermost.hasValue = current === ":";
     }
   });
-  const innermost = open.at(-1);
+  return open;
+}
+
+function isMapKeyPosition(content: string) {
+  const innermost = openBrackets(content).at(-1);
   return innermost?.bracket === "{" && !innermost.hasValue;
+}
+
+function styleMapStart(content: string): number | undefined {
+  const open = openBrackets(content);
+  const [outermost] = open;
+  return open.length === 1 && outermost?.bracket === "{" && content.slice(0, outermost.index).trim() === "" ? outermost.index : undefined;
 }
 
 function splitTopLevel(content: string): { text: string; start: number }[] {

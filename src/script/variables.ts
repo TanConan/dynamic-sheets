@@ -4,7 +4,7 @@ import { evaluateExpression, type Scope } from "@/script/evaluator";
 import { stronglyConnectedComponents } from "@/script/graph";
 import { isReservedName, isValidIdentifier } from "@/script/identifiers";
 import { renderTemplateToString, templateDependencies, type Template } from "@/script/template";
-import type { Value } from "@/script/values";
+import type { ReferenceTab, Value } from "@/script/values";
 
 export type VariableSource = { kind: "value"; value: Value } | { kind: "expression"; expression: Expression } | { kind: "template"; template: Template };
 
@@ -25,7 +25,9 @@ export interface Evaluation<Origin = unknown> extends Scope {
   variables: ReadonlyMap<string, Variable<Origin>>;
 }
 
-export function evaluateVariables<Origin>(definitions: readonly VariableDefinition<Origin>[]): Evaluation<Origin> {
+export type ResourceLookup = (tab: ReferenceTab, key: string) => boolean;
+
+export function evaluateVariables<Origin>(definitions: readonly VariableDefinition<Origin>[], hasResource: ResourceLookup): Evaluation<Origin> {
   const definitionsByName = Map.groupBy(definitions, (definition) => definition.name);
   const dependenciesByName = new Map<string, string[]>();
   const results = new Map<string, Result<Value>>();
@@ -43,7 +45,7 @@ export function evaluateVariables<Origin>(definitions: readonly VariableDefiniti
     }
   }
 
-  const scope: Scope = { lookup: (name) => results.get(name) };
+  const scope: Scope = { lookup: (name) => results.get(name), hasResource };
   const evaluableDependencies = (name: string) => (dependenciesByName.get(name) ?? []).filter((dependency) => evaluable.has(dependency));
 
   for (const component of stronglyConnectedComponents(evaluable.keys(), evaluableDependencies)) {
@@ -74,7 +76,7 @@ export function evaluateVariables<Origin>(definitions: readonly VariableDefiniti
     });
   }
 
-  return { variables, lookup: scope.lookup };
+  return { variables, lookup: scope.lookup, hasResource };
 }
 
 function definitionError(name: string, definitions: readonly VariableDefinition<unknown>[]): ScriptError | undefined {

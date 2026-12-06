@@ -1,21 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { success } from "@/script/errors";
-import type { Scope } from "@/script/evaluator";
+import { scopeOf } from "@/script/test-scope";
 import { parseExpressionField, parseTemplate, renderTemplate, renderTemplateToString, templateDeclarations, templateDependencies } from "@/script/template";
 import type { Value } from "@/script/values";
 
 const textarea = { allowDeclarations: true };
 const staticText = { allowDeclarations: false };
-
-function scopeOf(values: Record<string, Value>): Scope {
-  return {
-    lookup: (name) => {
-      const value = values[name];
-      return value === undefined ? undefined : success(value);
-    },
-  };
-}
 
 function rendered(source: string, values: Record<string, Value>, options = textarea) {
   const result = renderTemplateToString(parseTemplate(source, options), scopeOf(values));
@@ -126,5 +116,54 @@ describe("renderTemplate", () => {
 
   it("fails as a whole when rendering to a string", () => {
     expect(rendered("ok ${missing}", {})).toBe("error:unknownVariable");
+  });
+});
+
+describe("rendered values", () => {
+  it("renders colors as values and maps with their references, but a color never as text", () => {
+    const [part] = renderTemplate(parseTemplate("${#color.red}", staticText), scopeOf({}));
+    expect(part).toMatchObject({ kind: "value", value: { tab: "color", key: "red" }, text: "#color.red" });
+    expect(rendered("${ {hp: #color.red} }", {})).toBe("{hp: #color.red}");
+    expect(rendered("Color: ${#color.red}", {})).toBe("error:referenceAsText");
+    expect(rendered('Color: ${"x" + #color.red}', {})).toBe("error:referenceAsText");
+  });
+
+  it("renders a string with references as one value", () => {
+    const [part] = renderTemplate(parseTemplate('${#color.red + " Red!"}', staticText), scopeOf({}));
+    expect(part).toMatchObject({ kind: "value", value: { parts: [{ tab: "color", key: "red" }, " Red!"] }, text: "#color.red Red!" });
+  });
+
+  it("keeps the evaluated style of a value and reports style errors on the value", () => {
+    const [styled] = renderTemplate(parseTemplate("${hp; style: {color: #color.red}}", staticText), scopeOf({ hp: 3 }));
+    expect(styled).toMatchObject({ kind: "value", text: "3", style: { color: { tab: "color", key: "red" } } });
+    const [broken] = renderTemplate(parseTemplate("${hp; style: {colour: #color.red}}", staticText), scopeOf({ hp: 3 }));
+    expect(broken).toMatchObject({ kind: "value", text: "3", errors: [{ code: "unknownStyleProperty" }] });
+    expect(broken?.kind === "value" && broken.style).toBeUndefined();
+  });
+
+  it("styles declarations without a fixed value too", () => {
+    const [part] = renderTemplate(parseTemplate('@{total = a + b; style: {fontWeight: "bold"}}', textarea), scopeOf({ total: 5, a: 2, b: 3 }));
+    expect(part).toMatchObject({ kind: "value", text: "5", style: { fontWeight: "bold" } });
+    expect(part?.kind === "value" && part.control).toBeUndefined();
+  });
+
+  it("shows a boolean as a disabled checkbox with the display of its options", () => {
+    const [part] = renderTemplate(parseTemplate('${!tired; display: "circle"}', staticText), scopeOf({ tired: false }));
+    expect(part).toMatchObject({ kind: "value", control: { kind: "checkbox", checked: true, display: "circle" } });
+    expect(part?.kind === "value" && part.control?.kind === "checkbox" && part.control.valueSpan).toBeUndefined();
+  });
+
+  it("shows a number as a read-only progress bar with the options of the inline bar", () => {
+    const [part] = renderTemplate(parseTemplate('${hp; display: "progress", max: hp_max, segments: 1}', staticText), scopeOf({ hp: 4, hp_max: 8 }));
+    expect(part).toMatchObject({
+      kind: "value",
+      control: { kind: "number", display: "progress", value: 4, range: { min: 0, max: 8 }, width: 6, segments: 1 },
+    });
+    expect(part?.kind === "value" && part.control?.kind === "number" && part.control.valueSpan).toBeUndefined();
+  });
+
+  it("rejects displays that do not fit the value", () => {
+    const [part] = renderTemplate(parseTemplate('${"x"; display: "progress"}', staticText), scopeOf({}));
+    expect(part).toMatchObject({ kind: "value", text: "x", errors: [{ code: "displayNotForType", params: { display: "progress", type: "string" } }] });
   });
 });

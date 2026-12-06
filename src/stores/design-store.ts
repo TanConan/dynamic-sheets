@@ -204,8 +204,9 @@ export const useDesignStore = defineStore("design", () => {
     if (placement === undefined) {
       return;
     }
-    setSelection(sheetStore.pasteElements(placement.pageId, copied, placement.position, variableNames()));
-    if (!resourcePaste.start(copied.resources)) {
+    const pastedIds = sheetStore.pasteElements(placement.pageId, copied, placement.position, variableNames());
+    setSelection(pastedIds);
+    if (!resourcePaste.start(copied.resources, pastedIds)) {
       history.commit();
     }
   }

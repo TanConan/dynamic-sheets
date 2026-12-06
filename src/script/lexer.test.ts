@@ -64,6 +64,6 @@ describe("tokenize", () => {
   });
 
   it("reports unexpected characters", () => {
-    expect(errorOf(() => tokenize("a # b"))).toMatchObject({ code: "unexpectedCharacter", params: { character: "#" }, span: { start: 2, end: 3 } });
+    expect(errorOf(() => tokenize("a ~ b"))).toMatchObject({ code: "unexpectedCharacter", params: { character: "~" }, span: { start: 2, end: 3 } });
   });
 });

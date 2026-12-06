@@ -6,6 +6,13 @@ export const DISPLAYS = {
 
 export type DisplayKind = keyof typeof DISPLAYS;
 
+export const VALUE_DISPLAYS = {
+  boolean: DISPLAYS.checkbox,
+  number: ["progress"],
+} as const satisfies Record<string, readonly string[]>;
+
+export type ValueDisplay = (typeof VALUE_DISPLAYS)[keyof typeof VALUE_DISPLAYS][number];
+
 export type Display<Kind extends DisplayKind = DisplayKind> = (typeof DISPLAYS)[Kind][number];
 
 export const DEFAULT_DISPLAYS: { [Kind in DisplayKind]: Display<Kind> } = {

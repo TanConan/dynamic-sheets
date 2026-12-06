@@ -14,6 +14,7 @@ const props = defineProps<{
   step?: number;
   unit?: string;
   lazy?: boolean;
+  disabled?: boolean;
 }>();
 
 const model = defineModel<number>({ required: true });
@@ -60,6 +61,7 @@ async function apply(event: Event) {
           :min="min"
           :max="max"
           :step="step"
+          :disabled="disabled"
           @input="applyWhileTyping"
           @change="apply"
         />

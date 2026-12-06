@@ -1,4 +1,5 @@
-import { createElement, createOption, isLabelable, type ElementOfType, type ElementType, type SheetElement, type TextStyle } from "@/model/elements";
+import { createElement, createOption, isLabelable, type ElementOfType, type ElementType, type SheetElement, styleSource } from "@/model/elements";
+import type { FontWeight, TextAlign } from "@/script/style";
 import { createPage, createSheet, type Sheet, type SheetValue } from "@/model/sheet";
 
 const MARGIN = 2;
@@ -19,8 +20,8 @@ interface Example {
   place: (canvas: Canvas, x: number, y: number) => SheetElement;
 }
 
-function style(fontSize: number, fontWeight: TextStyle["fontWeight"] = "regular", textAlign: TextStyle["textAlign"] = "start"): TextStyle {
-  return { fontSize, fontWeight, textAlign };
+function style(fontSize: number, fontWeight?: FontWeight, textAlign?: TextAlign) {
+  return styleSource({ fontSize, fontWeight, textAlign });
 }
 
 function code(source: string) {
@@ -64,7 +65,7 @@ function addPage(sheet: Sheet, name: string, showName = true) {
       return element;
     },
   };
-  const text = (content: string, rows: number, textStyle: TextStyle) => {
+  const text = (content: string, rows: number, textStyle: string) => {
     canvas.add("text", MARGIN, y, { w: CONTENT_WIDTH, h: rows, content, style: textStyle });
     y += rows;
   };
@@ -120,9 +121,9 @@ function addTextPage(sheet: Sheet) {
   );
   page.row(
     show("fontWeight: bold", "text", { w: 8, h: 2, content: "Sample text", style: style(10, "bold") }),
-    show("textAlign: start", "text", { w: 8, h: 2, content: "Sample text", style: style(10, "regular", "start") }),
-    show("textAlign: center", "text", { w: 8, h: 2, content: "Sample text", style: style(10, "regular", "center") }),
-    show("textAlign: end", "text", { w: 8, h: 2, content: "Sample text", style: style(10, "regular", "end") }),
+    show("textAlign: start", "text", { w: 8, h: 2, content: "Sample text", style: style(10, undefined, "start") }),
+    show("textAlign: center", "text", { w: 8, h: 2, content: "Sample text", style: style(10, undefined, "center") }),
+    show("textAlign: end", "text", { w: 8, h: 2, content: "Sample text", style: style(10, undefined, "end") }),
   );
   page.row(
     show("Number element strength", "number", { w: 4, h: 2, name: "strength", min: "1", max: "20" }, { width: 8, value: 14 }),
@@ -176,8 +177,8 @@ function addNumberPage(sheet: Sheet) {
     show(`max: ${code("${num_limit * 2}")}`, "number", { w: 4, h: 2, name: "num_template", max: "${num_limit * 2}" }, { width: 8, value: 10 }),
   );
   page.row(
-    show("textAlign: start", "number", { w: 6, h: 2, name: "num_start", style: style(10, "regular", "start") }, { width: 8, value: 7 }),
-    show("textAlign: end", "number", { w: 6, h: 2, name: "num_end", style: style(10, "regular", "end") }, { width: 8, value: 7 }),
+    show("textAlign: start", "number", { w: 6, h: 2, name: "num_start", style: style(10, undefined, "start") }, { width: 8, value: 7 }),
+    show("textAlign: end", "number", { w: 6, h: 2, name: "num_end", style: style(10, undefined, "end") }, { width: 8, value: 7 }),
     show("fontSize: 14, bold", "number", { w: 6, h: 2, name: "num_bold", style: style(14, "bold", "center") }, { width: 8, value: 7 }),
     show("Too narrow: the buttons are hidden", "number", { w: 2, h: 2, name: "num_narrow", stepButtons: true }, { width: 8, value: 3 }),
   );
@@ -432,6 +433,102 @@ function addTextareaPage(sheet: Sheet) {
   );
 }
 
+function colorOptions() {
+  return [createOption("r", "${#color.red} Red"), createOption("g", "${#color.green} Green"), createOption("b", "${#color.blue} Blue")];
+}
+
+function addStylePage(sheet: Sheet) {
+  const page = addPage(sheet, "Style & colors");
+  page.heading("Style & colors");
+  page.note(
+    "The colors of the Colors tab are values: #color.key. A style map sets color, fontSize, fontWeight and (elements only) textAlign – for an element in its Style field, for a rendered value with the style option. The color of an element is the main color of everything in it.",
+    3,
+  );
+
+  page.subheading("Element style");
+  page.row(
+    show("style: {color: #color.red}", "text", { w: 8, h: 2, content: "Red text", style: "{color: #color.red}" }),
+    show("A theme color, bold", "text", { w: 8, h: 2, content: "Accent", style: '{color: #color.accent, fontWeight: "bold"}' }),
+    show("The number's text", "number", { w: 4, h: 2, name: "sty_number", stepButtons: true, style: "{color: #color.green}" }, { width: 8, value: 7 }),
+    show("The filled part of a bar", "number", { w: 8, h: 2, name: "sty_bar", display: "progress", style: "{color: #color.orange}" }, { value: 12 }),
+  );
+  page.row(
+    show("The checked fill", "checkbox", { w: 1, h: 1, name: "sty_check", style: "{color: #color.teal}" }, { width: 8, value: true }),
+    show(
+      "The selected segment",
+      "choice",
+      { w: 8, h: 2, name: "sty_segment", display: "segment", options: sizeOptions(), style: "{color: #color.purple}" },
+      { value: "m" },
+    ),
+    show(
+      "The dot of the chosen radio button",
+      "choice",
+      { w: 12, h: 2, name: "sty_radio", display: "radio", orientation: "horizontal", options: sizeOptions(), style: "{color: #color.pink}" },
+      { value: "l" },
+    ),
+    show("The selected label", "choice", { w: 6, h: 2, name: "sty_dropdown", options: sizeOptions(), style: "{color: #color.blue}" }, { value: "s" }),
+  );
+  page.row(
+    show("sty_hp, used below", "number", { w: 4, h: 2, name: "sty_hp", max: "10", stepButtons: true }, { width: 8, value: 3 }),
+    show("A style from an expression", "text", { w: 12, h: 2, content: "HP ${sty_hp}", style: "sty_hp < 5 ? {color: #color.red} : {}" }),
+    show(
+      "Inline controls take the element's color",
+      "textarea",
+      { w: 14, h: 2, style: "{color: #color.green}" },
+      { value: "Rested @{sty_rested = true}, food @{sty_food = 3; buttons}" },
+    ),
+  );
+
+  page.subheading("Rendered values");
+  page.row(
+    inline("A color renders as a swatch", "Red ${#color.red}, primary ${#color.primary}"),
+    inline("style of a value", '${"Warning"; style: {color: #color.red, fontWeight: "bold"}}'),
+  );
+  page.row(
+    inline("fontSize: the line grows", 'Normal ${"big"; style: {fontSize: 16}} text'),
+    inline("A reusable style", '@{sty_danger = {color: #color.red}}${"Danger"; style: sty_danger}'),
+  );
+  page.row(
+    inline(
+      "A boolean with each display",
+      '${sty_hp < 5; display: "square-checkmark"} ${sty_hp < 5; display: "square"} ${sty_hp < 5; display: "circle-checkmark"} ${sty_hp < 5; display: "circle"}',
+    ),
+    inline("A number as a read-only bar", '${sty_hp; display: "progress", max: 10}'),
+  );
+  page.row(
+    inline("style of a declaration", "Twice: @{sty_twice = sty_hp * 2; style: {color: #color.blue}}"),
+    inline("A swatch in its style color", "${#color.red; style: {color: #color.blue}}"),
+  );
+  page.row(
+    inline("+ joins colors and text", '${#color.red + " Red, " + #color.green + " Green"}'),
+    inline("Joined colors in a style", '${#color.red + #color.blue + " cold"; style: {fontWeight: "bold"}}'),
+  );
+}
+
+function addOptionLabelPage(sheet: Sheet) {
+  const page = addPage(sheet, "Option labels");
+  page.heading("Option labels");
+  page.note("Option labels render like text: colors become swatches, also when + joins them with text.");
+  page.row(
+    show("Labels with swatches", "choice", { w: 8, h: 2, name: "sty_label_dropdown", options: colorOptions() }, { value: "g" }),
+    show(
+      "In radio buttons",
+      "choice",
+      { w: 12, h: 2, name: "sty_label_radio", display: "radio", orientation: "horizontal", options: colorOptions() },
+      { value: "r" },
+    ),
+    show("In segments", "choice", { w: 14, h: 2, name: "sty_label_segment", display: "segment", options: colorOptions() }, { value: "b" }),
+  );
+  page.row(
+    inline("Colors as inline labels", '@{sty_pick = "g"; options: {r: #color.red, g: #color.green, b: #color.blue}}'),
+    inline("Mixed labels as radio buttons", '@{sty_mood = "ok"; display: "radio", options: {ok: "Fine", bad: #color.red}}'),
+  );
+  page.row(
+    inline("Colors with text as labels", '@{sty_joined = "r"; options: {r: #color.red + " Red!", g: #color.green, b: #color.blue}}'),
+    inline("Colors with text as segments", '@{sty_seg = "g"; display: "segment", options: {r: #color.red + " Red", g: #color.green + " Green"}}'),
+  );
+}
+
 function addErrorPage(sheet: Sheet) {
   const page = addPage(sheet, "Errors");
   page.heading("Errors");
@@ -452,6 +549,21 @@ function addErrorPage(sheet: Sheet) {
     inline("Cycle", "@{err_a = err_b + 1} @{err_b = err_a + 1}", 11),
   );
   page.row(inline("The broken dependency", "@{err_broken = 1 / 0}", 11), inline("Duplicate option", "@{err_option = 1; min: 0, min: 1}", 11));
+  page.row(
+    expression("Unknown color", "${#color.crimson}"),
+    expression("Unknown tab", "${#icon.heart}"),
+    expression("Color as a key", '${ {a: 1}[#color.red + "a"] }'),
+  );
+  page.row(
+    expression("Unknown style property", "${1; style: {colour: #color.red}}"),
+    expression("textAlign is for elements", '${1; style: {textAlign: "end"}}'),
+    expression("Display that does not fit", '${"x"; display: "progress"}'),
+  );
+  page.row(
+    show("Element style that is no map", "text", { w: 11, h: 2, content: "Styled", style: "#color.red" }),
+    show("A color as text of a named textarea", "textarea", { w: 11, h: 2, name: "err_color_text" }, { value: "${#color.red}" }),
+    show("Unknown color in the Style field", "text", { w: 11, h: 2, content: "Styled", style: "{color: #color.crimson}" }),
+  );
 }
 
 function addLayoutPage(sheet: Sheet) {
@@ -479,6 +591,8 @@ export function createShowcaseSheet(): Sheet {
   addCheckboxPage(sheet);
   addChoicePage(sheet);
   addTextareaPage(sheet);
+  addStylePage(sheet);
+  addOptionLabelPage(sheet);
   addErrorPage(sheet);
   addLayoutPage(sheet);
 

@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { computed } from "vue";
 
+import { valueLabel } from "@/components/sheet/rendered-parts";
+import RenderedValue from "@/components/sheet/RenderedValue.vue";
 import SheetCheckbox from "@/components/ui/SheetCheckbox.vue";
 import SheetChoice from "@/components/ui/SheetChoice.vue";
 import SheetNumberInput from "@/components/ui/SheetNumberInput.vue";
@@ -23,7 +25,26 @@ function toggle(checked: boolean) {
   }
 }
 
-const choices = computed(() => (props.control.kind === "choice" ? props.control.choices.map((choice) => ({ value: choice.key, label: choice.label })) : []));
+const choices = computed(() => (props.control.kind === "choice" ? props.control.choices : []));
+const options = computed(() => choices.value.map((choice) => ({ value: choice.key, label: valueLabel(choice.label) })));
+
+function choiceLabel(key: string) {
+  return choices.value.find((choice) => choice.key === key)?.label ?? key;
+}
+
+function preview(value: number) {
+  const { control } = props;
+  if (control.kind === "number" && control.valueSpan !== undefined) {
+    emit("preview", control.valueSpan, value);
+  }
+}
+
+function changeNumber(value: number) {
+  const { control } = props;
+  if (control.kind === "number" && control.valueSpan !== undefined) {
+    emit("change", control.valueSpan, value);
+  }
+}
 
 function choose(key: string) {
   const { control } = props;
@@ -58,8 +79,9 @@ function choose(key: string) {
     :display="control.display"
     :segments="control.segments"
     :label="control.name"
-    @preview="emit('preview', control.valueSpan, $event)"
-    @change="emit('change', control.valueSpan, $event)"
+    :readonly="control.valueSpan === undefined"
+    @preview="preview"
+    @change="changeNumber"
     @cancel="emit('cancel')"
   />
 
@@ -69,11 +91,15 @@ function choose(key: string) {
     :class="`inline-control--${control.display}`"
     data-control
     :value="control.value"
-    :options="choices"
+    :options="options"
     :display="control.display"
     :label="control.name"
     @change="choose"
-  />
+  >
+    <template #label="{ option }">
+      <RenderedValue :value="choiceLabel(option.value)" />
+    </template>
+  </SheetChoice>
 </template>
 
 <style lang="scss" scoped>

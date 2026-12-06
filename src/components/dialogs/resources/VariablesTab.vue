@@ -1,15 +1,16 @@
 <script lang="ts" setup>
-import { computed, ref, useId, useTemplateRef } from "vue";
+import { computed, useId, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 
-import RenameVariableDialog from "@/components/dialogs/resources/RenameVariableDialog.vue";
+import UnknownResourceGroup from "@/components/dialogs/resources/UnknownResourceGroup.vue";
+import UsesToggle from "@/components/dialogs/resources/UsesToggle.vue";
 import UsesTree from "@/components/dialogs/resources/UsesTree.vue";
 import { elementIcons } from "@/components/sheet/element-icons";
-import DisclosureButton from "@/components/ui/DisclosureButton.vue";
 import HighlightedText from "@/components/ui/HighlightedText.vue";
 import IconButton from "@/components/ui/IconButton.vue";
 import MenuItem from "@/components/ui/MenuItem.vue";
 import PopoverMenu from "@/components/ui/PopoverMenu.vue";
+import { useExpandedKeys } from "@/composables/use-expanded-keys";
 import { useLocate, type LocateTarget } from "@/composables/use-locate";
 import { useResourceHighlight } from "@/composables/use-resource-highlight";
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
@@ -17,7 +18,7 @@ import { fuzzySearch } from "@/model/fuzzy-search";
 import { formatValue } from "@/script";
 import { useScriptStore, type VariableOrigin } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
-import { useVariableRenameStore } from "@/stores/variable-rename-store";
+import { useResourceRenameStore } from "@/stores/resource-rename-store";
 import IconLocate from "~icons/lucide/locate";
 import IconPencil from "~icons/lucide/pencil";
 
@@ -29,13 +30,13 @@ const props = defineProps<{
 const { t } = useI18n();
 const script = useScriptStore();
 const sheetStore = useSheetStore();
-const renames = useVariableRenameStore();
+const renames = useResourceRenameStore();
 const errorMessage = useScriptErrorMessage();
 const { locate } = useLocate();
 const id = useId();
 const root = useTemplateRef("root");
 
-const expanded = ref(new Set<string>());
+const { isExpanded, setExpanded } = useExpandedKeys();
 
 const rows = computed(() =>
   script.variableEntries.map((entry) => ({
@@ -50,6 +51,8 @@ const rows = computed(() =>
 );
 
 const matches = computed(() => fuzzySearch(rows.value, props.query, (row) => row.name));
+const unknownMatches = computed(() => fuzzySearch(script.unknownVariables, props.query, (entry) => entry.key));
+const isEmpty = computed(() => rows.value.length === 0 && script.unknownVariables.length === 0);
 
 function sourceLabel(origin: VariableOrigin) {
   const element = sheetStore.findElement(origin.elementId);
@@ -63,14 +66,8 @@ function sourceTarget(origin: VariableOrigin): LocateTarget {
     : { elementId: origin.elementId, field: "name" };
 }
 
-function setExpanded(name: string, open: boolean) {
-  const next = new Set(expanded.value);
-  if (open) {
-    next.add(name);
-  } else {
-    next.delete(name);
-  }
-  expanded.value = next;
+function rename(name: string) {
+  renames.start("variables", name);
 }
 
 useResourceHighlight(root, () => props.highlight);
@@ -82,9 +79,11 @@ function usesId(name: string) {
 
 <template>
   <div ref="root" class="variables-tab">
-    <p v-if="rows.length === 0" class="variables-tab__empty">{{ t("variablesTab.empty") }}</p>
-    <p v-else-if="matches.length === 0" class="variables-tab__empty">{{ t("variablesTab.noMatches", { query: query.trim() }) }}</p>
-    <table v-else class="variables-tab__table">
+    <p v-if="isEmpty" class="variables-tab__empty">{{ t("variablesTab.empty") }}</p>
+    <p v-else-if="matches.length + unknownMatches.length === 0" class="variables-tab__empty">
+      {{ t("variablesTab.noMatches", { query: query.trim() }) }}
+    </p>
+    <table v-if="matches.length > 0" class="variables-tab__table">
       <thead>
         <tr>
           <th scope="col">{{ t("variablesTab.name") }}</th>
@@ -95,7 +94,7 @@ function usesId(name: string) {
       </thead>
       <tbody>
         <template v-for="{ item: row, highlights } in matches" :key="row.name">
-          <tr class="variables-tab__row" :class="{ 'variables-tab__row--expanded': expanded.has(row.name) }" :data-resource-key="row.name">
+          <tr class="variables-tab__row" :class="{ 'variables-tab__row--expanded': isExpanded(row.name) }" :data-resource-key="row.name">
             <th scope="row" class="variables-tab__name">
               <HighlightedText class="variables-tab__name-text" :title="row.name" :text="row.name" :highlights="highlights" />
               <PopoverMenu>
@@ -103,7 +102,7 @@ function usesId(name: string) {
                   <button v-bind="trigger" type="button" class="variables-tab__row-menu" :aria-label="t('variablesTab.actions', { name: row.name })" />
                 </template>
                 <MenuItem v-if="row.sourceTarget" :icon="IconLocate" @select="locate(row.sourceTarget)">{{ t("variablesTab.showSourceAction") }}</MenuItem>
-                <MenuItem :icon="IconPencil" @select="renames.start(row.name)">{{ t("variablesTab.renameAction") }}</MenuItem>
+                <MenuItem :icon="IconPencil" @select="rename(row.name)">{{ t("variablesTab.renameAction") }}</MenuItem>
               </PopoverMenu>
             </th>
             <td>
@@ -122,25 +121,21 @@ function usesId(name: string) {
                     size="sm"
                     @click="locate(row.sourceTarget)"
                   />
-                  <IconButton :icon="IconPencil" :label="t('variablesTab.rename', { name: row.name })" size="sm" @click="renames.start(row.name)" />
+                  <IconButton :icon="IconPencil" :label="t('variablesTab.rename', { name: row.name })" size="sm" @click="rename(row.name)" />
                 </span>
               </span>
             </td>
             <td class="variables-tab__uses">
-              <DisclosureButton
-                class="variables-tab__uses-toggle"
-                :expanded="expanded.has(row.name)"
-                :disabled="row.uses.length === 0"
-                :text="String(row.uses.length)"
-                :label="
-                  row.uses.length === 0 ? t('variablesTab.noUses') : t('variablesTab.showUses', { name: row.name, count: row.uses.length }, row.uses.length)
-                "
-                :controls="row.uses.length === 0 ? undefined : usesId(row.name)"
+              <UsesToggle
+                :name="row.name"
+                :count="row.uses.length"
+                :controls="usesId(row.name)"
+                :expanded="isExpanded(row.name)"
                 @update:expanded="setExpanded(row.name, $event)"
               />
             </td>
           </tr>
-          <tr v-if="expanded.has(row.name)" :id="usesId(row.name)" class="variables-tab__uses-row">
+          <tr v-if="isExpanded(row.name)" :id="usesId(row.name)" class="variables-tab__uses-row">
             <td colspan="4">
               <UsesTree class="variables-tab__uses-tree" :uses="row.uses" />
             </td>
@@ -148,7 +143,13 @@ function usesId(name: string) {
         </template>
       </tbody>
     </table>
-    <RenameVariableDialog />
+    <UnknownResourceGroup
+      :title="t('variablesTab.unknown')"
+      :matches="unknownMatches"
+      :open-label="(name) => t('variablesTab.rename', { name })"
+      @open="rename"
+      @rename="rename"
+    />
   </div>
 </template>
 
@@ -156,6 +157,7 @@ function usesId(name: string) {
 // The table always fits the dialog: on phones long names are truncated (`cqi` of this container) and the actions of
 // a row move into a menu that a tap anywhere on the row opens.
 .variables-tab {
+  @include flex(column, flex-start, stretch, var(--space-lg));
   container-type: inline-size;
 }
 
@@ -269,12 +271,6 @@ function usesId(name: string) {
   @include respond-to(sm) {
     @include flex(row, flex-start, center, var(--space-2xs));
   }
-}
-
-// The uses toggle stays usable on phones, above the row's menu button (a disabled one lets the tap through to it).
-.variables-tab__uses-toggle:not(:disabled) {
-  position: relative;
-  z-index: 1;
 }
 
 .variables-tab__uses-heading,

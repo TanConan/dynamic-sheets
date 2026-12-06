@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatValue, sourceLiteral, typeOf, valuesEqual, type Value } from "@/script/values";
+import { concatenate, formatValue, referenceValue, sourceLiteral, stringParts, typeOf, valuesEqual, type Value } from "@/script/values";
 
 const sizes = new Map<string, Value>([
   ["s", 'say "hi"'],
@@ -24,6 +24,18 @@ describe("values", () => {
     expect(sourceLiteral(-2.5)).toBe("-2.5");
     expect(sourceLiteral('say "hi"\\\n')).toBe('"say \\"hi\\"\\\\\\n"');
     expect(sourceLiteral(sizes)).toBe('{s: "say \\"hi\\"", "two words": 1.256, nested: {ok: true}}');
+  });
+
+  it("keeps references in concatenated strings", () => {
+    const red = referenceValue("color", "red");
+    const labeled = concatenate(red, ' say "hi"');
+    expect(typeOf(labeled)).toBe("string");
+    expect(stringParts(labeled)).toEqual([red, ' say "hi"']);
+    expect(formatValue(labeled)).toBe('#color.red say "hi"');
+    expect(sourceLiteral(labeled)).toBe('#color.red + " say \\"hi\\""');
+    expect(formatValue(new Map([["r", labeled]]))).toBe('{r: #color.red + " say \\"hi\\""}');
+    expect(concatenate("a", 1)).toBe("a1");
+    expect(stringParts(2.5)).toEqual(["2.5"]);
   });
 
   it("compares maps structurally", () => {

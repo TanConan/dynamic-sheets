@@ -94,4 +94,40 @@ describe("color store", () => {
     history.undo();
     expect(keys(sheet)[THEME_COLOR_KEYS.length]).toBe("red");
   });
+
+  it("renames every reference with the key, as one undo step", () => {
+    const { sheet, colors, history } = setup();
+    const text = sheet.addElement(sheet.pages[0]?.id ?? "", "text", { x: 0, y: 0 });
+    sheet.updateElement(text?.id ?? "", { content: "${#color.red}", style: "{color: #color.red}" });
+    history.commit();
+
+    colors.edit("red");
+    colors.key = "crimson";
+    colors.save();
+    expect(sheet.findElement(text?.id ?? "")).toMatchObject({ content: "${#color.crimson}", style: "{color: #color.crimson}" });
+    history.undo();
+    expect(sheet.findElement(text?.id ?? "")).toMatchObject({ content: "${#color.red}", style: "{color: #color.red}" });
+  });
+
+  it("asks before removing a used color and adds an unknown one with its key", () => {
+    const { sheet, colors } = setup();
+    const text = sheet.addElement(sheet.pages[0]?.id ?? "", "text", { x: 0, y: 0 });
+    sheet.updateElement(text?.id ?? "", { content: "${#color.red}" });
+
+    colors.edit("red");
+    expect(colors.editedUses).toHaveLength(1);
+    colors.remove();
+    expect(colors.confirmingRemoval).toBe(true);
+    expect(sheet.findColor("red")).toBeDefined();
+    colors.cancelRemove();
+    colors.remove();
+    colors.confirmRemove();
+    expect(sheet.findColor("red")).toBeUndefined();
+    expect(colors.isEditing).toBe(false);
+
+    colors.add("red");
+    expect(colors.key).toBe("red");
+    colors.save();
+    expect(sheet.findColor("red")).toBeDefined();
+  });
 });

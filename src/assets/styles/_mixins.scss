@@ -93,8 +93,8 @@
   cursor: pointer;
 
   &:checked {
-    border-color: var(--sheet-primary);
-    background: var(--sheet-primary);
+    border-color: var(--sheet-main, var(--sheet-primary));
+    background: var(--sheet-main, var(--sheet-primary));
     box-shadow: inset 0 0 0 $ring var(--sheet-paper);
 
     @if $round {
@@ -106,7 +106,7 @@
 // The checked dot of a round input. An inset box-shadow is snapped to whole pixels before the sheet zoom scales it,
 // which turns a small dot into an oval; a `closest-side` gradient is always a circle.
 @mixin sheet-choice-dot($ring) {
-  background: radial-gradient(closest-side, var(--sheet-primary) calc(100% - #{$ring} - 0.5px), var(--sheet-paper) calc(100% - #{$ring}));
+  background: radial-gradient(closest-side, var(--sheet-main, var(--sheet-primary)) calc(100% - #{$ring} - 0.5px), var(--sheet-paper) calc(100% - #{$ring}));
   box-shadow: none;
 }
 

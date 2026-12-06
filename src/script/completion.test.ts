@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { complete, type CompletionRequest, type CompletionVariable } from "@/script/completion";
+import { complete, type CompletionRequest, type CompletionResources, type CompletionVariable } from "@/script/completion";
 import type { Value } from "@/script/values";
 
 const variables: CompletionVariable[] = [
@@ -20,10 +20,17 @@ const variables: CompletionVariable[] = [
   { name: "size", detail: "small", options: ["small", "large"] },
 ];
 
+const resources: CompletionResources = {
+  color: [
+    { key: "red", swatch: "#ef4444" },
+    { key: "blue", swatch: "#3b82f6" },
+  ],
+};
+
 function at(sourceWithCaret: string, overrides: Partial<CompletionRequest> = {}) {
   const caret = sourceWithCaret.indexOf("|");
   const source = sourceWithCaret.replace("|", "");
-  return complete({ source, caret, mode: "template", allowDeclarations: true, explicit: false, ...overrides }, variables);
+  return complete({ source, caret, mode: "template", allowDeclarations: true, explicit: false, ...overrides }, variables, resources);
 }
 
 const labels = (completion: ReturnType<typeof complete>) => completion?.items.map((item) => item.label);
@@ -108,30 +115,35 @@ describe("complete", () => {
         { kind: "numberOption", label: "max" },
         { kind: "numberOption", label: "step" },
         { kind: "numberOption", label: "buttons", insert: "buttons", caret: 7 },
+        { kind: "numberOption", label: "style" },
       ],
     });
-    expect(labels(at("@{amount = -3; min: 0, |}", { typed: " " }))).toEqual(["display", "max", "step", "buttons"]);
+    expect(labels(at("@{amount = -3; min: 0, |}", { typed: " " }))).toEqual(["display", "max", "step", "buttons", "style"]);
     expect(labels(at("@{amount = 3; min: 0, bu|}", { typed: "u" }))).toEqual(["buttons"]);
     expect(at("@{amount = 3; buttons |}", { typed: " " })).toBeUndefined();
     expect(at("@{gift = true;|}", { typed: ";" })).toMatchObject({
-      items: [{ kind: "checkboxOption", label: "display", insert: "display: ", caret: 9, reopen: true }],
+      items: [
+        { kind: "checkboxOption", label: "display", insert: "display: ", caret: 9, reopen: true },
+        { kind: "checkboxOption", label: "style", insert: "style: {}", caret: 8, reopen: true },
+      ],
     });
-    expect(at('@{gift = false; display: "circle", |}', { typed: " " })).toBeUndefined();
+    expect(labels(at('@{gift = false; display: "circle", |}', { typed: " " }))).toEqual(["style"]);
     expect(at('@{size = "a"; |}', { typed: " " })).toMatchObject({
       items: [
         { kind: "choiceOption", label: "display", insert: "display: ", reopen: true },
         { kind: "choiceOption", label: "options", insert: "options: {}", caret: 10 },
+        { kind: "choiceOption", label: "style" },
       ],
     });
-    expect(at("@{amount = other; |}", { typed: " " })).toBeUndefined();
+    expect(labels(at("@{amount = other; |}", { typed: " " }))).toEqual(["display", "style"]);
   });
 
   it("offers width and segments only after a progress display", () => {
-    expect(labels(at('@{hp = 7; display: "progress", |}', { typed: " " }))).toEqual(["min", "max", "step", "buttons", "width", "segments"]);
+    expect(labels(at('@{hp = 7; display: "progress", |}', { typed: " " }))).toEqual(["min", "max", "step", "buttons", "width", "segments", "style"]);
     expect(at('@{hp = 7; display: "progress", seg|}', { typed: "g" })).toMatchObject({
       items: [{ kind: "numberOption", label: "segments", insert: "segments: ", caret: 10 }],
     });
-    expect(labels(at('@{hp = 7; display: "dropdown", |}', { typed: " " }))).toEqual(["min", "max", "step", "buttons"]);
+    expect(labels(at('@{hp = 7; display: "dropdown", |}', { typed: " " }))).toEqual(["min", "max", "step", "buttons", "style"]);
     expect(at("@{hp = 7; wi|}", { typed: "i" })).toBeUndefined();
   });
 
@@ -202,5 +214,50 @@ describe("complete", () => {
     expect(labels(at("unit|", { mode: "expression", typed: "t" }))).toEqual(["unit_price"]);
     expect(labels(at("${unit|}", { mode: "expression", typed: "t" }))).toEqual(["unit_price"]);
     expect(at("|", { mode: "expression", typed: "$" })).toBeUndefined();
+  });
+
+  it("offers the tabs after # and the resources of a tab after its dot", () => {
+    expect(at("${#|}", { typed: "#" })).toEqual({ from: 3, to: 3, items: [{ kind: "resourceTab", label: "color", insert: "color.", caret: 6, reopen: true }] });
+    expect(at("${#col|}", { typed: "l" })).toMatchObject({ from: 3, to: 6, items: [{ label: "color" }] });
+    expect(at("${#color.|}", { typed: "." })).toEqual({
+      from: 9,
+      to: 9,
+      items: [
+        { kind: "reference", label: "red", insert: "red", caret: 3, swatch: "#ef4444" },
+        { kind: "reference", label: "blue", insert: "blue", caret: 4, swatch: "#3b82f6" },
+      ],
+    });
+    expect(labels(at("${#color.bl|}", { typed: "l" }))).toEqual(["blue"]);
+    expect(at("${#other.|}", { typed: "." })).toBeUndefined();
+    expect(at('${"#|"}', { typed: "#" })).toBeUndefined();
+  });
+
+  it("offers the options of a rendered value after its semicolon", () => {
+    expect(labels(at("${hp;|}", { typed: ";" }))).toEqual(["display", "style"]);
+    expect(labels(at('${hp; display: "progress", |}', { typed: " " }))).toEqual(["min", "max", "width", "segments", "style"]);
+    expect(labels(at("${gift; display: |}", { typed: " " }))).toEqual(['"square-checkmark"', '"square"', '"circle-checkmark"', '"circle"', '"progress"']);
+  });
+
+  it("offers the style properties inside a style map and their values", () => {
+    expect(labels(at("${hp; style: {|}}", { typed: "{" }))).toEqual(["color", "fontSize", "fontWeight"]);
+    expect(labels(at("@{hp = 3; style: {color: #color.red, |}}", { typed: " " }))).toEqual(["fontSize", "fontWeight"]);
+    expect(at("${hp; style: {color: |}}", { typed: " " })).toMatchObject({
+      items: [
+        { kind: "reference", label: "#color.red", insert: "#color.red", swatch: "#ef4444" },
+        { kind: "reference", label: "#color.blue" },
+      ],
+    });
+    expect(labels(at("${hp; style: {color: qu|}}", { typed: "u" }))).toEqual(["quantity"]);
+    expect(labels(at("${hp; style: {fontWeight: |}}", { typed: " " }))).toEqual(['"regular"', '"bold"']);
+    expect(labels(at('${hp; style: {fontWeight: "b|"}}', { typed: "b" }))).toEqual(["bold"]);
+    expect(at("${hp; style: {fontSize: |}}", { typed: " " })).toBeUndefined();
+    expect(at("${ {|} }", { typed: "{" })).toBeUndefined();
+  });
+
+  it("treats an element style field as a style map of the element", () => {
+    const style = { mode: "expression", stylePlace: "element" } as const;
+    expect(labels(at("{|}", { ...style, typed: "{" }))).toEqual(["color", "fontSize", "fontWeight", "textAlign"]);
+    expect(labels(at("{textAlign: |}", { ...style, typed: " " }))).toEqual(['"start"', '"center"', '"end"']);
+    expect(labels(at("{a: {|}}", { ...style, typed: "{" }))).toBeUndefined();
   });
 });

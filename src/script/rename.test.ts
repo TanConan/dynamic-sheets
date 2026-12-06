@@ -83,3 +83,19 @@ describe("renaming choice keys", () => {
     expect(renameInExpressionField('size == "large" ? 1 : 0', { ...rename, to: 'say "hi"' })).toBe('size == "say \\"hi\\"" ? 1 : 0');
   });
 });
+
+describe("renaming resource references", () => {
+  const rename: Rename = { kind: "references", tab: "color", names: new Map([["red", "crimson"]]) };
+
+  it("renames the key of every reference of the tab, also in options", () => {
+    expect(renameInTemplate("${#color.red} ${hp; style: {color: #color.red}} ${#color.blue}", plain, rename)).toBe(
+      "${#color.crimson} ${hp; style: {color: #color.crimson}} ${#color.blue}",
+    );
+    expect(renameInTemplate("@{hp = 3; style: {color: #color.red}}", withDeclarations, rename)).toBe("@{hp = 3; style: {color: #color.crimson}}");
+    expect(renameInExpressionField("{color: #color.red}", rename)).toBe("{color: #color.crimson}");
+  });
+
+  it("leaves other tabs and variables alone", () => {
+    expect(renameInExpressionField("#other.red == red", rename)).toBe("#other.red == red");
+  });
+});

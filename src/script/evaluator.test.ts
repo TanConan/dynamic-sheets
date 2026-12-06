@@ -1,21 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { failure, scriptError, success } from "@/script/errors";
 import { evaluateExpression, type Scope } from "@/script/evaluator";
+import { scopeOf } from "@/script/test-scope";
 import { parseExpression } from "@/script/parser";
 import type { Value } from "@/script/values";
-
-function scopeOf(values: Record<string, Value>, broken: string[] = []): Scope {
-  return {
-    lookup: (name) => {
-      if (broken.includes(name)) {
-        return failure(scriptError("divisionByZero", {}));
-      }
-      const value = values[name];
-      return value === undefined ? undefined : success(value);
-    },
-  };
-}
 
 function evaluate(source: string, scope: Scope = scopeOf({})) {
   const parsed = parseExpression(source);
@@ -178,5 +166,40 @@ describe("evaluateExpression", () => {
 
   it("rejects results that are not finite", () => {
     expect(errorOf(`1${"0".repeat(308)} * 10`)).toMatchObject({ code: "invalidNumber" });
+  });
+});
+
+describe("resource references", () => {
+  it("evaluates known references to values that compare by tab and key", () => {
+    expect(valueOf("#color.red")).toEqual({ tab: "color", key: "red" });
+    expect(valueOf("#color.red == #color.red")).toBe(true);
+    expect(valueOf("#color.red != #color.blue")).toBe(true);
+    expect(valueOf("true ? #color.red : #color.blue")).toEqual({ tab: "color", key: "red" });
+  });
+
+  it("reports unknown tabs and keys at their position", () => {
+    expect(errorOf("#colour.red")).toMatchObject({ code: "unknownResourceTab", params: { tab: "colour" }, span: { start: 0, end: 7 } });
+    expect(errorOf("#color.crimson")).toMatchObject({ code: "unknownResource", params: { tab: "color", key: "crimson" } });
+  });
+
+  it("concatenates colors with strings and other values into a string with references", () => {
+    const red = { tab: "color", key: "red" };
+    const blue = { tab: "color", key: "blue" };
+    expect(valueOf('#color.red + " Red!"')).toEqual({ parts: [red, " Red!"] });
+    expect(valueOf('"a" + #color.red + "b" + "c"')).toEqual({ parts: ["a", red, "bc"] });
+    expect(valueOf("#color.red + #color.blue")).toEqual({ parts: [red, blue] });
+    expect(valueOf("3 + #color.red")).toEqual({ parts: ["3", red] });
+    expect(valueOf('#color.red + ""')).toEqual({ parts: [red] });
+    expect(valueOf('(#color.red + "x") + (1 + 2)')).toEqual({ parts: [red, "x3"] });
+  });
+
+  it("compares strings with references part by part", () => {
+    expect(valueOf('#color.red + "x" == #color.red + "x"')).toBe(true);
+    expect(valueOf('#color.red + "x" == #color.blue + "x"')).toBe(false);
+    expect(valueOf('#color.red + "x" == "x"')).toBe(false);
+  });
+
+  it("does not use a string with a reference as a key", () => {
+    expect(errorOf('{a: 1}[#color.red + "a"]')).toMatchObject({ code: "referenceAsText", params: { reference: "#color.red" } });
   });
 });

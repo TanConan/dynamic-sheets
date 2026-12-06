@@ -25,8 +25,9 @@ const props = withDefaults(
     label?: string;
     layout: "fill" | "inline";
     barWidth?: number;
+    readonly?: boolean;
   }>(),
-  { display: "dropdown", segments: 0, orientation: "horizontal", label: undefined, barWidth: undefined },
+  { display: "dropdown", segments: 0, orientation: "horizontal", label: undefined, barWidth: undefined, readonly: false },
 );
 
 const emit = defineEmits<{
@@ -68,6 +69,7 @@ const style = computed(() => [rootStyle.value, props.barWidth === undefined ? {}
       :segments="segments"
       :orientation="orientation"
       :label="label"
+      :readonly="readonly"
       @preview="emit('preview', $event)"
       @change="set"
       @cancel="emit('cancel')"
@@ -217,7 +219,7 @@ const style = computed(() => [rootStyle.value, props.barWidth === undefined ? {}
   flex-shrink: 0;
   width: var(--sheet-number-input-step-size, 1.25em);
   border-radius: 1mm;
-  color: var(--sheet-primary);
+  color: var(--sheet-main, var(--sheet-primary));
 
   &:disabled {
     opacity: 0.3;

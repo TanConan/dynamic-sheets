@@ -6,7 +6,7 @@ import CompletionList from "@/components/ui/CompletionList.vue";
 import type { FieldMarkerInfo } from "@/components/ui/FieldMarker.vue";
 import TextField from "@/components/ui/TextField.vue";
 import { textControlTarget, useTemplateCompletion } from "@/composables/use-template-completion";
-import type { ValueType } from "@/script";
+import type { StylePlace, ValueType } from "@/script";
 import type { CompletionMode } from "@/script/completion";
 
 const props = defineProps<{
@@ -17,6 +17,7 @@ const props = defineProps<{
   error?: string;
   hideLabel?: boolean;
   multiline?: boolean;
+  stylePlace?: StylePlace;
 }>();
 
 const model = defineModel<string>({ required: true });
@@ -47,7 +48,7 @@ const completion = useTemplateCompletion(
     const control = field.value?.control;
     return control === null || control === undefined ? undefined : textControlTarget(control);
   },
-  { mode: props.mode, allowDeclarations: false },
+  { mode: props.mode, allowDeclarations: false, stylePlace: props.stylePlace },
 );
 </script>
 

@@ -1,17 +1,14 @@
 import { z } from "zod";
 
 import { uniqueName } from "@/model/names";
+import type { ThemeColorKey } from "@/model/sheet-colors";
 import { DEFAULT_DISPLAYS, DISPLAYS, type DisplayKind } from "@/script/displays";
 import { NO_SEGMENTS } from "@/script/number-range";
+import { withMapEntry } from "@/script/map-literal";
+import type { FontWeight, TextAlign } from "@/script/style";
 
 const cellIndexSchema = z.int().nonnegative();
 const cellCountSchema = z.int().positive();
-
-export const textStyleSchema = z.object({
-  fontSize: z.number().positive(),
-  fontWeight: z.enum(["regular", "bold"]),
-  textAlign: z.enum(["start", "center", "end"]),
-});
 
 export const optionSchema = z.object({
   id: z.string().min(1),
@@ -30,25 +27,23 @@ const baseElementSchema = z.object({
   w: cellCountSchema,
   h: cellCountSchema,
   z: z.int(),
+  style: z.string(),
 });
 
 export const textElementSchema = baseElementSchema.extend({
   type: z.literal("text"),
   content: z.string(),
-  style: textStyleSchema,
 });
 
 export const labelElementSchema = baseElementSchema.extend({
   type: z.literal("label"),
   content: z.string(),
   for: z.string().nullable(),
-  style: textStyleSchema,
 });
 
 export const textareaElementSchema = baseElementSchema.extend({
   type: z.literal("textarea"),
   name: z.string(),
-  style: textStyleSchema,
 });
 
 export const numberElementSchema = baseElementSchema.extend({
@@ -61,7 +56,6 @@ export const numberElementSchema = baseElementSchema.extend({
   display: z.enum(DISPLAYS.number),
   orientation: orientationSchema,
   segments: z.string(),
-  style: textStyleSchema,
 });
 
 export const checkboxElementSchema = baseElementSchema.extend({
@@ -76,7 +70,6 @@ export const choiceElementSchema = baseElementSchema.extend({
   options: optionsSchema,
   display: z.enum(DISPLAYS.choice),
   orientation: orientationSchema,
-  style: textStyleSchema,
 });
 
 export const elementSchema = z.discriminatedUnion("type", [
@@ -88,7 +81,6 @@ export const elementSchema = z.discriminatedUnion("type", [
   choiceElementSchema,
 ]);
 
-export type TextStyle = z.infer<typeof textStyleSchema>;
 export type Option = z.infer<typeof optionSchema>;
 export type Orientation = z.infer<typeof orientationSchema>;
 export type SheetElement = z.infer<typeof elementSchema>;
@@ -101,7 +93,13 @@ export type OrientedElement = ElementOfType<"choice" | "number">;
 export type DisplayElement = Extract<SheetElement, { type: DisplayKind }>;
 export type OptionKeyProblem = "required" | "duplicate";
 export type InputElement = ElementOfType<"number" | "checkbox" | "choice">;
-export type ElementField = "name" | "content" | "min" | "max" | "step" | "segments" | `option:${string}`;
+export type ElementField = "name" | "content" | "min" | "max" | "step" | "segments" | "style" | `option:${string}`;
+
+export interface ElementStyleDefaults {
+  fontSize: number;
+  fontWeight: FontWeight;
+  textAlign: TextAlign;
+}
 
 export const elementTypes = ["text", "label", "textarea", "number", "checkbox", "choice"] as const satisfies readonly ElementType[];
 
@@ -175,8 +173,16 @@ export function createOption(key: string, label: string): Option {
   return { id: crypto.randomUUID(), key, label };
 }
 
-export function defaultTextStyle(): TextStyle {
-  return { fontSize: 10, fontWeight: "regular", textAlign: "start" };
+export function styleSource(style: { [Name in keyof ElementStyleDefaults]?: ElementStyleDefaults[Name] | undefined }): string {
+  return Object.entries(style).reduce((source, [name, value]) => withMapEntry(source, name, value), "");
+}
+
+export function elementStyleDefaults(type: ElementType): ElementStyleDefaults {
+  return { fontSize: 10, fontWeight: "regular", textAlign: type === "number" ? "center" : "start" };
+}
+
+export function defaultColorKey(type: ElementType): ThemeColorKey {
+  return type === "checkbox" || type === "choice" || type === "number" ? "primary" : "ink";
 }
 
 export function createElement<Type extends ElementType>(
@@ -184,14 +190,14 @@ export function createElement<Type extends ElementType>(
   position: { x: number; y: number },
   takenNames: Iterable<string> = [],
 ): ElementOfType<Type> {
-  const base = { id: crypto.randomUUID(), ...position, ...defaultElementSizes[type], z: 0 };
+  const base = { id: crypto.randomUUID(), ...position, ...defaultElementSizes[type], z: 0, style: "" };
   const nameBase = defaultNameBases[type];
   const name = nameBase === undefined ? "" : uniqueName(nameBase, takenNames);
 
   const elements: { [Key in ElementType]: () => ElementOfType<Key> } = {
-    text: () => ({ ...base, type: "text", content: "", style: defaultTextStyle() }),
-    label: () => ({ ...base, type: "label", content: "", for: null, style: defaultTextStyle() }),
-    textarea: () => ({ ...base, type: "textarea", name, style: defaultTextStyle() }),
+    text: () => ({ ...base, type: "text", content: "" }),
+    label: () => ({ ...base, type: "label", content: "", for: null }),
+    textarea: () => ({ ...base, type: "textarea", name }),
     number: () => ({
       ...base,
       type: "number",
@@ -203,10 +209,9 @@ export function createElement<Type extends ElementType>(
       display: DEFAULT_DISPLAYS.number,
       orientation: "horizontal",
       segments: String(NO_SEGMENTS),
-      style: { ...defaultTextStyle(), textAlign: "center" },
     }),
     checkbox: () => ({ ...base, type: "checkbox", name, display: DEFAULT_DISPLAYS.checkbox }),
-    choice: () => ({ ...base, type: "choice", name, options: [], display: DEFAULT_DISPLAYS.choice, orientation: "vertical", style: defaultTextStyle() }),
+    choice: () => ({ ...base, type: "choice", name, options: [], display: DEFAULT_DISPLAYS.choice, orientation: "vertical" }),
   };
 
   return elements[type]() as ElementOfType<Type>;

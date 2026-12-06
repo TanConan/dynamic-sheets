@@ -14,8 +14,9 @@ const props = withDefaults(
     segments?: number;
     orientation?: Orientation;
     label?: string;
+    readonly?: boolean;
   }>(),
-  { segments: 0, orientation: "horizontal", label: undefined },
+  { segments: 0, orientation: "horizontal", label: undefined, readonly: false },
 );
 
 const emit = defineEmits<{
@@ -60,7 +61,7 @@ function preview(value: number) {
 }
 
 function press(event: PointerEvent) {
-  if (event.button !== 0 || drag !== undefined) {
+  if (event.button !== 0 || drag !== undefined || props.readonly) {
     return;
   }
   event.preventDefault();
@@ -115,7 +116,7 @@ function changeByKeyboard(event: Event) {
 <template>
   <span
     class="sheet-progress-bar"
-    :class="[`sheet-progress-bar--${orientation}`, rootClass]"
+    :class="[`sheet-progress-bar--${orientation}`, rootClass, { 'sheet-progress-bar--readonly': readonly }]"
     :style="[rootStyle, barStyle]"
     data-control
     @pointerdown="press"
@@ -138,6 +139,7 @@ function changeByKeyboard(event: Event) {
       :step="range.step"
       :aria-label="label"
       :aria-orientation="orientation"
+      :disabled="readonly"
       @change="changeByKeyboard"
     />
   </span>
@@ -156,7 +158,7 @@ function changeByKeyboard(event: Event) {
   display: inline-block;
   overflow: clip;
   border-radius: 1mm;
-  background: color-mix(in oklch, var(--sheet-primary) 15%, var(--sheet-paper));
+  background: color-mix(in oklch, var(--sheet-main, var(--sheet-primary)) 15%, var(--sheet-paper));
   cursor: pointer;
   touch-action: pan-y;
 
@@ -174,11 +176,17 @@ function changeByKeyboard(event: Event) {
   touch-action: pan-x;
 }
 
+// A read-only bar (a number rendered with `display: "progress"`) only shows its value.
+.sheet-progress-bar--readonly {
+  cursor: default;
+  touch-action: auto;
+}
+
 .sheet-progress-bar__fill {
   position: absolute;
   inset: 0 auto 0 0;
   width: calc(var(--sheet-progress-fill) * 100%);
-  background: var(--sheet-primary);
+  background: var(--sheet-main, var(--sheet-primary));
 
   .sheet-progress-bar--vertical & {
     inset: auto 0 0;

@@ -22,6 +22,10 @@ const emit = defineEmits<{
   change: [key: string];
 }>();
 
+defineSlots<{
+  label?: (props: { option: ListboxOption }) => unknown;
+}>();
+
 const { rootClass, rootStyle, controlAttrs } = useForwardedAttrs();
 const name = useId();
 </script>
@@ -39,7 +43,11 @@ const name = useId();
     :disabled="options.length === 0"
     :aria-label="label"
     @update:model-value="emit('change', $event)"
-  />
+  >
+    <template v-if="$slots.label" #label="{ option }">
+      <slot name="label" :option="option" />
+    </template>
+  </ListboxSelect>
   <fieldset
     v-else
     v-bind="controlAttrs"
@@ -57,7 +65,9 @@ const name = useId();
         :checked="option.value === value"
         @change="emit('change', option.value)"
       />
-      <span class="sheet-choice__label">{{ option.label }}</span>
+      <span class="sheet-choice__label">
+        <slot name="label" :option="option">{{ option.label }}</slot>
+      </span>
     </label>
   </fieldset>
 </template>
@@ -141,7 +151,7 @@ const name = useId();
     }
 
     &:has(:checked) {
-      background: var(--sheet-primary);
+      background: var(--sheet-main, var(--sheet-primary));
       color: var(--sheet-paper);
     }
   }

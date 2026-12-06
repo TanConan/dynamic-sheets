@@ -6,14 +6,17 @@ import { elementIcons } from "@/components/sheet/element-icons";
 import { rangeForOffsets } from "@/components/sheet/text-range";
 import type { CompletionListItem } from "@/components/ui/CompletionList.vue";
 import type { FloatingAnchor } from "@/components/ui/FloatingListbox.vue";
-import { complete, type Completion, type CompletionKind, type CompletionMode, type CompletionVariable } from "@/script/completion";
-import { formatValue } from "@/script";
+import { complete, type Completion, type CompletionKind, type CompletionMode, type CompletionResources, type CompletionVariable } from "@/script/completion";
+import { formatValue, type StylePlace } from "@/script";
 import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import IconBraces from "~icons/lucide/braces";
 import IconKey from "~icons/lucide/key-round";
 import IconLayoutTemplate from "~icons/lucide/layout-template";
+import IconHash from "~icons/lucide/hash";
 import IconList from "~icons/lucide/list";
+import IconPaintbrush from "~icons/lucide/paintbrush";
+import IconPalette from "~icons/lucide/palette";
 import IconSlidersHorizontal from "~icons/lucide/sliders-horizontal";
 import IconSquareFunction from "~icons/lucide/square-function";
 import IconToggleLeft from "~icons/lucide/toggle-left";
@@ -30,6 +33,7 @@ export interface CompletionTarget {
 export interface TemplateCompletionOptions {
   mode: CompletionMode;
   allowDeclarations: boolean;
+  stylePlace?: StylePlace;
 }
 
 const IDENTIFIER_CHAR = /^[A-Za-z0-9_]$/;
@@ -45,6 +49,11 @@ const kindIcons: Record<CompletionKind, Component> = {
   numberOption: IconSlidersHorizontal,
   checkboxOption: IconSlidersHorizontal,
   choiceOption: IconSlidersHorizontal,
+  valueOption: IconSlidersHorizontal,
+  styleProperty: IconPaintbrush,
+  styleValue: IconPaintbrush,
+  resourceTab: IconHash,
+  reference: IconPalette,
   display: IconLayoutTemplate,
   variable: IconVariable,
   function: IconSquareFunction,
@@ -137,6 +146,10 @@ export function useTemplateCompletion(target: () => CompletionTarget | undefined
       })),
   );
 
+  const resources = computed((): CompletionResources => ({
+    color: sheetStore.colors.map((color) => ({ key: color.key, swatch: color.light })),
+  }));
+
   const items = computed((): CompletionListItem[] =>
     (completion.value?.items ?? []).map((item, index) => ({
       id: `${listId}-${index}`,
@@ -144,6 +157,7 @@ export function useTemplateCompletion(target: () => CompletionTarget | undefined
       detail: item.detail,
       description: t(`completion.kinds.${item.kind}`),
       icon: kindIcons[item.kind],
+      swatch: item.swatch,
     })),
   );
 
@@ -155,8 +169,9 @@ export function useTemplateCompletion(target: () => CompletionTarget | undefined
       return;
     }
     const next = complete(
-      { source: current.text(), caret, mode: options.mode, allowDeclarations: options.allowDeclarations, explicit, typed },
+      { source: current.text(), caret, mode: options.mode, allowDeclarations: options.allowDeclarations, stylePlace: options.stylePlace, explicit, typed },
       variables.value,
+      resources.value,
     );
     if (next === undefined) {
       close();

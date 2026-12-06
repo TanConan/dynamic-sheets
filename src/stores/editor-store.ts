@@ -7,6 +7,7 @@ import type { ElementOfType, SheetElement } from "@/model/elements";
 import type { SheetValue } from "@/model/sheet";
 import type { Span, Value } from "@/script";
 import { useHistoryStore } from "@/stores/history-store";
+import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
 const editorModeSchema = z.enum(["design", "fill"]);
@@ -30,6 +31,7 @@ export const useEditorStore = defineStore(
   () => {
     const sheetStore = useSheetStore();
     const history = useHistoryStore();
+    const script = useScriptStore();
 
     const mode = ref<EditorMode>("design");
 
@@ -170,10 +172,10 @@ export const useEditorStore = defineStore(
     }
 
     function zoomToReadableSize(element: SheetElement) {
-      if (!("style" in element) || viewportWidth.value === 0) {
+      if (viewportWidth.value === 0) {
         return;
       }
-      const fontSizeInPixels = element.style.fontSize * POINTS_TO_PIXELS;
+      const fontSizeInPixels = script.elementStyleOf(element).fontSize * POINTS_TO_PIXELS;
       if (fontSizeInPixels * renderedZoom.value >= MIN_COMFORTABLE_FONT_SIZE) {
         return;
       }

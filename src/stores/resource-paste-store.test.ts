@@ -16,6 +16,7 @@ const stored = vi.hoisted(() => new WeakMap<object, Record<string, unknown>>());
 vi.mock("@/model/resource-kinds", () => {
   const swatches: ResourceKind = {
     tab: "swatch",
+    referenceTab: "color",
     schema: z.object({ value: z.string() }),
     resourcesOf: (sheet: Sheet) => stored.get(sheet) ?? {},
     add: (sheet: Sheet, key: string, content: unknown) => {
@@ -34,8 +35,11 @@ function setup() {
   const resourcePaste = useResourcePasteStore();
   const pageId = sheet.pages[0]?.id ?? "";
   stored.set(sheet.sheet, { red: { value: "#e00" }, blue: { value: "#00f" } });
-  const paste = (resources: Record<string, Record<string, unknown>>) =>
-    design.paste({ elements: [createElement("text", { x: 0, y: 0 })], values: {}, resources }, { kind: "cell", pageId, position: { x: 2, y: 2 } });
+  const paste = (resources: Record<string, Record<string, unknown>>, content = "") =>
+    design.paste(
+      { elements: [{ ...createElement("text", { x: 0, y: 0 }), content }], values: {}, resources },
+      { kind: "cell", pageId, position: { x: 2, y: 2 } },
+    );
   return { sheet, dialogs, history, resourcePaste, paste };
 }
 
@@ -96,5 +100,18 @@ describe("resource paste store", () => {
     expect(dialogs.confirmingDiscard).toBe(false);
     expect(sheet.elements).toHaveLength(0);
     expect(stored.get(sheet.sheet)).toEqual({ red: { value: "#e00" }, blue: { value: "#00f" } });
+  });
+
+  it("points the references of the pasted elements to renamed copies, and only theirs", () => {
+    const { sheet, resourcePaste, paste } = setup();
+    const pageId = sheet.pages[0]?.id ?? "";
+    const existing = sheet.addElement(pageId, "text", { x: 10, y: 10 });
+    sheet.updateElement(existing?.id ?? "", { content: "${#color.red}" });
+    paste({ swatch: { red: { value: "#f00" } } }, "${#color.red} ${#color.blue}");
+
+    resourcePaste.choose("swatch.red", "copy");
+    resourcePaste.confirm();
+
+    expect(sheet.elements.map((element) => (element.type === "text" ? element.content : ""))).toEqual(["${#color.red}", "${#color.red_2} ${#color.blue}"]);
   });
 });

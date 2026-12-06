@@ -2,14 +2,15 @@ export {
   collectIdentifiers,
   type BinaryOperator,
   type Declaration,
-  type DeclarationOption,
+  type ValueOption,
   type Expression,
   type Span,
   type UnaryOperator,
   walkExpression,
 } from "@/script/ast";
-export { declarationChoiceKeys, fixedValueOf, NUMBER_CONTROL_DEFAULTS, type InlineControl } from "@/script/controls";
-export { DISPLAYS, type Display, type DisplayKind } from "@/script/displays";
+export { type CompletionResource, type CompletionResources } from "@/script/completion";
+export { declarationChoiceKeys, fixedValueOf, NUMBER_CONTROL_DEFAULTS, type Choice, type InlineControl } from "@/script/controls";
+export { DISPLAYS, VALUE_DISPLAYS, type Display, type DisplayKind } from "@/script/displays";
 export { failure, scriptError, scriptErrorKey, success, type Result, type ScriptError, type ScriptErrorCode, type ScriptErrorParams } from "@/script/errors";
 export { evaluateExpression, type Scope } from "@/script/evaluator";
 export { identifierProblem, isReservedName, isValidIdentifier, variableNameProblem, type VariableNameProblem } from "@/script/identifiers";
@@ -23,7 +24,8 @@ export {
   type NumberRange,
   type NumberSettings,
 } from "@/script/number-range";
-export { parseDeclaration, parseExpression } from "@/script/parser";
+export { literalValueOf, parseMapLiteral, withMapEntry } from "@/script/map-literal";
+export { parseDeclaration, parseExpression, parseInterpolation } from "@/script/parser";
 export { declaredNames, renameInExpressionField, renameInTemplate, type Rename } from "@/script/rename";
 export {
   parseExpressionField,
@@ -38,6 +40,23 @@ export {
   type TemplateOptions,
   type TemplatePart,
 } from "@/script/template";
-export { expressionOccurrences, templateOccurrences, type ControlOptionPlace, type Occurrence } from "@/script/uses";
-export { formatValue, sourceLiteral, typeOf, type Value, type ValueType } from "@/script/values";
-export { evaluateVariables, type Evaluation, type Variable, type VariableDefinition, type VariableSource } from "@/script/variables";
+export { evaluateStyle, TEXT_ALIGNS, type FontWeight, type StylePlace, type StylePropertyName, type TextAlign, type ValueStyle } from "@/script/style";
+export { expressionOccurrences, referenceTarget, templateOccurrences, type ControlOptionPlace, type Occurrence } from "@/script/uses";
+export {
+  formatValue,
+  isReferenceTab,
+  isReferenceValue,
+  REFERENCE_TABS,
+  referenceLiteral,
+  referenceValue,
+  sourceLiteral,
+  stringParts,
+  typeOf,
+  valuesEqual,
+  type ReferenceTab,
+  type ReferenceValue,
+  type StringPart,
+  type Value,
+  type ValueType,
+} from "@/script/values";
+export { evaluateVariables, type Evaluation, type ResourceLookup, type Variable, type VariableDefinition, type VariableSource } from "@/script/variables";

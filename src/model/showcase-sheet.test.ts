@@ -4,7 +4,7 @@ import { elementTypes } from "@/model/elements";
 import { gridSize, rectsOverlap } from "@/model/layout";
 import { sheetSchema } from "@/model/sheet";
 import { createShowcaseSheet } from "@/model/showcase-sheet";
-import { DEFAULT_DISPLAYS, DISPLAYS, type DisplayKind } from "@/script/displays";
+import { DEFAULT_DISPLAYS, DISPLAYS, VALUE_DISPLAYS, type DisplayKind } from "@/script/displays";
 
 describe("showcase sheet", () => {
   const sheet = createShowcaseSheet();
@@ -46,6 +46,16 @@ describe("showcase sheet", () => {
           ).toBe(true);
         }
       }
+    }
+  });
+
+  it("shows every display of rendered values", () => {
+    const sources = [...textareaValues, ...elements.flatMap((element) => (element.type === "text" || element.type === "label" ? [element.content] : []))];
+    for (const display of Object.values(VALUE_DISPLAYS).flat()) {
+      expect(
+        sources.some((source) => new RegExp(`\\$\\{[^@]*display: "${display}"`).test(source)),
+        `rendered value with display ${display}`,
+      ).toBe(true);
     }
   });
 });

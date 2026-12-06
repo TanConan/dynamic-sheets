@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bottomZ, byZ, createElement, elementSchema, elementTypes, isNamedElement, topZ } from "@/model/elements";
+import { bottomZ, byZ, createElement, defaultColorKey, elementSchema, elementTypes, isNamedElement, topZ } from "@/model/elements";
 import { copyName, uniqueName } from "@/model/names";
 
 describe("createElement", () => {
@@ -22,6 +22,19 @@ describe("createElement", () => {
   it("knows which elements have a name", () => {
     expect(isNamedElement(createElement("checkbox", { x: 0, y: 0 }))).toBe(true);
     expect(isNamedElement(createElement("label", { x: 0, y: 0 }))).toBe(false);
+  });
+});
+
+describe("defaultColorKey", () => {
+  it("gives text elements ink and controls primary", () => {
+    expect(elementTypes.map((type) => [type, defaultColorKey(type)])).toEqual([
+      ["text", "ink"],
+      ["label", "ink"],
+      ["textarea", "ink"],
+      ["number", "primary"],
+      ["checkbox", "primary"],
+      ["choice", "primary"],
+    ]);
   });
 });
 

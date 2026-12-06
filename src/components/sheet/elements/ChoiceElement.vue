@@ -2,6 +2,7 @@
 import { computed } from "vue";
 
 import { renderedPartsToText } from "@/components/sheet/rendered-parts";
+import RenderedText from "@/components/sheet/RenderedText.vue";
 import { controlId } from "@/components/sheet/sheet-ids";
 import type { ListboxOption } from "@/components/ui/ListboxSelect.vue";
 import SheetChoice from "@/components/ui/SheetChoice.vue";
@@ -18,10 +19,19 @@ const editor = useEditorStore();
 const script = useScriptStore();
 const { labelIds, fallbackName } = useElementLabels(() => props.element);
 
-const options = computed((): ListboxOption[] => {
-  const labels = script.optionLabelsOf(props.element.id).map(renderedPartsToText);
-  return props.element.options.map((option, index) => ({ value: option.key, label: labels[index] ?? option.key }));
-});
+const labelParts = computed(() => script.optionLabelsOf(props.element.id));
+
+const options = computed((): ListboxOption[] =>
+  props.element.options.map((option, index) => {
+    const parts = labelParts.value[index];
+    return { value: option.key, label: parts === undefined ? option.key : renderedPartsToText(parts) };
+  }),
+);
+
+function labelOf(key: string) {
+  const index = props.element.options.findIndex((option) => option.key === key);
+  return { parts: labelParts.value[index] ?? [], source: props.element.options[index]?.label ?? "" };
+}
 
 const value = computed(() => String(script.valueOf(props.element.id) ?? ""));
 </script>
@@ -39,7 +49,11 @@ const value = computed(() => String(script.valueOf(props.element.id) ?? ""));
     :aria-labelledby="labelIds.length > 0 ? labelIds.join(' ') : undefined"
     :data-scroll-container="element.display === 'radio' ? '' : undefined"
     @change="editor.setValue(element.id, $event)"
-  />
+  >
+    <template #label="{ option }">
+      <RenderedText v-bind="labelOf(option.value)" />
+    </template>
+  </SheetChoice>
 </template>
 
 <style lang="scss" scoped>

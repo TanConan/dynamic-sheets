@@ -31,7 +31,7 @@ describe("occurrences of variables", () => {
 
   it("ignores strings, map keys, access keys and function names", () => {
     const source = '${"hp" + fees.small + {hp: 1}.hp + floor(level)}';
-    expect(templateOccurrences(parseTemplate(source, { allowDeclarations: false })).map((occurrence) => occurrence.name)).toEqual(["fees", "level"]);
+    expect(templateOccurrences(parseTemplate(source, { allowDeclarations: false })).map((occurrence) => occurrence.target)).toEqual(["fees", "level"]);
   });
 
   it("skips parts with syntax errors", () => {
@@ -41,6 +41,15 @@ describe("occurrences of variables", () => {
 
   it("finds identifiers in expression fields with their position in the field", () => {
     const parsed = parseExpressionField("${level * 2}");
-    expect(parsed.ok && expressionOccurrences(parsed.value)).toEqual([{ name: "level", span: { start: 2, end: 7 }, expression: { start: 2, end: 11 } }]);
+    expect(parsed.ok && expressionOccurrences(parsed.value)).toEqual([{ target: "level", span: { start: 2, end: 7 }, expression: { start: 2, end: 11 } }]);
+  });
+
+  it("counts color references and the options of interpolations", () => {
+    const source = "${hp; style: {color: #color.red}} ${#color.blue}";
+    expect(templateOccurrences(parseTemplate(source, { allowDeclarations: false })).map(({ target, controlOption }) => ({ target, controlOption }))).toEqual([
+      { target: "hp", controlOption: undefined },
+      { target: "#color.red", controlOption: { control: "hp", option: "style" } },
+      { target: "#color.blue", controlOption: undefined },
+    ]);
   });
 });

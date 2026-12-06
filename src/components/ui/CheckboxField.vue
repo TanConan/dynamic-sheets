@@ -8,8 +8,9 @@ withDefaults(
     label: string;
     hint?: string;
     variant?: "checkbox" | "switch";
+    disabled?: boolean;
   }>(),
-  { hint: undefined, variant: "checkbox" },
+  { hint: undefined, variant: "checkbox", disabled: false },
 );
 
 const model = defineModel<boolean>({ required: true });
@@ -24,6 +25,7 @@ const hintId = useId();
       type="checkbox"
       class="checkbox-field__input"
       :class="`checkbox-field__input--${variant}`"
+      :disabled="disabled"
       :aria-describedby="hint ? hintId : undefined"
     />
     <span class="checkbox-field__text">
@@ -75,6 +77,11 @@ const hintId = useId();
   &:checked {
     border-color: var(--color-primary);
     background-color: var(--color-primary);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 
   @media (pointer: coarse) {

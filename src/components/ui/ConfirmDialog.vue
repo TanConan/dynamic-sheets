@@ -25,6 +25,7 @@ function cancel() {
 <template>
   <AppDialog :open="open" :title="title" size="sm" @update:open="(value) => value || cancel()">
     <p class="confirm-dialog__message">{{ message }}</p>
+    <slot />
     <template #footer>
       <AppButton @click="cancel">{{ cancelLabel }}</AppButton>
       <AppButton variant="danger" @click="emit('confirm')">{{ confirmLabel }}</AppButton>
@@ -34,6 +35,7 @@ function cancel() {
 
 <style lang="scss" scoped>
 .confirm-dialog__message {
+  margin-bottom: var(--space-sm);
   font-size: var(--font-size-sm);
 }
 </style>

@@ -6,6 +6,7 @@ import { computed, ref, useTemplateRef, watch } from "vue";
 import DesignContextMenu, { type DesignMenuTarget } from "@/components/sheet/DesignContextMenu.vue";
 import { elementNodeOf, pageCellAt } from "@/components/sheet/sheet-dom";
 import SheetPage from "@/components/sheet/SheetPage.vue";
+import { colorVariableName } from "@/components/sheet/sheet-style";
 import ContextMenu from "@/components/ui/ContextMenu.vue";
 import { useContextMenuTrigger, type ContextMenuRequest } from "@/composables/use-context-menu-trigger";
 import { useDesignPointer } from "@/composables/use-design-pointer";
@@ -63,6 +64,7 @@ const sheetStyle = computed(() => {
     "--cell-size": `${grid.cellSize}mm`,
     "--sheet-zoom": editor.renderedZoom,
     ...Object.fromEntries(themeColors(sheetStore.colors).map((color) => [`--sheet-${color.key}`, color.light])),
+    ...Object.fromEntries(sheetStore.colors.map((color) => [colorVariableName(color.key), color.light])),
   };
 });
 </script>

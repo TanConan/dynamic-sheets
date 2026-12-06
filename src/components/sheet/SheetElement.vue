@@ -11,7 +11,8 @@ import NumberElement from "@/components/sheet/elements/NumberElement.vue";
 import TextareaElement from "@/components/sheet/elements/TextareaElement.vue";
 import TextElement from "@/components/sheet/elements/TextElement.vue";
 import { useContentOverflow } from "@/composables/use-content-overflow";
-import { isNamedElement, type SheetElement } from "@/model/elements";
+import { elementStyleProperties } from "@/components/sheet/sheet-style";
+import { defaultColorKey, isNamedElement, type SheetElement } from "@/model/elements";
 import { gridAreaOf } from "@/model/layout";
 import { useDesignStore } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
@@ -52,14 +53,7 @@ const style = computed(() => {
   return {
     gridArea: gridAreaOf(rect),
     "--element-z": editor.isEditing(element.id) ? EDITING_LAYER : design.layerOf(element),
-    ...("style" in element
-      ? {
-          fontSize: `${element.style.fontSize}pt`,
-          fontWeight: element.style.fontWeight === "bold" ? "bold" : "normal",
-          textAlign: element.style.textAlign,
-          "--text-align": element.style.textAlign,
-        }
-      : {}),
+    ...elementStyleProperties(script.elementStyleOf(element), defaultColorKey(element.type)),
   };
 });
 

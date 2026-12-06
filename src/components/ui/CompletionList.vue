@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import type { Component } from "vue";
 
+import ColorSwatch from "@/components/ui/ColorSwatch.vue";
 import FloatingListbox, { type FloatingAnchor } from "@/components/ui/FloatingListbox.vue";
 
 export interface CompletionListItem {
@@ -9,6 +10,7 @@ export interface CompletionListItem {
   detail?: string;
   description?: string;
   icon?: Component;
+  swatch?: string;
 }
 
 defineProps<{
@@ -27,7 +29,8 @@ const emit = defineEmits<{
 <template>
   <FloatingListbox :id="id" class="completion-list" :items="items" :active-index="activeIndex" :anchor="anchor" :label="label" @select="emit('select', $event)">
     <template #item="{ item }">
-      <component :is="item.icon" v-if="item.icon" class="completion-list__icon" aria-hidden="true" />
+      <ColorSwatch v-if="item.swatch" class="completion-list__icon" :color="item.swatch" />
+      <component :is="item.icon" v-else-if="item.icon" class="completion-list__icon" aria-hidden="true" />
       <span class="completion-list__label">{{ item.label }}</span>
       <span v-if="item.detail" class="completion-list__detail">{{ item.detail }}</span>
       <span v-if="item.description" class="completion-list__description">{{ item.description }}</span>

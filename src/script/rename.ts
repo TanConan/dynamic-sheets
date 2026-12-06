@@ -5,7 +5,8 @@ import { parseExpressionField, parseTemplate, templateDeclarations, templateExpr
 export type Rename =
   | { kind: "variable"; from: string; to: string }
   | { kind: "variables"; names: ReadonlyMap<string, string> }
-  | { kind: "choice-key"; variable: string; from: string; to: string };
+  | { kind: "choice-key"; variable: string; from: string; to: string }
+  | { kind: "references"; tab: string; names: ReadonlyMap<string, string> };
 
 interface Edit {
   span: Span;
@@ -35,6 +36,12 @@ function renameEdits(expression: Expression, rename: Rename): Edit[] {
     const renamed = node.kind === "identifier" ? renamedVariable(rename, node.name) : undefined;
     if (renamed !== undefined) {
       edits.push({ span: node.span, text: renamed });
+    }
+    if (node.kind === "reference" && rename.kind === "references" && node.tab === rename.tab) {
+      const renamedKey = rename.names.get(node.key);
+      if (renamedKey !== undefined) {
+        edits.push({ span: node.keySpan, text: renamedKey });
+      }
     }
     if (rename.kind === "choice-key" && node.kind === "binary" && (node.operator === "==" || node.operator === "!=")) {
       const pairs = [

@@ -14,6 +14,7 @@ import { sameContent, validResources, type ResourceKind } from "@/model/resource
 
 const swatches: ResourceKind = {
   tab: "swatch",
+  referenceTab: "color",
   schema: z.object({ value: z.string() }),
   resourcesOf: () => ({}),
   add: () => undefined,
@@ -22,6 +23,7 @@ const swatches: ResourceKind = {
 
 const gradients: ResourceKind = {
   tab: "gradient",
+  referenceTab: "color",
   schema: z.object({ stops: z.array(z.string()) }),
   resourcesOf: () => ({}),
   add: () => undefined,

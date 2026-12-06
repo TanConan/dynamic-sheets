@@ -191,16 +191,16 @@ describe("script store", () => {
 
       expect(script.usesOf("level")).toEqual([
         {
-          name: "level",
+          target: "level",
           elementId: size.id,
           field: `option:${size.type === "choice" ? size.options[0]?.id : ""}`,
           span: { start: 9, end: 14 },
           expression: "level",
           expressionStart: 9,
         },
-        { name: "level", elementId: notes.id, field: "content", span: { start: 8, end: 13 }, expression: "level", expressionStart: 8 },
+        { target: "level", elementId: notes.id, field: "content", span: { start: 8, end: 13 }, expression: "level", expressionStart: 8 },
         {
-          name: "level",
+          target: "level",
           elementId: notes.id,
           field: "content",
           span: { start: 33, end: 38 },
@@ -208,8 +208,8 @@ describe("script store", () => {
           expressionStart: 33,
           controlOption: { control: "rolls", option: "max" },
         },
-        { name: "level", elementId: bonus.id, field: "min", span: { start: 2, end: 7 }, expression: "level", expressionStart: 2 },
-        { name: "level", elementId: bonus.id, field: "max", span: { start: 0, end: 5 }, expression: "level * 2", expressionStart: 0 },
+        { target: "level", elementId: bonus.id, field: "min", span: { start: 2, end: 7 }, expression: "level", expressionStart: 2 },
+        { target: "level", elementId: bonus.id, field: "max", span: { start: 0, end: 5 }, expression: "level * 2", expressionStart: 0 },
       ]);
       expect(script.usesOf("bonus")).toEqual([]);
       expect(level.id).not.toBe(bonus.id);
@@ -223,18 +223,45 @@ describe("script store", () => {
       expect(script.usesOf("parts").map((use) => use.field)).toEqual(["segments"]);
     });
 
-    it("lists declared and unknown variables sorted by name, with their sources and uses", () => {
+    it("lists declared variables sorted by name, with their sources and uses, and the unknown ones apart", () => {
       const { sheet, script, add } = setup();
       const strength = add("number", { name: "strength" });
       const notes = add("textarea");
-      sheet.setValue(notes.id, "@{damage = strength + strenght}");
+      sheet.setValue(notes.id, "@{damage = strength + strenght + #color.red}");
 
       const entries = script.variableEntries;
-      expect(entries.map((entry) => entry.name)).toEqual(["damage", "strenght", "strength"]);
+      expect(entries.map((entry) => entry.name)).toEqual(["damage", "strength"]);
       expect(entries[0]).toMatchObject({ origin: { kind: "declaration", elementId: notes.id }, uses: [] });
-      expect(entries[1]).toMatchObject({ result: { ok: false, error: { code: "unknownVariable" } }, uses: [{ elementId: notes.id }] });
-      expect(entries[1]?.origin).toBeUndefined();
-      expect(entries[2]).toMatchObject({ origin: { kind: "element", elementId: strength.id }, uses: [{ elementId: notes.id, span: { start: 11, end: 19 } }] });
+      expect(entries[1]).toMatchObject({ origin: { kind: "element", elementId: strength.id }, uses: [{ elementId: notes.id, span: { start: 11, end: 19 } }] });
+      expect(script.unknownVariables).toMatchObject([{ key: "strenght", error: { code: "unknownVariable" }, uses: [{ elementId: notes.id }] }]);
+    });
+  });
+
+  describe("element style and color references", () => {
+    it("evaluates the element style over its defaults and reports its errors on the Style field", () => {
+      const { sheet, script, add } = setup();
+      const amount = add("number", { name: "amount", style: "{fontSize: 14, color: #color.red}" });
+      expect(script.elementStyleOf(amount)).toEqual({ fontSize: 14, fontWeight: "regular", textAlign: "center", color: { tab: "color", key: "red" } });
+
+      sheet.updateElement(amount.id, { style: "{fontSize: 14, color: #color.nope}" });
+      expect(script.elementStyleOf(sheet.findElement(amount.id) ?? amount)).toEqual({ fontSize: 10, fontWeight: "regular", textAlign: "center" });
+      expect(script.fieldErrorsOf(amount.id).style).toMatchObject([{ code: "unknownResource" }]);
+      expect(script.errorsOf(amount.id)).toMatchObject([{ code: "unknownResource" }]);
+    });
+
+    it("counts color uses in all fields and lists the unknown colors", () => {
+      const { sheet, script, add } = setup();
+      const title = add("text", { content: "${#color.red}", style: "{color: #color.blue}" });
+      const notes = add("textarea");
+      sheet.setValue(notes.id, "${1; style: {color: #color.crimson}}");
+
+      expect(script.usesOf("#color.red")).toMatchObject([{ elementId: title.id, field: "content" }]);
+      expect(script.usesOf("#color.blue")).toMatchObject([{ elementId: title.id, field: "style" }]);
+      expect(script.unknownColors).toMatchObject([
+        { key: "crimson", error: { code: "unknownResource" }, uses: [{ elementId: notes.id, controlOption: { control: "1", option: "style" } }] },
+      ]);
+      expect(script.referencedKeys("color", [title.id])).toEqual(["red", "blue"]);
+      expect(script.unknownVariables).toEqual([]);
     });
   });
 });

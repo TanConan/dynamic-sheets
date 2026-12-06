@@ -7,7 +7,9 @@ import AppDialog from "@/components/ui/AppDialog.vue";
 import CheckboxField from "@/components/ui/CheckboxField.vue";
 import ColorField from "@/components/ui/ColorField.vue";
 import ColorSwatch from "@/components/ui/ColorSwatch.vue";
+import ConfirmDialog from "@/components/ui/ConfirmDialog.vue";
 import TextField from "@/components/ui/TextField.vue";
+import UsesTree from "@/components/dialogs/resources/UsesTree.vue";
 import { useOpenModel } from "@/composables/use-open-model";
 import { cssColorToHex } from "@/model/color";
 import { automaticDark, darkColor } from "@/model/sheet-colors";
@@ -54,6 +56,11 @@ const paperStyle = computed(() => {
   };
 });
 
+const confirmingRemoval = useOpenModel(
+  () => colors.confirmingRemoval,
+  () => colors.cancelRemove(),
+);
+
 const error = computed(() => {
   const problem = colors.problem;
   return problem === undefined ? undefined : t(`editColorDialog.${problem}`, { key: colors.key });
@@ -91,6 +98,16 @@ const error = computed(() => {
         {{ colors.isAdding ? t("editColorDialog.add") : t("editColorDialog.save") }}
       </AppButton>
     </template>
+    <ConfirmDialog
+      v-model:open="confirmingRemoval"
+      :title="t('editColorDialog.removeUsedTitle')"
+      :message="t('editColorDialog.removeUsedMessage', { key: colors.editedKey ?? '' }, colors.editedUses.length)"
+      :confirm-label="t('editColorDialog.removeAnyway')"
+      :cancel-label="t('common.cancel')"
+      @confirm="colors.confirmRemove"
+    >
+      <UsesTree :uses="colors.editedUses" />
+    </ConfirmDialog>
   </AppDialog>
 </template>
 

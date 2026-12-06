@@ -1,4 +1,4 @@
-import type { BinaryOperator, Declaration, DeclarationOption, Expression, MapEntry, Span } from "@/script/ast";
+import type { BinaryOperator, Declaration, Expression, Interpolation, MapEntry, Span, ValueOption } from "@/script/ast";
 import { capture, raise, type Result } from "@/script/errors";
 import { tokenize, type Operator, type Token } from "@/script/lexer";
 
@@ -30,6 +30,15 @@ export function parseExpression(source: string, offset = 0): Result<Expression> 
   });
 }
 
+export function parseInterpolation(source: string, offset = 0): Result<Interpolation> {
+  return capture(() => {
+    const parser = new Parser(tokenize(source, offset));
+    const interpolation = parser.parseInterpolation();
+    parser.expectEnd();
+    return interpolation;
+  });
+}
+
 export function parseDeclaration(source: string, offset = 0): Result<Declaration> {
   return capture(() => {
     const parser = new Parser(tokenize(source, offset));
@@ -44,6 +53,11 @@ class Parser {
 
   constructor(private readonly tokens: Token[]) {}
 
+  parseInterpolation(): Interpolation {
+    const expression = this.parseExpression();
+    return this.consumeOperator(";") ? { expression, options: this.parseOptions() } : { expression };
+  }
+
   parseDeclaration(span: Span): Declaration {
     const name = this.next();
     const equals = this.next();
@@ -57,8 +71,8 @@ class Parser {
     return { name: name.text, nameSpan: name.span, expression, options: this.parseOptions() };
   }
 
-  private parseOptions(): DeclarationOption[] {
-    const options: DeclarationOption[] = [];
+  private parseOptions(): ValueOption[] {
+    const options: ValueOption[] = [];
     while (this.peek().kind !== "end") {
       options.push(this.parseOption());
       if (!this.consumeOperator(",")) {
@@ -68,7 +82,7 @@ class Parser {
     return options;
   }
 
-  private parseOption(): DeclarationOption {
+  private parseOption(): ValueOption {
     const { name, span } = this.parseKey();
     if (!this.consumeOperator(":")) {
       return { name, nameSpan: span, span };
@@ -121,7 +135,7 @@ class Parser {
     let expression = this.parsePrimary();
     for (;;) {
       if (this.consumeOperator(".")) {
-        const key = this.expectIdentifier();
+        const key = this.expectWord();
         const keyLiteral: Expression = { kind: "literal", value: key.text, span: key.span };
         expression = { kind: "access", target: expression, key: keyLiteral, span: this.spanSince(start) };
       } else if (this.consumeOperator("[")) {
@@ -160,11 +174,28 @@ class Parser {
     if (token.text === "{") {
       return this.parseMap(token);
     }
+    if (token.text === "#") {
+      return this.parseReference(token);
+    }
     if (token.text === "!" || token.text === "-") {
       const operand = this.parseExpression(UNARY_BINDING_POWER);
       return { kind: "unary", operator: token.text, operand, span: { start: token.span.start, end: this.lastSpan().end } };
     }
     return raise("unexpectedToken", { token: token.text }, token.span);
+  }
+
+  private parseReference(hash: Token): Expression {
+    const tab = this.expectIdentifier();
+    this.expectOperator(".");
+    const key = this.expectWord();
+    return {
+      kind: "reference",
+      tab: tab.text,
+      key: key.text,
+      tabSpan: joinSpans(hash.span, tab.span),
+      keySpan: key.span,
+      span: joinSpans(hash.span, key.span),
+    };
   }
 
   private parseMap(opening: Token): Expression {
@@ -256,6 +287,11 @@ class Parser {
   private expectIdentifier(): Extract<Token, { kind: "identifier" }> {
     const token = this.next();
     return token.kind === "identifier" ? token : unexpected(token);
+  }
+
+  private expectWord(): Extract<Token, { kind: "identifier" | "boolean" }> {
+    const token = this.next();
+    return token.kind === "identifier" || token.kind === "boolean" ? token : unexpected(token);
   }
 }
 

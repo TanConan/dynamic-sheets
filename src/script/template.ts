@@ -1,13 +1,21 @@
-import { collectIdentifiers, type Declaration, type Expression, type Span } from "@/script/ast";
-import { expressionControl, renderDeclarationControl, validateDeclarationOptions, type InlineControl } from "@/script/controls";
+import { collectIdentifiers, type Declaration, type Expression, type Span, type ValueOption } from "@/script/ast";
+import {
+  presentDeclaration,
+  presentInterpolation,
+  validateDeclarationOptions,
+  validateInterpolationOptions,
+  type InlineControl,
+  type ValuePresentation,
+} from "@/script/controls";
 import { failure, scriptError, success, type Result, type ScriptError } from "@/script/errors";
 import { evaluateExpression, type Scope } from "@/script/evaluator";
-import { parseDeclaration, parseExpression } from "@/script/parser";
-import { formatValue, type Value } from "@/script/values";
+import { parseDeclaration, parseExpression, parseInterpolation } from "@/script/parser";
+import type { ValueStyle } from "@/script/style";
+import { formatValue, referenceIn, referenceLiteral, type Value } from "@/script/values";
 
 export type TemplatePart =
   | { kind: "text"; text: string; span: Span }
-  | { kind: "expression"; expression: Expression; span: Span }
+  | { kind: "expression"; expression: Expression; options?: ValueOption[]; span: Span }
   | { kind: "declaration"; declaration: Declaration; span: Span }
   | { kind: "invalid"; source: string; error: ScriptError; span: Span };
 
@@ -22,7 +30,7 @@ export interface TemplateOptions {
 
 export type RenderedPart =
   | { kind: "text"; text: string; span: Span }
-  | { kind: "value"; text: string; value: Value; span: Span; control?: InlineControl; errors?: ScriptError[] }
+  | { kind: "value"; text: string; value: Value; span: Span; control?: InlineControl; style?: ValueStyle; errors?: ScriptError[] }
   | { kind: "error"; source: string; error: ScriptError; span: Span };
 
 export type TagSigil = "$" | "@";
@@ -109,21 +117,24 @@ export function templateDeclarations(template: Template): Declaration[] {
 export function templateExpressions(template: Template): Expression[] {
   return template.parts.flatMap((part) => {
     if (part.kind === "expression") {
-      return [part.expression];
+      return [part.expression, ...optionExpressions(part.options)];
     }
     if (part.kind === "declaration") {
-      const { expression, options = [] } = part.declaration;
-      return [expression, ...options.flatMap((option) => (option.value === undefined ? [] : [option.value]))];
+      return [part.declaration.expression, ...optionExpressions(part.declaration.options)];
     }
     return [];
   });
+}
+
+export function optionExpressions(options: readonly ValueOption[] = []): Expression[] {
+  return options.flatMap((option) => (option.value === undefined ? [] : [option.value]));
 }
 
 export function templateDependencies(template: Template): string[] {
   const dependencies = new Set<string>();
   for (const part of template.parts) {
     if (part.kind === "expression") {
-      collectIdentifiers(part.expression).forEach((name) => dependencies.add(name));
+      [part.expression, ...optionExpressions(part.options)].flatMap(collectIdentifiers).forEach((name) => dependencies.add(name));
     } else if (part.kind === "declaration") {
       dependencies.add(part.declaration.name);
     }
@@ -151,6 +162,10 @@ export function renderTemplateToString(template: Template, scope: Scope): Result
   for (const part of renderTemplate(template, scope)) {
     if (part.kind === "error") {
       return failure(part.error);
+    }
+    const reference = part.kind === "value" ? referenceIn(part.value) : undefined;
+    if (reference !== undefined) {
+      return failure(scriptError("referenceAsText", { reference: referenceLiteral(reference) }, part.span));
     }
     rendered += part.text;
   }
@@ -194,8 +209,12 @@ function parseTag(source: string, sigil: TagSigil, span: Span, options: Template
   const inner = source.slice(innerStart, span.end - 1);
 
   if (sigil === "$") {
-    const result = parseExpression(inner, innerStart);
-    return result.ok ? { kind: "expression", expression: result.value, span } : invalidPart(source, span, result.error);
+    const result = parseInterpolation(inner, innerStart);
+    if (!result.ok) {
+      return invalidPart(source, span, result.error);
+    }
+    const optionsError = validateInterpolationOptions(result.value);
+    return optionsError === undefined ? { kind: "expression", ...result.value, span } : invalidPart(source, span, optionsError);
   }
 
   if (!options.allowDeclarations) {
@@ -215,23 +234,26 @@ function invalidPart(source: string, span: Span, error: ScriptError): TemplatePa
 }
 
 function renderExpression(template: Template, part: Extract<TemplatePart, { kind: "expression" }>, scope: Scope): RenderedPart {
-  const rendered = renderResult(template, part.span, evaluateExpression(part.expression, scope));
-  if (rendered.kind !== "value") {
-    return rendered;
-  }
+  const result = evaluateExpression(part.expression, scope);
   const { start, end } = part.expression.span;
-  const control = expressionControl(template.source.slice(start, end), rendered.value);
-  return control === undefined ? rendered : { ...rendered, control };
+  return withPresentation(renderResult(template, part.span, result), presentInterpolation(part, template.source.slice(start, end), result, scope));
 }
 
 function renderDeclaration(template: Template, part: Extract<TemplatePart, { kind: "declaration" }>, scope: Scope): RenderedPart {
   const result = lookupDeclaration(part.declaration, scope);
-  const rendered = renderResult(template, part.span, result);
+  return withPresentation(renderResult(template, part.span, result), presentDeclaration(part.declaration, result, scope));
+}
+
+function withPresentation(rendered: RenderedPart, { control, style, errors }: ValuePresentation): RenderedPart {
   if (rendered.kind !== "value") {
     return rendered;
   }
-  const { control, errors } = renderDeclarationControl(part.declaration, result, scope);
-  return { ...rendered, ...(control === undefined ? {} : { control }), ...(errors.length === 0 ? {} : { errors }) };
+  return {
+    ...rendered,
+    ...(control === undefined ? {} : { control }),
+    ...(style === undefined ? {} : { style }),
+    ...(errors.length === 0 ? {} : { errors }),
+  };
 }
 
 function lookupDeclaration(declaration: Declaration, scope: Scope): Result<Value> {

@@ -9,8 +9,8 @@ import NameField from "@/components/dialogs/element/NameField.vue";
 import NumberRangeSettings from "@/components/dialogs/element/NumberRangeSettings.vue";
 import OrientedDisplaySettings from "@/components/dialogs/element/OrientedDisplaySettings.vue";
 import OptionsEditor from "@/components/dialogs/element/OptionsEditor.vue";
+import StyleSettings from "@/components/dialogs/element/StyleSettings.vue";
 import TextContentSettings from "@/components/dialogs/element/TextContentSettings.vue";
-import TextStyleSettings from "@/components/dialogs/element/TextStyleSettings.vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import AppDialog from "@/components/ui/AppDialog.vue";
 import FieldGroup from "@/components/ui/FieldGroup.vue";
@@ -86,8 +86,8 @@ function remove() {
         <OptionsEditor :element="element" />
       </FieldGroup>
 
-      <FieldGroup v-if="'style' in element" :legend="t('elementDialog.textStyle')" :columns="2">
-        <TextStyleSettings :element="element" />
+      <FieldGroup :legend="t('elementDialog.style')" :columns="2">
+        <StyleSettings :element="element" />
       </FieldGroup>
 
       <FieldGroup :legend="t('elementDialog.layout')" :columns="2">

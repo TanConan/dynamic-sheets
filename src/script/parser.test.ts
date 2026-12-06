@@ -9,6 +9,8 @@ function print(expression: Expression): string {
       return typeof expression.value === "string" ? JSON.stringify(expression.value) : String(expression.value);
     case "identifier":
       return expression.name;
+    case "reference":
+      return `#${expression.tab}.${expression.key}`;
     case "unary":
       return `(${expression.operator}${print(expression.operand)})`;
     case "binary":
@@ -56,6 +58,9 @@ describe("parseExpression", () => {
     ["floor((price - 10) / 3)", "floor(((price - 10) / 3))"],
     ['max(1, a, "x")', 'max(1, a, "x")'],
     ["now()", "now()"],
+    ["#color.red == #color.true", "(#color.red == #color.true)"],
+    ["hp < 5 ? #color.red : #color.primary", "((hp < 5) ? #color.red : #color.primary)"],
+    ["{color: #color.red}.true", '{color: #color.red}["true"]'],
     ["{}", "{}"],
     ['{s: "Small", m, "two words": 1 + 2,}', '{s: "Small", m: "m", two words: (1 + 2)}'],
     ["{a: {b: x}}", "{a: {b: x}}"],

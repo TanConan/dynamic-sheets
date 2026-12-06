@@ -25,12 +25,12 @@ Work happens in phases: one phase is finished before the next one starts. When a
 | 9     | Progress bar display for numbers (element and inline)                                                                  | [3.10](docs/spec.md#310-inline-controls), [4.2](docs/spec.md#42-element-types)                                          |
 | 10    | Resources dialog with the Variables tab (replaces the Variables dialog), uses of variables, paste dialog for resources | [6.9](docs/spec.md#69-resources)                                                                                        |
 | 11    | Colors tab (the palette becomes part of it), undo toast for resources, `ReorderHandle`                                 | [6.9.4](docs/spec.md#694-colors-tab), [6.6](docs/spec.md#66-undoredo)                                                   |
+| 12    | Resource references `#color.key`, options and `style` for rendered values, element Style field, color uses             | [3.11](docs/spec.md#311-resource-references), [3.12](docs/spec.md#312-options-of-rendered-values-and-style), [6.9](docs/spec.md#69-resources) |
 
 ### Next
 
 | Phase | Scope                                                                                                      | Todo                                          |
 | ----- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| 12    | Resource references `#color.key`, options and `style` for rendered values, element Style field, color uses | [2](docs/todo.md#2-resource-references)       |
 | 13    | Settings dialog (app and sheet settings combined) and themes (sheet in dark mode)                          | [11](docs/todo.md#11-app-settings-and-themes) |
 | 14    | Icons (Icons tab, colorable)                                                                               | [4](docs/todo.md#4-icons)                     |
 | 15    | Text markup (bold, italic, color, marker, tag)                                                             | [6](docs/todo.md#6-text-markup)               |

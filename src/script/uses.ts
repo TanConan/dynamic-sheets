@@ -1,4 +1,4 @@
-import { walkExpression, type Expression, type Span } from "@/script/ast";
+import { walkExpression, type Expression, type Span, type ValueOption } from "@/script/ast";
 import type { Template } from "@/script/template";
 
 export interface ControlOptionPlace {
@@ -7,17 +7,24 @@ export interface ControlOptionPlace {
 }
 
 export interface Occurrence {
-  name: string;
+  target: string;
   span: Span;
   expression: Span;
   controlOption?: ControlOptionPlace;
 }
 
+export function referenceTarget(tab: string, key: string) {
+  return `#${tab}.${key}`;
+}
+
 export function expressionOccurrences(expression: Expression, controlOption?: ControlOptionPlace): Occurrence[] {
   const occurrences: Occurrence[] = [];
+  const place = controlOption === undefined ? {} : { controlOption };
   walkExpression(expression, (node) => {
     if (node.kind === "identifier") {
-      occurrences.push({ name: node.name, span: node.span, expression: expression.span, ...(controlOption === undefined ? {} : { controlOption }) });
+      occurrences.push({ target: node.name, span: node.span, expression: expression.span, ...place });
+    } else if (node.kind === "reference") {
+      occurrences.push({ target: referenceTarget(node.tab, node.key), span: node.span, expression: expression.span, ...place });
     }
   });
   return occurrences.sort((a, b) => a.span.start - b.span.start);
@@ -26,15 +33,17 @@ export function expressionOccurrences(expression: Expression, controlOption?: Co
 export function templateOccurrences(template: Template): Occurrence[] {
   return template.parts.flatMap((part) => {
     if (part.kind === "expression") {
-      return expressionOccurrences(part.expression);
+      const { start, end } = part.expression.span;
+      return [...expressionOccurrences(part.expression), ...optionOccurrences(part.options, template.source.slice(start, end).trim())];
     }
     if (part.kind === "declaration") {
-      const { name, expression, options = [] } = part.declaration;
-      return [
-        ...expressionOccurrences(expression),
-        ...options.flatMap((option) => (option.value === undefined ? [] : expressionOccurrences(option.value, { control: name, option: option.name }))),
-      ];
+      const { name, expression, options } = part.declaration;
+      return [...expressionOccurrences(expression), ...optionOccurrences(options, name)];
     }
     return [];
   });
+}
+
+function optionOccurrences(options: readonly ValueOption[] = [], control: string): Occurrence[] {
+  return options.flatMap((option) => (option.value === undefined ? [] : expressionOccurrences(option.value, { control, option: option.name })));
 }

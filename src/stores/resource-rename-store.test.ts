@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { ElementOfType, ElementType, SheetElement } from "@/model/elements";
 import { useHistoryStore } from "@/stores/history-store";
 import { useSheetStore } from "@/stores/sheet-store";
-import { useVariableRenameStore } from "@/stores/variable-rename-store";
+import { useResourceRenameStore } from "@/stores/resource-rename-store";
 
 function setup() {
   const sheet = useSheetStore();
-  const renames = useVariableRenameStore();
+  const renames = useResourceRenameStore();
   const pageId = sheet.pages[0]?.id ?? "";
 
   function add<Type extends ElementType>(type: Type, changes: Partial<ElementOfType<Type>> = {}) {
@@ -22,7 +22,7 @@ function setup() {
   }
 
   function rename(from: string, to: string) {
-    renames.start(from);
+    renames.start("variables", from);
     renames.name = to;
     renames.confirm();
   }
@@ -30,7 +30,7 @@ function setup() {
   return { sheet, renames, add, rename };
 }
 
-describe("variable rename store", () => {
+describe("resource rename store", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
   });
@@ -69,12 +69,12 @@ describe("variable rename store", () => {
     add("number", { name: "hp", y: 2 });
     add("text", { content: "${gld}", y: 4 });
 
-    expect(renames.nameProblem("level", "level")).toBeUndefined();
-    expect(renames.nameProblem("level", "")).toBe("required");
-    expect(renames.nameProblem("level", "2nd")).toMatchObject({ code: "invalidName" });
-    expect(renames.nameProblem("level", "max")).toMatchObject({ code: "reservedName" });
-    expect(renames.nameProblem("level", "hp")).toBe("taken");
-    expect(renames.nameProblem("level", "gld")).toBeUndefined();
+    expect(renames.nameProblem("variables", "level", "level")).toBeUndefined();
+    expect(renames.nameProblem("variables", "level", "")).toBe("required");
+    expect(renames.nameProblem("variables", "level", "2nd")).toMatchObject({ code: "invalidName" });
+    expect(renames.nameProblem("variables", "level", "max")).toMatchObject({ code: "reservedName" });
+    expect(renames.nameProblem("variables", "level", "hp")).toBe("taken");
+    expect(renames.nameProblem("variables", "level", "gld")).toBeUndefined();
   });
 
   it("lets an unknown variable take the name of a declared one, so typos can be fixed", () => {
@@ -82,7 +82,7 @@ describe("variable rename store", () => {
     add("number", { name: "gold", y: 0 });
     const text = add("text", { content: "${gld + gold}", y: 2 });
 
-    expect(renames.nameProblem("gld", "gold")).toBeUndefined();
+    expect(renames.nameProblem("variables", "gld", "gold")).toBeUndefined();
     rename("gld", "gold");
 
     expect(sheet.findElement(text.id)).toMatchObject({ content: "${gold + gold}" });
@@ -109,10 +109,10 @@ describe("variable rename store", () => {
     add("number", { name: "hp", y: 2 });
     const text = add("text", { content: "${level}", y: 4 });
 
-    renames.start("level");
+    renames.start("variables", "level");
     renames.name = "hp";
     renames.confirm();
-    expect(renames.renaming).toBe("level");
+    expect(renames.renaming).toEqual({ tab: "variables", from: "level" });
     expect(sheet.findElement(text.id)).toMatchObject({ content: "${level}" });
 
     renames.name = "rank";
@@ -120,5 +120,18 @@ describe("variable rename store", () => {
     renames.confirm();
     expect(renames.renaming).toBeNull();
     expect(sheet.findElement(text.id)).toMatchObject({ content: "${level}" });
+  });
+
+  it("renames the references of an unknown color, also to an existing color", () => {
+    const { sheet, renames, add } = setup();
+    const text = add("text", { content: "${#color.crimsn} ${#color.blue}", style: "{color: #color.crimsn}", y: 0 });
+
+    expect(renames.nameProblem("colors", "crimsn", "true")).toBeUndefined();
+    expect(renames.nameProblem("colors", "crimsn", "2nd")).toMatchObject({ code: "invalidName" });
+    renames.start("colors", "crimsn");
+    renames.name = "red";
+    renames.confirm();
+
+    expect(sheet.findElement(text.id)).toMatchObject({ content: "${#color.red} ${#color.blue}", style: "{color: #color.red}" });
   });
 });
