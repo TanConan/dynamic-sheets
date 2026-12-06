@@ -69,17 +69,17 @@ Example (weapon text): `Dagger, piercing: 2D6 + ${strength * 2}` renders `Dagger
 
 ### 3.3 Operators (lowest to highest precedence)
 
-| Precedence | Operators                                         | Operand types                                                                          |
-| ---------- | ------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| 1          | `? :` (right-associative)                         | condition must be boolean                                                              |
-| 2          | `\|\|`                                            | boolean                                                                                |
-| 3          | `&&`                                              | boolean                                                                                |
+| Precedence | Operators                                         | Operand types                                                                                                     |
+| ---------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 1          | `? :` (right-associative)                         | condition must be boolean                                                                                         |
+| 2          | `\|\|`                                            | boolean                                                                                                           |
+| 3          | `&&`                                              | boolean                                                                                                           |
 | 4          | `==` `!=`                                         | any; strict, values of different types are unequal, maps are compared by their entries, references by tab and key |
-| 5          | `<` `<=` `>` `>=`                                 | number                                                                                 |
-| 6          | `+` `-`                                           | number; `+` concatenates if either side is a string or a reference (3.2)               |
-| 7          | `*` `/` `%`                                       | number; division or modulo by zero is an error                                         |
-| 8          | unary `!` `-`                                     | boolean / number                                                                       |
-| 9          | calls, parentheses, map access `.key` and `[key]` | access needs a map and a string key                                                    |
+| 5          | `<` `<=` `>` `>=`                                 | number                                                                                                            |
+| 6          | `+` `-`                                           | number; `+` concatenates if either side is a string or a reference (3.2)                                          |
+| 7          | `*` `/` `%`                                       | number; division or modulo by zero is an error                                                                    |
+| 8          | unary `!` `-`                                     | boolean / number                                                                                                  |
+| 9          | calls, parentheses, map access `.key` and `[key]` | access needs a map and a string key                                                                               |
 
 ### 3.4 Built-in functions
 
@@ -184,12 +184,12 @@ A reference to a resource of the sheet is written `#tab.key` inside expressions;
 - **`style`** is an option of every rendered value, in `${…}` and in every `@{…}` (plain values and inline controls; it needs no fixed value, so `@{total = a + b; style: …}` works). Its value is any expression with a **map** result, so a style can be defined once and reused: `@{danger = {color: #color.red}}`, `${hp; style: hp < 5 ? danger : {}}`.
 - **Style properties** (camelCase, checked when the style is evaluated – an unknown property or a wrong value is an evaluation error with a span when the map is a literal, shown in the element's error badge; the value is rendered without the style):
 
-  | Property     | Value                                   | Where                                                                                          |
-  | ------------ | --------------------------------------- | ---------------------------------------------------------------------------------------------- |
-  | `color`      | a color (`#color.key`)                  | elements and values                                                                            |
-  | `fontSize`   | a number above 0, in pt (default 10)    | elements and values; inline, the line grows to the next half grid line                        |
-  | `fontWeight` | `"regular"` or `"bold"`                 | elements and values                                                                            |
-  | `textAlign`  | `"start"`, `"center"` or `"end"`        | elements only (default `"start"`, numbers `"center"`); in a rendered value it is an error |
+  | Property     | Value                                | Where                                                                                     |
+  | ------------ | ------------------------------------ | ----------------------------------------------------------------------------------------- |
+  | `color`      | a color (`#color.key`)               | elements and values                                                                       |
+  | `fontSize`   | a number above 0, in pt (default 10) | elements and values; inline, the line grows to the next half grid line                    |
+  | `fontWeight` | `"regular"` or `"bold"`              | elements and values                                                                       |
+  | `textAlign`  | `"start"`, `"center"` or `"end"`     | elements only (default `"start"`, numbers `"center"`); in a rendered value it is an error |
 
 - **What `color` colors** – the main color of what is rendered:
 
@@ -205,6 +205,7 @@ A reference to a resource of the sheet is written `#tab.key` inside expressions;
   | color swatch                       | the swatch itself              |
 
   Without a style everything keeps its theme colors: an element's text has its default color (4.1), the controls are `primary`. The color of an **element** (4.1) is the main color of everything rendered in it, including the inline controls of a textarea, like CSS inheritance; a style inside the content wins for what it renders. Technically a style sets `color` and the custom property `--sheet-main` (the sheet controls use `var(--sheet-main, var(--sheet-primary))` for their main parts); colors are custom properties `--sheet-color-<key>` defined by the sheet view.
+
 - **Option labels** render with the same renderer as text, so swatches and styled values show in the element, in inline controls and in the open dropdown list (a `label` slot of `ListboxSelect` and `SheetChoice`).
 
 ## 4. Elements
@@ -378,7 +379,7 @@ The **Resources** dialog is the one place for everything a sheet defines besides
 A table of every variable, sorted by name: name, current value or error, source and number of uses. The search (6.9) matches the name only. Its header row stays below the tab bar while the dialog scrolls.
 
 - **Source:** the type of the source element ("Number", "Declared in Textarea"), on phones only its type icon. Its locate button opens the configuration dialog with the name field focused (in design mode). A variable declared in a textarea opens the textarea editor with the caret right after the declared value (`@{name = value|}`, in fill mode).
-- **Unknown variables:** names that are used but declared nowhere (e.g. a typo) are listed below the table in a group of their own, "Unknown variables", sorted by name, with the error, their uses and a rename button; a press on the row renames too. Every tab lists its unknown references this way, with the same building block (`UnknownResourceGroup`).
+- **Unknown variables:** names that are used but declared nowhere (e.g. a typo) are listed below the table in a group of their own, "Unknown variables", sorted by name, with the error, their uses and a rename button; a press on the row renames too. Every tab lists its unknown references this way, with the same building block (`UnknownResourceGroup`). Its rows and the rows of the Colors tab are `ResourceRow`s: a press on the row opens it, the uses toggle and the actions sit above that, the uses unfold below.
 - **Rename:** the rename button next to the locate button opens a small dialog on top (`RenameResourceDialog`, logic in the `resource-rename` store, shared with the unknown colors) with the new name. Renaming changes the name everywhere at once: the name of the input element (or the declaration `@{name = …}` in a textarea, also every one of a declaration made twice) and every use (6.9.2). The new name must be a valid, not reserved variable name; a declared variable cannot take the name of another declared one ("There already is a variable named …"). An unknown variable may take any name, also a declared one, so a typo is fixed in all its uses at once. Every rename is an undo step of its own, committed right away.
 - **Phones:** the table always fits the dialog's width and never scrolls sideways: long names are truncated, values and errors wrap anywhere, and the locate and rename buttons are hidden. Instead a tap anywhere on a row opens a menu with "Show source" (when there is one) and "Rename"; the row stays highlighted while it is open. The uses toggle stays a button of its own.
 
@@ -518,22 +519,22 @@ src/
 
 ### 9.2 Stores (Pinia setup stores)
 
-| Store            | Responsibility                                                                                                                 | Persisted             |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------- |
-| `sheet`          | the document: layout, pages, elements, resources (colors), values; mutations only; serializable                                | as the sheet file     |
-| `script`         | evaluation of the sheet: variables, values, errors, element styles, uses of variables and colors, unknown references, dependency graph (derived) | no                    |
-| `editor`         | mode, zoom, inline-edit state, fill actions (values, sheet name)                                                               | mode (`localStorage`) |
-| `design`         | selection, move/resize gestures with preview, design actions (add, duplicate, paste, restack, delete)                          | no                    |
-| `dialog`         | which dialog is open (and which field the element dialog focuses)                                                              | no                    |
-| `color`          | the Edit color dialog session (key, light, dark, problems, removal confirmation) and the color actions (save, add, remove, move), each one undo step | no                    |
-| `resource-rename` | the rename dialog of a variable or of the references of an unknown color                                                        | no                    |
-| `undo-toast`     | describes what an undo or redo did to the resources and shows the toast with its Show action                                   | no                    |
-| `resource-paste` | the pending paste dialog: planned entries and the choice per entry                                                             | no                    |
-| `toast`          | the toasts shown, with their timers                                                                                            | no                    |
-| `settings`       | user settings (autosave)                                                                                                       | `localStorage`        |
-| `history`        | undo/redo timeline; the actions of `design`, `editor` and `dialog` commit its steps                                            | no                    |
-| `persistence`    | current location, save status, autosave, draft, open/save flows                                                                | draft in IndexedDB    |
-| `recent`         | the last opened location and the recently opened files                                                                         | yes                   |
+| Store             | Responsibility                                                                                                                                       | Persisted             |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `sheet`           | the document: layout, pages, elements, resources (colors), values; mutations only; serializable                                                      | as the sheet file     |
+| `script`          | evaluation of the sheet: variables, values, errors, element styles, uses of variables and colors, unknown references, dependency graph (derived)     | no                    |
+| `editor`          | mode, zoom, inline-edit state, fill actions (values, sheet name)                                                                                     | mode (`localStorage`) |
+| `design`          | selection, move/resize gestures with preview, design actions (add, duplicate, paste, restack, delete)                                                | no                    |
+| `dialog`          | which dialog is open (and which field the element dialog focuses)                                                                                    | no                    |
+| `color`           | the Edit color dialog session (key, light, dark, problems, removal confirmation) and the color actions (save, add, remove, move), each one undo step | no                    |
+| `resource-rename` | the rename dialog of a variable or of the references of an unknown color                                                                             | no                    |
+| `undo-toast`      | describes what an undo or redo did to the resources and shows the toast with its Show action                                                         | no                    |
+| `resource-paste`  | the pending paste dialog: planned entries and the choice per entry                                                                                   | no                    |
+| `toast`           | the toasts shown, with their timers                                                                                                                  | no                    |
+| `settings`        | user settings (autosave)                                                                                                                             | `localStorage`        |
+| `history`         | undo/redo timeline; the actions of `design`, `editor` and `dialog` commit its steps                                                                  | no                    |
+| `persistence`     | current location, save status, autosave, draft, open/save flows                                                                                      | draft in IndexedDB    |
+| `recent`          | the last opened location and the recently opened files                                                                                               | yes                   |
 
 ### 9.3 Libraries
 

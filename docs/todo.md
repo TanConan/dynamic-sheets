@@ -166,18 +166,35 @@ Open:
 - Clipboard: are groups copied with their elements? Key conflicts follow the paste dialog (spec 6.9.3).
 - Printing (section 15): only the current state?
 
-## 11. App settings and themes
+## 11. Settings dialog, themes and tabbed dialogs
 
-- **One settings dialog** with its own toolbar button (not part of the resources, section 1). A **segmented control** switches between two categories:
-  - **Sheet** – today's sheet settings, stored in the sheet: page size, grid cell size, pages. The palette already moved to the Colors tab (spec 6.9.4). As today, changes are previewed live and "Done" commits them as one undo step; closing discards them.
-  - **App** – user settings in the `settings` store, persisted in the browser, not in the sheet: editor theme and sheet theme, each `system | light | dark` (both dark means everything is dark); autosave on/off; later the language (section 17). They apply **immediately**, are not part of the history and are not discarded when the dialog closes.
-- **Autosave** is shown in both places: in the App category and, as today, as a check item in the file menu, so it is quick to find.
-- **Sheet in dark mode:** the sheet container uses `color-scheme` and `light-dark()` with the light and dark values of the Colors tab (spec 6.9.4). Today the sheet always uses the light values.
+**Tabs structure bigger dialogs** from now on: `AppDialog` with `tabs` (like the Resources dialog, spec 6.9) instead of a long column of field groups. Phase 13 moves the sheet settings and the element configuration to tabs; the rule goes into `CLAUDE.md` and the spec.
 
-Open:
+### Settings dialog
 
-- Which category the dialog opens with (always Sheet, or the last one used).
-- "Discard changes?" when closing with sheet changes must not suggest that app settings are discarded too.
+- **One Settings dialog** (dialog kind `settings`, replaces `sheet-settings`) with three tabs (`AppTabs`, with icons):
+  - **Page** – size preset and orientation, width/height in mm, grid cell size in mm (today's sheet settings).
+  - **Pages** – the page list: reorder (`ReorderHandle`), add, rename, remove (removing a page with elements asks first), as today.
+  - **App** – user settings in the `settings` store, persisted in the browser (`localStorage`), not in the sheet: **Editor theme** and **Sheet theme**, each a segmented control System / Light / Dark with icons (monitor, sun, moon); below them **Autosave** (checkbox with a short hint); later the language (section 17). They apply **immediately**, are not part of the history and are not discarded when the dialog closes.
+- **Page and Pages** are an editing session as today: changes are previewed live, "Done" commits them as one undo step, closing with changes asks first. The prompt names the sheet: title **"Discard sheet changes?"**, message "Your changes to the page, grid and pages are undone. App settings stay as they are." (Discard / Keep editing). App settings alone never make the dialog ask.
+- **Opening:** the toolbar button opens the tab used last (remembered for the session, Page at first). "Sheet settings…" in the canvas context menu always opens Page.
+- **Toolbar:** the sheet settings button becomes **Settings** (lucide `settings`) in the same place; below 340 px it stays in the ☰ menu with Resources.
+- **Autosave** is shown in both places: in the App tab and, as today, as a check item in the file menu.
+
+### Themes
+
+- **Editor theme:** `system` (default, today's behavior: `color-scheme: light dark`), `light` or `dark` – sets the `color-scheme` of the app, so every `light-dark()` token follows.
+- **Sheet theme:** `light` (default, so nothing changes for existing users), `system` or `dark`. The sheet container gets its own `color-scheme`, and every sheet color – the theme colors (`--sheet-primary`, …) and `--sheet-color-<key>` – becomes `light-dark(<light>, <dark>)` with the light and dark values of the Colors tab (spec 6.9.4; an automatic dark value is computed in CSS). Both dark means everything is dark.
+- **Swatches outside the sheet** – the color select of the element dialog's Style tab and the completion items of `#color.…` – show the value the sheet currently renders: the dark value while the sheet is dark. The Colors tab keeps showing light and dark side by side.
+
+### Element dialog with tabs
+
+- **Tabs per element type:** first the element's own settings – **Content** (text, label: content, "label for") or **Variable** (textarea, number, checkbox, choice: name, display, orientation, range, segments); a choice adds **Options**; then **Style** and **Layout** (position and size). 3 tabs, 4 for a choice.
+- **Problems** stay above the tab bar, visible in every tab; a problem's locate button switches to the tab of its field and focuses it. A tab whose fields have errors shows a small danger dot.
+- **Opening:** the tab used last (for any element, this session) if the element type has it, otherwise the first tab. A newly added element starts on the first tab. Opening from a locate button (Resources dialog, problems) opens the tab of that field.
+- "Delete" and "Done" stay in the footer, in every tab.
+- **Tab icons** (lucide): Page `file`, Pages `files`, App `monitor-cog`; Content `type`, Variable `variable`, Options `list`, Style `palette`, Layout `layout-grid`.
+- **Showcase:** the phase adds no sheet content (themes are app settings, tabs are dialog structure), so the showcase stays as it is.
 
 ## 12. Functions and buttons
 
