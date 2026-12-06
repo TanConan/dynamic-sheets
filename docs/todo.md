@@ -30,21 +30,150 @@ Decided for every new tab:
 
 ## 4. Icons
 
-A curated, built-in icon set that works wherever a value can be rendered.
+A curated, built-in icon set plus the sheet's own icons, usable wherever a value can be rendered.
 
 Decided:
 
-- **Icon set:** about 100 icons suited to tabletop sheets (heart, shield, sword, arrows, dice, …), taken from Lucide and game-icons, bundled with the app so they always work offline.
-- Each icon has a stable `snake_case` key (`heart`, `shield`, `arrow_up`) and is referenced as `#icon.heart` (spec 3.11).
-- The **Icons tab** lists all icons with key and preview, read-only. Custom icons may be added later.
-- **Rendering:** an icon is drawn inline at the size of the surrounding text, in its color (`currentColor`) – or in the color of its style (spec 3.12): `${#icon.shield; style: {color: #color.blue}}`. Dropdown lists show the icons of their option labels (`ListboxSelect` renders them). Like colors, icons join text with `+` (spec 3.2, strings with references): `#icon.heart + " Heal"` renders the icon followed by the text.
-- Works in every template: text and label content, textareas, option labels, the label of buttons (section 12).
-- Dialog fields that edit templates get an icon picker that inserts `${#icon.key}` at the caret.
+- **Icon type:** `#icon.key` is a reference of the new type `icon` (spec 3.11), like `#color.key`: it can be stored in variables, chosen with conditions, compared with `==`/`!=` and joined with text by `+` (`#icon.heart + " Heal"` renders the icon followed by the text, spec 3.2). Where a template becomes plain text (the value of a named textarea) or a map access key, an icon is the `referenceAsText` error, like a color. An unknown key is `unknownResource`.
+- **Rendering:** an icon is drawn inline in the box of the color swatch and the inline checkbox and aligned like them, so icons, swatches and checkboxes line up and a line never gets taller. It takes the text color (`currentColor`) or the color of its style (spec 3.12): `${#icon.shield; style: {color: #color.blue}}`. Every icon – built-in or custom – is drawn the same way, as a **silhouette**: a CSS mask of its SVG filled with the color, so file content never runs. Its accessible name is its key. Works in every template – text and label content, textareas, option labels (dropdown lists show them, like swatches), later the labels of buttons (section 12).
+- **One key namespace:** built-in and custom icons share `#icon.key`. Built-in keys are fixed `snake_case` identifiers; a custom key must not equal a built-in one (it is a key problem like a duplicate).
+- **Built-in set:** the icons listed below, from **Lucide** (generic symbols, already a dependency) and **game-icons** (tabletop motifs; new build-time dependency `@iconify-json/game-icons`, approved – only the listed icons are bundled, so they always work offline). The mix of outline and filled styles is accepted. Each built-in icon has a category and a few search tags.
+- **Attribution:** game-icons is CC BY 3.0. A small line at the end of the Icons tab credits it: "Icons from game-icons.net (CC BY 3.0) and Lucide (ISC)", with links.
+- **Custom icons** are part of phase 14 and stored in the sheet (`resources.icons`, like colors): **SVG only**, at most **100 KB** per file (a larger or invalid file shows an error toast). They are always drawn as silhouettes in the text or style color – multi-colored files lose their colors.
+- **Icons tab:** rows like the Colors tab (preview, key, uses count with the uses tree, `ResourceRow`). The built-in icons come first, under their **category headings** (always open, not collapsible), read-only; the custom icons follow in their own group with **"Add icon"**. The search matches the key and the tags of built-in icons (`hp` finds the heart). The attribution line ends the tab.
+- **Adding and editing:** "Add icon" opens the file picker, then an **Edit icon dialog** (like Edit color): preview, the key (suggested from the file name, made a valid unique key) and "Replace file"; Save adds it as one undo step. Opening a custom row opens the same dialog: rename (rewrites every reference, spec 6.9.4), replace the file (the key and references stay), remove (lists its uses first). **Dropping** SVG files onto the Icons tab adds every valid file at once, with keys from the file names (made unique with `_2`, `_3` …); one drop is one undo step, and every invalid or too large file shows an error toast.
+- **Order:** custom icons can be reordered with `ReorderHandle`, like custom colors; each move is an undo step.
+- **Completion:** after `#` the tabs include `icon`; after `#icon.` the icons are offered with their preview – the custom icons first (in their order), then the built-in ones in category order. Ctrl+Space in plain text gets one entry `${#icon.…}` that inserts `${#icon.}` and reopens the list with the icons. There is no separate picker button.
+- **Resources:** custom icons are a `ResourceKind` (copied with elements, pasted with the paste dialog, spec 6.9.3), with the undo toast messages ("Icon heart restored") and `data-highlight-key` rows. Built-in icons are never copied – they exist in every sheet.
+
+### 4.1 Built-in icons
+
+Proposed list for review (key → source icon, search tags). `l:` is Lucide, `g:` is game-icons.
+
+| Category      | Key                | Source                              | Tags                     |
+| ------------- | ------------------ | ----------------------------------- | ------------------------ |
+| **Symbols**   | `arrow_up`         | l:arrow-up                          | up, increase             |
+|               | `arrow_down`       | l:arrow-down                        | down, decrease           |
+|               | `arrow_left`       | l:arrow-left                        | left, back               |
+|               | `arrow_right`      | l:arrow-right                       | right, next              |
+|               | `chevron_up`       | l:chevron-up                        | up                       |
+|               | `chevron_down`     | l:chevron-down                      | down                     |
+|               | `plus`             | l:plus                              | add, more                |
+|               | `minus`            | l:minus                             | remove, less             |
+|               | `cross`            | l:x                                 | close, no, fail          |
+|               | `check`            | l:check                             | yes, done, success       |
+|               | `star`             | l:star                              | favorite, rank           |
+|               | `circle`           | l:circle                            | dot, empty               |
+|               | `square`           | l:square                            | box                      |
+|               | `triangle`         | l:triangle                          |                          |
+|               | `diamond`          | l:diamond                           |                          |
+|               | `hexagon`          | l:hexagon                           |                          |
+|               | `info`             | l:info                              | note, hint               |
+|               | `warning`          | l:triangle-exclamation-point        | danger, alert            |
+|               | `question`         | l:circle-question-mark              | help, unknown            |
+|               | `eye`              | l:eye                               | see, perception, visible |
+|               | `eye_off`          | l:eye-off                           | hidden, blind            |
+|               | `lock`             | l:lock                              | locked, closed           |
+|               | `unlock`           | l:lock-open                         | open                     |
+|               | `clock`            | l:clock                             | time, round              |
+|               | `flag`             | l:flag                              | goal, mark               |
+|               | `crosshair`        | l:crosshair                         | aim, target              |
+| **Combat**    | `sword`            | g:broadsword                        | weapon, attack, melee    |
+|               | `swords`           | g:crossed-swords                    | battle, fight, combat    |
+|               | `axe`              | g:battle-axe                        | weapon                   |
+|               | `dagger`           | g:plain-dagger                      | knife, weapon            |
+|               | `spear`            | g:barbed-spear                      | polearm, weapon          |
+|               | `mace`             | g:mace-head                         | club, weapon             |
+|               | `bow`              | g:pocket-bow                        | ranged, weapon           |
+|               | `arrows`           | g:arrow-cluster                     | ammo, ammunition         |
+|               | `shield`           | g:shield                            | armor, defense, ac       |
+|               | `shield_check`     | g:checked-shield                    | protected, save          |
+|               | `helmet`           | g:visored-helm                      | armor                    |
+|               | `armor`            | g:breastplate                       | armor, ac                |
+|               | `fist`             | g:fist                              | punch, unarmed, strength |
+|               | `target`           | g:archery-target                    | aim, hit                 |
+| **Magic**     | `magic`            | g:magic-swirl                       | spell, arcane            |
+|               | `fireball`         | g:fireball                          | fire, spell              |
+|               | `lightning`        | g:lightning-branches                | shock, thunder, spell    |
+|               | `ice`              | g:ice-bolt                          | cold, frost, spell       |
+|               | `spellbook`        | g:spell-book                        | spells, grimoire         |
+|               | `staff`            | g:wizard-staff                      | wizard                   |
+|               | `wand`             | g:fairy-wand                        | magic                    |
+|               | `crystal_ball`     | g:crystal-ball                      | divination, scry         |
+|               | `scroll`           | g:scroll-unfurled                   | spell, letter            |
+|               | `rune`             | g:rune-stone                        | glyph                    |
+|               | `pentacle`         | g:pentacle                          | ritual, occult           |
+|               | `holy`             | g:holy-symbol                       | divine, cleric           |
+|               | `ankh`             | g:ankh                              | life, divine             |
+|               | `cauldron`         | g:cauldron                          | alchemy, brew            |
+| **Health**    | `heart`            | l:heart                             | health, life, hp         |
+|               | `heart_plus`       | g:heart-plus                        | heal, healing            |
+|               | `heartbeat`        | g:heart-beats                       | alive, pulse             |
+|               | `broken_heart`     | g:broken-heart                      | damage, hurt             |
+|               | `wound`            | g:bleeding-wound                    | bleed, damage            |
+|               | `skull`            | g:death-skull                       | death, dead, dying       |
+|               | `skull_crossbones` | g:skull-crossed-bones               | poison, danger, deadly   |
+|               | `bandage`          | g:bandage-roll                      | first aid, heal          |
+|               | `potion`           | g:health-potion                     | heal, drink              |
+|               | `poison`           | g:poison-bottle                     | toxic                    |
+|               | `sleep`            | g:night-sleep                       | rest, unconscious        |
+|               | `brain`            | g:brain                             | mind, intelligence       |
+|               | `muscle`           | g:muscle-up                         | strength                 |
+|               | `sprint`           | g:sprint                            | speed, move, dexterity   |
+| **Dice**      | `d4`               | g:d4                                | dice                     |
+|               | `d6`               | g:dice-six-faces-six                | dice                     |
+|               | `d8`               | g:dice-eight-faces-eight            | dice                     |
+|               | `d10`              | g:d10                               | dice                     |
+|               | `d12`              | g:d12                               | dice                     |
+|               | `d20`              | g:dice-twenty-faces-twenty          | dice, roll               |
+|               | `dice`             | g:perspective-dice-six-faces-random | roll, random             |
+| **Items**     | `coins`            | g:two-coins                         | gold, money              |
+|               | `gold`             | g:gold-bar                          | treasure, money          |
+|               | `gem`              | g:cut-diamond                       | jewel, treasure          |
+|               | `ring`             | g:diamond-ring                      | jewelry                  |
+|               | `pendant`          | g:gem-pendant                       | amulet, necklace         |
+|               | `chest`            | g:locked-chest                      | treasure, loot           |
+|               | `backpack`         | g:knapsack                          | inventory, bag           |
+|               | `key`              | g:key                               | unlock                   |
+|               | `torch`            | g:torch                             | light                    |
+|               | `lockpicks`        | g:lockpicks                         | thief, tools             |
+|               | `food`             | g:meat                              | ration, eat              |
+|               | `bread`            | g:bread                             | ration, eat              |
+|               | `waterskin`        | g:water-flask                       | drink, water             |
+|               | `book`             | g:open-book                         | knowledge, lore          |
+|               | `quill`            | g:quill-ink                         | write, notes             |
+|               | `map`              | g:treasure-map                      | travel, quest            |
+|               | `compass`          | g:compass                           | travel, direction        |
+|               | `crown`            | g:crown                             | king, rank, royal        |
+|               | `hourglass`        | g:hourglass                         | time, duration           |
+|               | `anvil`            | g:anvil                             | craft, smith             |
+|               | `hammer`           | g:hammer-drop                       | craft, tool              |
+| **Nature**    | `sun`              | g:sun                               | day, light               |
+|               | `moon`             | g:moon                              | night                    |
+|               | `fire`             | g:flame                             | burn, flame              |
+|               | `water`            | g:drop                              | drop, liquid             |
+|               | `snowflake`        | g:snowflake-1                       | cold, winter             |
+|               | `wind`             | g:wind-slap                         | air, storm               |
+|               | `mountain`         | g:mountains                         | earth, terrain           |
+|               | `leaf`             | g:oak-leaf                          | plant, nature            |
+|               | `mushroom`         | g:mushroom                          | fungus, forest           |
+|               | `tree`             | g:pine-tree                         | forest                   |
+|               | `campfire`         | g:campfire                          | rest, camp               |
+|               | `castle`           | g:castle                            | city, fortress           |
+|               | `tower`            | g:tower-flag                        | keep                     |
+|               | `door`             | g:wooden-door                       | room, exit               |
+|               | `trap`             | g:wolf-trap                         | danger                   |
+| **Creatures** | `wolf`             | g:wolf-head                         | beast, animal            |
+|               | `dragon`           | g:dragon-head                       | monster, beast           |
+|               | `spider`           | g:spider-face                       | monster                  |
+|               | `ghost`            | g:ghost                             | undead, spirit           |
+|               | `bat`              | g:bat                               | night, animal            |
+|               | `wings`            | g:angel-wings                       | fly, flight, angel       |
+|               | `footprint`        | g:footprint                         | track, move, steps       |
 
 Open:
 
-- The exact list of icons.
-- How custom icons would be added (SVG upload? an image used as an icon?).
+- Review of the list above (strike, rename or add icons).
 
 ## 5. Images
 
