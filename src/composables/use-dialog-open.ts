@@ -1,15 +1,10 @@
-import { computed } from "vue";
-
+import { useOpenModel } from "@/composables/use-open-model";
 import { useDialogStore, type DialogKind } from "@/stores/dialog-store";
 
 export function useDialogOpen(kind: DialogKind) {
   const dialogs = useDialogStore();
-  return computed({
-    get: () => dialogs.isOpen(kind),
-    set: (open: boolean) => {
-      if (!open) {
-        dialogs.requestClose();
-      }
-    },
-  });
+  return useOpenModel(
+    () => dialogs.isOpen(kind),
+    () => dialogs.requestClose(),
+  );
 }

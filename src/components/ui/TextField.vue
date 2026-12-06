@@ -13,6 +13,7 @@ const props = defineProps<{
   multiline?: boolean;
   code?: boolean;
   marker?: FieldMarkerInfo;
+  autofocus?: boolean;
 }>();
 
 const model = defineModel<string>({ required: true });
@@ -51,6 +52,7 @@ defineExpose({ control: input });
           :aria-describedby="describedBy(control['aria-describedby'])"
           :placeholder="placeholder"
           :spellcheck="!code"
+          :autofocus="autofocus"
           @change="emit('commit')"
         />
         <input
@@ -66,6 +68,7 @@ defineExpose({ control: input });
           :placeholder="placeholder"
           :spellcheck="!code"
           :autocomplete="code ? 'off' : undefined"
+          :autofocus="autofocus"
           @change="emit('commit')"
         />
       </span>

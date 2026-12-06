@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 
 import TextField from "@/components/ui/TextField.vue";
 import { useDraft } from "@/composables/use-draft";
-import { useScriptErrorMessage } from "@/composables/use-script-error-message";
+import { useVariableNameMessage } from "@/composables/use-variable-name-message";
 import { isNameOptional, type NamedElement } from "@/model/elements";
 import { useDesignStore } from "@/stores/design-store";
 
@@ -14,7 +14,7 @@ const props = defineProps<{
 
 const { t } = useI18n();
 const design = useDesignStore();
-const errorMessage = useScriptErrorMessage();
+const nameMessage = useVariableNameMessage();
 
 const { value: name, apply } = useDraft(
   () => props.element.name,
@@ -25,10 +25,7 @@ const optional = computed(() => isNameOptional(props.element));
 
 const error = computed(() => {
   const problem = design.nameProblem(props.element, name.value);
-  if (problem === undefined) {
-    return undefined;
-  }
-  return problem === "required" ? t("elementDialog.nameRequired") : errorMessage(problem);
+  return problem === undefined ? undefined : nameMessage(problem, name.value);
 });
 </script>
 

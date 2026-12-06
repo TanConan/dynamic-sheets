@@ -17,3 +17,12 @@ export function identifierProblem(name: string): ScriptError | undefined {
   }
   return isReservedName(name) ? scriptError("reservedName", { name }) : undefined;
 }
+
+export type VariableNameProblem = "required" | "taken" | ScriptError;
+
+export function variableNameProblem(name: string, isTaken: (name: string) => boolean, optional = false): VariableNameProblem | undefined {
+  if (name === "") {
+    return optional ? undefined : "required";
+  }
+  return identifierProblem(name) ?? (isTaken(name) ? "taken" : undefined);
+}

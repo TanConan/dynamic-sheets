@@ -78,7 +78,6 @@
     "name": "Name",
     "nameHint": "Other elements use this name in expressions. Renaming updates them.",
     "optionalNameHint": "Optional. With a name, other elements can use the rendered text.",
-    "nameRequired": "A name is required",
     "min": "Minimum",
     "max": "Maximum",
     "step": "Step",
@@ -193,9 +192,9 @@
     "theme": "Theme",
     "light": "Light",
     "dark": "Dark",
-    "darkAutomatic": "Dark (automatic)",
     "lightOf": "{title}, light",
     "darkOf": "{title}, dark",
+    "darkAutomaticOf": "{title}, dark (automatic)",
     "edit": "Edit color {key}",
     "add": "Add color",
     "noMatches": "No color matches \"{query}\"."
@@ -244,12 +243,14 @@
     "label": "Move {item} (drag, or use the arrow keys)",
     "moved": "Moved to position {position} of {count}"
   },
+  "variableName": {
+    "required": "A name is required",
+    "taken": "There already is a variable named \"{name}\""
+  },
   "renameVariableDialog": {
     "title": "Rename variable",
     "name": "New name",
     "hint": "Every use of {name} on the sheet is renamed with it.",
-    "required": "A name is required",
-    "taken": "There already is a variable named \"{name}\"",
     "rename": "Rename"
   },
   "uses": {

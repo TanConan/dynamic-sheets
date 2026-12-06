@@ -91,6 +91,16 @@ withDefaults(
     }
   }
 
+  // A ghost button in the color of its surroundings, for colored backgrounds like toasts.
+  &--inherit {
+    color: inherit;
+
+    &:hover:not(:disabled) {
+      background: color-mix(in oklch, currentColor 15%, transparent);
+      color: inherit;
+    }
+  }
+
   &[aria-pressed="true"] {
     background: var(--color-primary-subtle);
     color: var(--color-primary);

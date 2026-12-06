@@ -1,12 +1,10 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 
-import { identifierProblem, type ScriptError } from "@/script";
+import { variableNameProblem, type VariableNameProblem } from "@/script";
 import { useHistoryStore } from "@/stores/history-store";
 import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
-
-export type VariableNameProblem = "required" | "taken" | ScriptError;
 
 export const useVariableRenameStore = defineStore("variable-rename", () => {
   const sheetStore = useSheetStore();
@@ -20,17 +18,7 @@ export const useVariableRenameStore = defineStore("variable-rename", () => {
   const problem = computed(() => (renaming.value === null ? undefined : nameProblem(renaming.value, name.value)));
 
   function nameProblem(from: string, to: string): VariableNameProblem | undefined {
-    if (to === from) {
-      return undefined;
-    }
-    if (to === "") {
-      return "required";
-    }
-    const identifier = identifierProblem(to);
-    if (identifier !== undefined) {
-      return identifier;
-    }
-    return script.isDeclared(from) && script.isDeclared(to) ? "taken" : undefined;
+    return to === from ? undefined : variableNameProblem(to, (taken) => script.isDeclared(from) && script.isDeclared(taken));
   }
 
   function start(from: string) {

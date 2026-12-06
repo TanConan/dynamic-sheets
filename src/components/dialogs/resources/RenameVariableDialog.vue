@@ -1,45 +1,27 @@
 <script lang="ts" setup>
-import { computed, nextTick, useId, useTemplateRef, watch } from "vue";
+import { computed, useId } from "vue";
 import { useI18n } from "vue-i18n";
 
 import AppButton from "@/components/ui/AppButton.vue";
 import AppDialog from "@/components/ui/AppDialog.vue";
 import TextField from "@/components/ui/TextField.vue";
-import { useScriptErrorMessage } from "@/composables/use-script-error-message";
+import { useVariableNameMessage } from "@/composables/use-variable-name-message";
+import { useOpenModel } from "@/composables/use-open-model";
 import { useVariableRenameStore } from "@/stores/variable-rename-store";
 
 const { t } = useI18n();
 const renames = useVariableRenameStore();
-const errorMessage = useScriptErrorMessage();
+const nameMessage = useVariableNameMessage();
 const formId = useId();
-const field = useTemplateRef("field");
 
-const open = computed({
-  get: () => renames.renaming !== null,
-  set: (value: boolean) => {
-    if (!value) {
-      renames.cancel();
-    }
-  },
-});
+const open = useOpenModel(
+  () => renames.renaming !== null,
+  () => renames.cancel(),
+);
 
 const error = computed(() => {
   const problem = renames.problem;
-  if (problem === undefined) {
-    return undefined;
-  }
-  if (problem === "required") {
-    return t("renameVariableDialog.required");
-  }
-  return problem === "taken" ? t("renameVariableDialog.taken", { name: renames.name }) : errorMessage(problem);
-});
-
-watch(open, async (isOpen) => {
-  if (isOpen) {
-    await nextTick();
-    field.value?.control?.focus();
-    field.value?.control?.select();
-  }
+  return problem === undefined ? undefined : nameMessage(problem, renames.name);
 });
 </script>
 
@@ -47,7 +29,7 @@ watch(open, async (isOpen) => {
   <AppDialog v-model:open="open" :title="t('renameVariableDialog.title')" size="sm">
     <form :id="formId" @submit.prevent="renames.confirm">
       <TextField
-        ref="field"
+        autofocus
         v-model="renames.name"
         :label="t('renameVariableDialog.name')"
         :hint="t('renameVariableDialog.hint', { name: renames.lastRenamed })"

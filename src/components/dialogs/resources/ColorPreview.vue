@@ -18,11 +18,12 @@ const color = computed(() => colorValueSchema.safeParse(props.content).data);
 <template>
   <span v-if="color" class="color-preview" :title="title">
     <ColorSwatch :color="color.light" :label="t('colorsTab.lightOf', { title })" />
-    <ColorSwatch :color="darkColor(color)" :label="t('colorsTab.darkOf', { title })" />
+    <ColorSwatch :color="darkColor(color)" :label="t(color.dark === undefined ? 'colorsTab.darkAutomaticOf' : 'colorsTab.darkOf', { title })" />
   </span>
 </template>
 
 <style lang="scss" scoped>
+// The light and the dark value of a color side by side. The swatches take their size from the font size.
 .color-preview {
   @include flex(row, flex-start, center, var(--space-2xs));
 }

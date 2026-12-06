@@ -23,7 +23,7 @@ import { copyName, uniqueName } from "@/model/names";
 import { i18n } from "@/i18n";
 import { moveItem } from "@/model/reorder";
 import { createPage, createSheet, type Page, type PageSize, type Sheet, type SheetValue } from "@/model/sheet";
-import { colorValue, customColors, isThemeColorKey, themeColors, type SheetColor } from "@/model/sheet-colors";
+import { customColors, isThemeColorKey, sheetColor, themeColors, type SheetColor } from "@/model/sheet-colors";
 import { serializeSheet } from "@/model/sheet-file";
 import { declaredNames, renameInExpressionField, renameInTemplate, sourceLiteral, type Rename, type Span, type Value } from "@/script";
 
@@ -88,13 +88,13 @@ export const useSheetStore = defineStore("sheet", () => {
   }
 
   function addColor(color: SheetColor) {
-    colors.value.push({ key: color.key, ...colorValue(color) });
+    colors.value.push(sheetColor(color.key, color));
   }
 
   function updateColor(key: string, next: SheetColor) {
     const index = colors.value.findIndex((color) => color.key === key);
     if (index !== -1) {
-      colors.value.splice(index, 1, { key: isThemeColorKey(key) ? key : next.key, ...colorValue(next) });
+      colors.value.splice(index, 1, sheetColor(isThemeColorKey(key) ? key : next.key, next));
     }
   }
 

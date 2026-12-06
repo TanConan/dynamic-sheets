@@ -11,6 +11,7 @@ import SegmentedControl from "@/components/ui/SegmentedControl.vue";
 import type { ChoiceOption } from "@/components/ui/types";
 import { useDialogOpen } from "@/composables/use-dialog-open";
 import { useSheetTitle } from "@/composables/use-sheet-title";
+import { useOpenModel } from "@/composables/use-open-model";
 import { sameLocation, type SheetLocation } from "@/persistence/locations";
 import { usePersistenceStore, type OpenableSheet } from "@/stores/persistence-store";
 import IconFolderOpen from "~icons/lucide/folder-open";
@@ -35,14 +36,10 @@ const shownSheets = computed(() =>
 );
 
 const sheetToDelete = ref<OpenableSheet | null>(null);
-const confirmingDelete = computed({
-  get: () => sheetToDelete.value !== null,
-  set: (value: boolean) => {
-    if (!value) {
-      sheetToDelete.value = null;
-    }
-  },
-});
+const confirmingDelete = useOpenModel(
+  () => sheetToDelete.value !== null,
+  () => (sheetToDelete.value = null),
+);
 
 const dateFormat = computed(() => new Intl.DateTimeFormat(locale.value, { dateStyle: "medium", timeStyle: "short" }));
 

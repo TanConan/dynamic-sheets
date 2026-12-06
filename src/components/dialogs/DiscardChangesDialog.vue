@@ -1,21 +1,17 @@
 <script lang="ts" setup>
-import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import ConfirmDialog from "@/components/ui/ConfirmDialog.vue";
+import { useOpenModel } from "@/composables/use-open-model";
 import { useDialogStore } from "@/stores/dialog-store";
 
 const { t } = useI18n();
 const dialogs = useDialogStore();
 
-const open = computed({
-  get: () => dialogs.confirmingDiscard,
-  set: (value: boolean) => {
-    if (!value) {
-      dialogs.keepEditing();
-    }
-  },
-});
+const open = useOpenModel(
+  () => dialogs.confirmingDiscard,
+  () => dialogs.keepEditing(),
+);
 </script>
 
 <template>

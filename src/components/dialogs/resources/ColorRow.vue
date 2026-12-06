@@ -1,9 +1,9 @@
 <script lang="ts" setup>
 import { useI18n } from "vue-i18n";
 
-import ColorSwatch from "@/components/ui/ColorSwatch.vue";
+import ColorPreview from "@/components/dialogs/resources/ColorPreview.vue";
 import HighlightedText from "@/components/ui/HighlightedText.vue";
-import { darkColor, isThemeColorKey, type SheetColor } from "@/model/sheet-colors";
+import { isThemeColorKey, type SheetColor } from "@/model/sheet-colors";
 import type { Span } from "@/script";
 
 defineProps<{
@@ -24,10 +24,7 @@ const { t } = useI18n();
 
 <template>
   <li class="color-row">
-    <span class="color-row__swatches">
-      <ColorSwatch class="color-row__swatch" :color="color.light" :label="t('colorsTab.light')" />
-      <ColorSwatch class="color-row__swatch" :color="darkColor(color)" :label="color.dark ? t('colorsTab.dark') : t('colorsTab.darkAutomatic')" />
-    </span>
+    <ColorPreview class="color-row__preview" :content="color" :title="color.key" />
     <span class="color-row__name">
       <span v-if="isThemeColorKey(color.key)" class="color-row__theme">{{ t("colorsTab.theme") }}</span>
       <HighlightedText class="color-row__key" :title="color.key" :text="color.key" :highlights="highlights" />
@@ -57,11 +54,7 @@ const { t } = useI18n();
   }
 }
 
-.color-row__swatches {
-  @include flex(row, flex-start, center, var(--space-2xs));
-}
-
-.color-row__swatch {
+.color-row__preview {
   font-size: var(--font-size-lg);
 }
 

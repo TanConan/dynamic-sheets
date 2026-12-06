@@ -15,6 +15,7 @@ import SelectField from "@/components/ui/SelectField.vue";
 import TextField from "@/components/ui/TextField.vue";
 import type { ChoiceOption } from "@/components/ui/types";
 import { useDialogOpen } from "@/composables/use-dialog-open";
+import { useOpenModel } from "@/composables/use-open-model";
 import {
   matchOrientedPageSizePreset,
   orientPageSize,
@@ -87,14 +88,10 @@ const orientationOptions = computed<ChoiceOption<PageOrientation>[]>(() => [
 
 const pageToRemove = ref<Page | null>(null);
 
-const confirmingPageRemoval = computed({
-  get: () => pageToRemove.value !== null,
-  set: (value: boolean) => {
-    if (!value) {
-      pageToRemove.value = null;
-    }
-  },
-});
+const confirmingPageRemoval = useOpenModel(
+  () => pageToRemove.value !== null,
+  () => (pageToRemove.value = null),
+);
 
 function requestPageRemoval(sheetPage: Page) {
   if (sheetPage.elements.length === 0) {

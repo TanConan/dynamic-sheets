@@ -38,6 +38,16 @@ const { t } = useI18n();
 const titleId = useId();
 const dialog = useTemplateRef("dialog");
 
+async function focusInitialControl(element: HTMLDialogElement) {
+  element.focus();
+  await nextTick();
+  const control = element.querySelector<HTMLElement>("[autofocus]");
+  control?.focus();
+  if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) {
+    control.select();
+  }
+}
+
 function syncOpenState(isOpen: boolean) {
   const element = dialog.value;
   if (element === null) {
@@ -45,7 +55,7 @@ function syncOpenState(isOpen: boolean) {
   }
   if (isOpen && !element.open) {
     element.showModal();
-    element.focus();
+    void focusInitialControl(element);
   } else if (!isOpen && element.open) {
     element.close();
   }
@@ -132,7 +142,8 @@ onMounted(() => syncOpenState(open.value));
 // and sits at its bottom, so at most it reaches up to the header. From `sm` on: a centered dialog that fades and
 // scales in.
 // The dialog itself never scrolls (the UA makes modal dialogs scrollable); only its body does. The dialog itself gets
-// the initial focus, so opening it does not highlight the close button.
+// the initial focus, so opening it does not highlight the close button – unless a control is marked with `autofocus`
+// (`TextField` has the prop): that one is focused, with its text selected.
 .app-dialog {
   --dialog-width: 32rem;
   --dialog-max-height: 100%;

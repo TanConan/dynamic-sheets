@@ -24,6 +24,10 @@ export const pageSchema = z.object({
 
 export const valueSchema = z.union([z.number(), z.string(), z.boolean()]);
 
+function duplicates(values: readonly string[]) {
+  return values.filter((value, index) => values.indexOf(value) !== index);
+}
+
 export const sheetSchema = z
   .object({
     format: z.literal(SHEET_FORMAT),
@@ -40,22 +44,15 @@ export const sheetSchema = z
     values: z.record(z.string(), valueSchema),
   })
   .superRefine((sheet, context) => {
-    const ids = new Set<string>();
-    const items = sheet.layout.pages.flatMap((page) => [page.id, ...page.elements.flatMap(elementIds)]);
-    for (const id of items) {
-      if (ids.has(id)) {
-        context.addIssue({ code: "custom", message: `Duplicate id "${id}"`, path: ["layout", "pages"] });
-      }
-      ids.add(id);
+    const ids = sheet.layout.pages.flatMap((page) => [page.id, ...page.elements.flatMap(elementIds)]);
+    for (const id of duplicates(ids)) {
+      context.addIssue({ code: "custom", message: `Duplicate id "${id}"`, path: ["layout", "pages"] });
     }
-    const colorKeys = new Set<string>();
-    for (const { key } of sheet.resources.colors) {
-      if (colorKeys.has(key)) {
-        context.addIssue({ code: "custom", message: `Duplicate color "${key}"`, path: ["resources", "colors"] });
-      }
-      colorKeys.add(key);
+    const colorKeys = sheet.resources.colors.map((color) => color.key);
+    for (const key of duplicates(colorKeys)) {
+      context.addIssue({ code: "custom", message: `Duplicate color "${key}"`, path: ["resources", "colors"] });
     }
-    for (const key of THEME_COLOR_KEYS.filter((themeKey) => !colorKeys.has(themeKey))) {
+    for (const key of THEME_COLOR_KEYS.filter((themeKey) => !colorKeys.includes(themeKey))) {
       context.addIssue({ code: "custom", message: `Missing theme color "${key}"`, path: ["resources", "colors"] });
     }
   });

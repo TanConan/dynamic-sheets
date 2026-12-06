@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, nextTick, useId, useTemplateRef, watch } from "vue";
+import { computed, useId } from "vue";
 import { useI18n } from "vue-i18n";
 
 import AppButton from "@/components/ui/AppButton.vue";
@@ -8,6 +8,7 @@ import CheckboxField from "@/components/ui/CheckboxField.vue";
 import ColorField from "@/components/ui/ColorField.vue";
 import ColorSwatch from "@/components/ui/ColorSwatch.vue";
 import TextField from "@/components/ui/TextField.vue";
+import { useOpenModel } from "@/composables/use-open-model";
 import { cssColorToHex } from "@/model/color";
 import { automaticDark, darkColor } from "@/model/sheet-colors";
 import { useColorStore } from "@/stores/color-store";
@@ -18,16 +19,11 @@ const { t } = useI18n();
 const colors = useColorStore();
 const sheetStore = useSheetStore();
 const formId = useId();
-const field = useTemplateRef("field");
 
-const open = computed({
-  get: () => colors.isEditing,
-  set: (value: boolean) => {
-    if (!value) {
-      colors.cancel();
-    }
-  },
-});
+const open = useOpenModel(
+  () => colors.isEditing,
+  () => colors.cancel(),
+);
 
 const automatic = computed({
   get: () => colors.dark === undefined,
@@ -62,14 +58,6 @@ const error = computed(() => {
   const problem = colors.problem;
   return problem === undefined ? undefined : t(`editColorDialog.${problem}`, { key: colors.key });
 });
-
-watch(open, async (isOpen) => {
-  if (isOpen && !colors.isTheme) {
-    await nextTick();
-    field.value?.control?.focus();
-    field.value?.control?.select();
-  }
-});
 </script>
 
 <template>
@@ -79,7 +67,7 @@ watch(open, async (isOpen) => {
         <code class="edit-color__key">{{ colors.key }}</code>
         <span>{{ t("editColorDialog.themeHint") }}</span>
       </p>
-      <TextField v-else ref="field" v-model="colors.key" :label="t('editColorDialog.key')" :error="error" code />
+      <TextField v-else autofocus v-model="colors.key" :label="t('editColorDialog.key')" :error="error" code />
       <ColorField v-model="colors.light" :label="t('editColorDialog.light')" />
       <CheckboxField v-model="automatic" :label="t('editColorDialog.automaticDark')" :hint="t('editColorDialog.automaticDarkHint')" variant="switch" />
       <ColorField v-if="!automatic" v-model="darkOverride" :label="t('editColorDialog.dark')" />

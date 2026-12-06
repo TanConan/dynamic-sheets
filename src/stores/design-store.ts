@@ -16,7 +16,7 @@ import {
 } from "@/model/elements";
 import { clampDelta, findFreeSpot, rectContains, resizeRect, type Position, type Rect, type ResizeHandle } from "@/model/layout";
 import type { Page } from "@/model/sheet";
-import { identifierProblem, scriptError, type ScriptError } from "@/script";
+import { variableNameProblem, type VariableNameProblem } from "@/script";
 import { useEditorStore } from "@/stores/editor-store";
 import { useHistoryStore } from "@/stores/history-store";
 import { useResourcePasteStore } from "@/stores/resource-paste-store";
@@ -26,8 +26,6 @@ import { useSheetStore } from "@/stores/sheet-store";
 export type Gesture =
   | { kind: "move"; pageId: string; fromPageId: string; elementIds: string[]; delta: Position; pointer: Position }
   | { kind: "resize"; pageId: string; elementId: string; handle: ResizeHandle; delta: Position; pointer: Position };
-
-export type NameProblem = "required" | ScriptError;
 
 export interface PageArea {
   pageId: string;
@@ -273,15 +271,8 @@ export const useDesignStore = defineStore("design", () => {
     return label;
   }
 
-  function nameProblem(element: NamedElement, name: string): NameProblem | undefined {
-    if (name === "") {
-      return isNameOptional(element) ? undefined : "required";
-    }
-    const identifier = identifierProblem(name);
-    if (identifier !== undefined) {
-      return identifier;
-    }
-    return script.isNameTakenByOthers(name, element.id) ? scriptError("duplicateDeclaration", { name }) : undefined;
+  function nameProblem(element: NamedElement, name: string): VariableNameProblem | undefined {
+    return variableNameProblem(name, (taken) => script.isNameTakenByOthers(taken, element.id), isNameOptional(element));
   }
 
   function renameVariable(elementId: string, name: string) {

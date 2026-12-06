@@ -10,7 +10,7 @@ export interface ChoiceOption<Value extends string> {
 
 export type Breakpoint = "xxs" | "xs" | "sm" | "md" | "lg" | "xl";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "inherit";
 
 export type Tone = "neutral" | "primary" | "success" | "warning" | "danger";
 

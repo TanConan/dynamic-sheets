@@ -68,6 +68,10 @@ export function colorValue({ light, dark }: ColorValue): ColorValue {
   return dark === undefined ? { light } : { light, dark };
 }
 
+export function sheetColor(key: string, value: ColorValue): SheetColor {
+  return { key, ...colorValue(value) };
+}
+
 export function automaticDark(light: string) {
   return `oklch(from ${light} calc(1 - l) c h)`;
 }

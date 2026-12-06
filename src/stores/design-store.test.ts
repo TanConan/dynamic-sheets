@@ -185,7 +185,7 @@ describe("design store", () => {
     }
 
     expect(sheet.findElement(first.id)).toEqual(before);
-    expect(design.nameProblem(first, second.name)).toMatchObject({ code: "duplicateDeclaration" });
+    expect(design.nameProblem(first, second.name)).toBe("taken");
     expect(design.nameProblem(first, "")).toBe("required");
   });
 

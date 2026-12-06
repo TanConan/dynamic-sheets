@@ -6,15 +6,16 @@ import type { ButtonVariant } from "@/components/ui/types";
 withDefaults(
   defineProps<{
     variant?: ButtonVariant;
+    size?: "sm" | "md";
     icon?: Component;
     type?: "button" | "submit" | "reset";
   }>(),
-  { variant: "secondary", icon: undefined, type: "button" },
+  { variant: "secondary", size: "md", icon: undefined, type: "button" },
 );
 </script>
 
 <template>
-  <button :type="type" class="app-button" :class="`app-button--${variant}`">
+  <button :type="type" class="app-button" :class="[`app-button--${variant}`, `app-button--${size}`]">
     <component :is="icon" v-if="icon" class="app-button__icon" aria-hidden="true" />
     <slot />
   </button>
@@ -57,8 +58,22 @@ withDefaults(
     }
   }
 
+  &--sm {
+    min-height: var(--control-height-sm);
+    padding: 0 var(--space-xs);
+  }
+
   &--ghost:hover:not(:disabled) {
     background: var(--color-surface-hover);
+  }
+
+  // A ghost button in the color of its surroundings, for colored backgrounds like toasts.
+  &--inherit {
+    color: inherit;
+
+    &:hover:not(:disabled) {
+      background: color-mix(in oklch, currentColor 15%, transparent);
+    }
   }
 
   &--danger {
