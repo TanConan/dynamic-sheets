@@ -15,6 +15,9 @@
     "moveDown": "Move down",
     "show": "Show"
   },
+  "appDialog": {
+    "resize": "Resize the dialog"
+  },
   "appTabs": {
     "hasProblems": "Has problems"
   },

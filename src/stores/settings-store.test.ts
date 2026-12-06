@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { useSettingsStore } from "@/stores/settings-store";
+import { MIN_DIALOG_HEIGHT, useSettingsStore } from "@/stores/settings-store";
 
 describe("settings store", () => {
   beforeEach(() => {
@@ -25,10 +25,20 @@ describe("settings store", () => {
 
   it("replaces invalid stored values with the defaults", () => {
     const settings = useSettingsStore();
-    settings.$patch({ autosave: "yes" as unknown as boolean, editorTheme: "sepia" as "dark", sheetTheme: 3 as unknown as "dark" });
+    settings.$patch({ autosave: "yes" as unknown as boolean, editorTheme: "sepia" as "dark", sheetTheme: 3 as unknown as "dark", dialogHeight: -4 });
     settings.sanitize();
     expect(settings.autosave).toBe(true);
     expect(settings.editorTheme).toBe("system");
     expect(settings.sheetTheme).toBe("light");
+    expect(settings.dialogHeight).toBeNull();
+  });
+
+  it("keeps one dialog height for every resizable dialog, rounded and never below the minimum", () => {
+    const settings = useSettingsStore();
+    expect(settings.dialogHeight).toBeNull();
+    settings.setDialogHeight(512.6);
+    expect(settings.dialogHeight).toBe(513);
+    settings.setDialogHeight(10);
+    expect(settings.dialogHeight).toBe(MIN_DIALOG_HEIGHT);
   });
 });

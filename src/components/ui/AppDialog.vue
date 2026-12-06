@@ -1,5 +1,5 @@
 <script lang="ts" setup generic="Tab extends string = string">
-import { nextTick, onMounted, useId, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onMounted, useId, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import AppTabs from "@/components/ui/AppTabs.vue";
@@ -7,9 +7,11 @@ import IconButton from "@/components/ui/IconButton.vue";
 import SearchField from "@/components/ui/SearchField.vue";
 import type { ChoiceOption } from "@/components/ui/types";
 import { useDialogLightDismiss } from "@/composables/use-dialog-light-dismiss";
+import { useDialogResize } from "@/composables/use-dialog-resize";
+import { MIN_DIALOG_HEIGHT } from "@/stores/settings-store";
 import IconX from "~icons/lucide/x";
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     title: string;
     size?: "sm" | "md" | "lg";
@@ -33,6 +35,15 @@ const tab = defineModel<Tab>("tab");
 const { t } = useI18n();
 const titleId = useId();
 const dialog = useTemplateRef("dialog");
+const resizeHandle = useTemplateRef("resizeHandle");
+
+const resizable = computed(() => search.value !== undefined || props.tabs !== undefined);
+const { height } = useDialogResize(dialog, resizeHandle);
+const sizeStyle = computed(() =>
+  resizable.value
+    ? { "--dialog-min-height": `${MIN_DIALOG_HEIGHT}px`, "--dialog-height": height.value === undefined ? undefined : `${height.value}px` }
+    : undefined,
+);
 
 async function focusInitialControl(element: HTMLDialogElement) {
   element.focus();
@@ -76,12 +87,23 @@ onMounted(() => syncOpenState(open.value));
   <dialog
     ref="dialog"
     class="app-dialog"
-    :class="[`app-dialog--${size}`, { 'app-dialog--full-height': search !== undefined || tabs !== undefined }]"
+    :class="[`app-dialog--${size}`, { 'app-dialog--resizable': resizable }]"
+    :style="sizeStyle"
     closedby="any"
     tabindex="-1"
     :aria-labelledby="titleId"
     @close="handleClose"
   >
+    <span
+      v-if="resizable"
+      ref="resizeHandle"
+      class="app-dialog__resize-handle"
+      role="separator"
+      aria-orientation="horizontal"
+      tabindex="0"
+      :aria-label="t('appDialog.resize')"
+      :aria-valuenow="height === undefined ? undefined : Math.round(height)"
+    />
     <header class="app-dialog__header">
       <h2 :id="titleId" class="app-dialog__title">{{ title }}</h2>
       <SearchField
@@ -197,10 +219,16 @@ onMounted(() => syncOpenState(open.value));
     --dialog-width: 48rem;
   }
 
-  // A dialog whose content changes while it is open – filtered by its search or switched by its tabs – always has its
-  // full height, so it does not jump in size.
-  &--full-height {
-    height: var(--dialog-max-height);
+  // A dialog whose content changes while it is open – filtered by its search or switched by its tabs – keeps one height,
+  // so it does not jump in size. Its height can be changed with the handle at its top edge (`useDialogResize`); every
+  // resizable dialog shares that height (`dialogHeight` of the settings store). Without a stored height it fills the
+  // available height on phones and is a bit lower on larger screens. `--dialog-growth` says how a resize moves the
+  // edges: the bottom sheet only moves its top (1), the centered dialog grows at both edges (2).
+  &--resizable {
+    --dialog-default-height: var(--dialog-max-height);
+    --dialog-growth: 1;
+
+    height: clamp(min(var(--dialog-min-height), var(--dialog-max-height)), var(--dialog-height, var(--dialog-default-height)), var(--dialog-max-height));
   }
 
   @include respond-to(sm) {
@@ -213,6 +241,12 @@ onMounted(() => syncOpenState(open.value));
     margin: auto;
     border-radius: var(--radius-lg);
     translate: none;
+
+    &.app-dialog--resizable {
+      --dialog-default-height: min(var(--dialog-max-height), 44rem);
+      --dialog-growth: 2;
+    }
+
     opacity: 0;
     scale: 0.96;
 
@@ -227,6 +261,47 @@ onMounted(() => syncOpenState(open.value));
       }
     }
   }
+}
+
+// The resize handle: a grip centered above the header, in a row of its own so it never covers header content. Its hit
+// area is larger than the grip, and taller on touch screens; arrow keys resize the dialog too.
+.app-dialog__resize-handle {
+  display: grid;
+  flex-shrink: 0;
+  align-self: center;
+  place-items: center;
+  width: 4rem;
+  height: var(--space-sm);
+  border-radius: var(--radius-full);
+  cursor: ns-resize;
+  touch-action: none;
+
+  &::before {
+    content: "";
+    width: 2.5rem;
+    height: 4px;
+    border-radius: var(--radius-full);
+    background: var(--color-border-strong);
+    transition: background-color var(--duration-fast) var(--easing-standard);
+  }
+
+  &:hover::before,
+  &:active::before {
+    background: var(--color-text-muted);
+  }
+
+  &:focus-visible {
+    @include focus-ring(0);
+  }
+
+  @media (pointer: coarse) {
+    height: var(--space-lg);
+  }
+}
+
+// Below the resize handle, the header needs no padding of its own at the top.
+.app-dialog--resizable .app-dialog__header {
+  padding-block-start: 0;
 }
 
 // Header and footer do not start any pan gesture, so dragging them never moves the sheet or the page.
