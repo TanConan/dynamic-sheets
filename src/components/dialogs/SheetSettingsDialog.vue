@@ -6,11 +6,11 @@ import AppButton from "@/components/ui/AppButton.vue";
 import AppDialog from "@/components/ui/AppDialog.vue";
 import CheckboxField from "@/components/ui/CheckboxField.vue";
 import ChoiceField from "@/components/ui/ChoiceField.vue";
-import ColorField from "@/components/ui/ColorField.vue";
 import ConfirmDialog from "@/components/ui/ConfirmDialog.vue";
 import FieldGroup from "@/components/ui/FieldGroup.vue";
 import IconButton from "@/components/ui/IconButton.vue";
 import NumberField from "@/components/ui/NumberField.vue";
+import ReorderHandle from "@/components/ui/ReorderHandle.vue";
 import SelectField from "@/components/ui/SelectField.vue";
 import TextField from "@/components/ui/TextField.vue";
 import type { ChoiceOption } from "@/components/ui/types";
@@ -23,12 +23,9 @@ import {
   type PageOrientation,
   type PageSizePreset,
   type Page,
-  type PaletteRole,
 } from "@/model/sheet";
 import { useDialogStore } from "@/stores/dialog-store";
 import { useSheetStore } from "@/stores/sheet-store";
-import IconArrowDown from "~icons/lucide/arrow-down";
-import IconArrowUp from "~icons/lucide/arrow-up";
 import IconPlus from "~icons/lucide/plus";
 import IconRectangleHorizontal from "~icons/lucide/rectangle-horizontal";
 import IconRectangleVertical from "~icons/lucide/rectangle-vertical";
@@ -40,7 +37,6 @@ const MIN_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 2000;
 const MIN_CELL_SIZE = 1;
 const MAX_CELL_SIZE = 50;
-const PALETTE_ROLES: readonly PaletteRole[] = ["primary", "accent", "paper", "ink", "border"];
 
 const { t } = useI18n();
 const dialogs = useDialogStore();
@@ -88,15 +84,6 @@ const orientationOptions = computed<ChoiceOption<PageOrientation>[]>(() => [
   { value: "portrait", label: t("sheetSettings.portrait"), icon: IconRectangleVertical },
   { value: "landscape", label: t("sheetSettings.landscape"), icon: IconRectangleHorizontal },
 ]);
-
-function paletteColor(role: PaletteRole) {
-  return computed({
-    get: () => sheetStore.sheet.layout.palette[role].light,
-    set: (light: string) => sheetStore.setPaletteColor(role, { ...sheetStore.sheet.layout.palette[role], light }),
-  });
-}
-
-const colors = Object.fromEntries(PALETTE_ROLES.map((role) => [role, paletteColor(role)])) as Record<PaletteRole, ReturnType<typeof paletteColor>>;
 
 const pageToRemove = ref<Page | null>(null);
 
@@ -150,7 +137,7 @@ function confirmPageRemoval() {
 
       <FieldGroup :legend="t('sheetSettings.pages')">
         <ol class="sheet-settings__pages">
-          <li v-for="(sheetPage, index) in sheetStore.pages" :key="sheetPage.id" class="sheet-settings__page">
+          <li v-for="(sheetPage, index) in sheetStore.pages" :key="sheetPage.id" class="sheet-settings__page" data-reorder-item>
             <TextField
               class="sheet-settings__page-name"
               :model-value="sheetPage.name"
@@ -158,20 +145,7 @@ function confirmPageRemoval() {
               hide-label
               @update:model-value="sheetStore.renamePage(sheetPage.id, $event)"
             />
-            <IconButton
-              :icon="IconArrowUp"
-              :label="t('common.moveUp')"
-              size="sm"
-              :disabled="index === 0"
-              @click="sheetStore.movePage(sheetPage.id, index - 1)"
-            />
-            <IconButton
-              :icon="IconArrowDown"
-              :label="t('common.moveDown')"
-              size="sm"
-              :disabled="index === sheetStore.pages.length - 1"
-              @click="sheetStore.movePage(sheetPage.id, index + 1)"
-            />
+            <ReorderHandle :index="index" :count="sheetStore.pages.length" :label="sheetPage.name" @move="sheetStore.movePage(sheetPage.id, $event)" />
             <IconButton
               :icon="IconTrash"
               :label="t('sheetSettings.removePage')"
@@ -191,10 +165,6 @@ function confirmPageRemoval() {
           </li>
         </ol>
         <AppButton class="sheet-settings__add-page" :icon="IconPlus" @click="sheetStore.addPage">{{ t("sheetSettings.addPage") }}</AppButton>
-      </FieldGroup>
-
-      <FieldGroup :legend="t('sheetSettings.colors')" :columns="2">
-        <ColorField v-for="role in PALETTE_ROLES" :key="role" v-model="colors[role].value" :label="t(`sheetSettings.palette.${role}`)" />
       </FieldGroup>
     </div>
 
@@ -222,7 +192,7 @@ function confirmPageRemoval() {
 // actions, then the name switch and the element count.
 .sheet-settings__pages {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  grid-template-columns: minmax(0, 1fr) repeat(2, auto);
   column-gap: var(--space-2xs);
 }
 

@@ -1,14 +1,16 @@
 <script lang="ts" setup>
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
-import { RESOURCE_TABS, resourceTabInfo, type ResourceTab } from "@/components/dialogs/resources/resource-tabs";
+import ColorsTab from "@/components/dialogs/resources/ColorsTab.vue";
 import PlaceholderTab from "@/components/dialogs/resources/PlaceholderTab.vue";
+import { resourceTabInfo } from "@/components/dialogs/resources/resource-tabs";
 import VariablesTab from "@/components/dialogs/resources/VariablesTab.vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import AppDialog from "@/components/ui/AppDialog.vue";
 import type { ChoiceOption } from "@/components/ui/types";
 import { useDialogOpen } from "@/composables/use-dialog-open";
+import { RESOURCE_TABS, type ResourceTab } from "@/model/resources";
 import { useDialogStore } from "@/stores/dialog-store";
 
 const { t } = useI18n();
@@ -17,9 +19,27 @@ const dialogs = useDialogStore();
 const open = useDialogOpen("resources");
 const tab = ref<ResourceTab>("variables");
 const query = ref("");
+const highlight = ref<readonly string[]>();
 
 const tabs = computed<ChoiceOption<ResourceTab>[]>(() =>
   RESOURCE_TABS.map((value) => ({ value, label: t(`resourcesDialog.tabs.${value}`), icon: resourceTabInfo[value].icon })),
+);
+
+watch(
+  () => dialogs.current,
+  (request) => {
+    if (request?.kind !== "resources") {
+      highlight.value = undefined;
+      return;
+    }
+    if (request.tab !== undefined) {
+      tab.value = request.tab;
+    }
+    if (request.highlight !== undefined) {
+      query.value = "";
+      highlight.value = request.highlight;
+    }
+  },
 );
 </script>
 
@@ -28,15 +48,14 @@ const tabs = computed<ChoiceOption<ResourceTab>[]>(() =>
     v-model:open="open"
     v-model:search="query"
     v-model:tab="tab"
-    guarded
     :title="t('resourcesDialog.title')"
     size="lg"
     :search-label="t('resourcesDialog.search')"
     :tabs="tabs"
     :tabs-label="t('resourcesDialog.tabList')"
-    @close-request="dialogs.requestClose"
   >
-    <VariablesTab v-if="tab === 'variables'" :query="query" />
+    <VariablesTab v-if="tab === 'variables'" :query="query" :highlight="highlight" />
+    <ColorsTab v-else-if="tab === 'colors'" :query="query" :highlight="highlight" />
     <PlaceholderTab v-else :icon="resourceTabInfo[tab].icon" />
 
     <template #footer>

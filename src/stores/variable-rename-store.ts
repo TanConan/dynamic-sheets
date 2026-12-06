@@ -14,6 +14,7 @@ export const useVariableRenameStore = defineStore("variable-rename", () => {
   const history = useHistoryStore();
 
   const renaming = ref<string | null>(null);
+  const lastRenamed = ref("");
   const name = ref("");
 
   const problem = computed(() => (renaming.value === null ? undefined : nameProblem(renaming.value, name.value)));
@@ -34,6 +35,7 @@ export const useVariableRenameStore = defineStore("variable-rename", () => {
 
   function start(from: string) {
     renaming.value = from;
+    lastRenamed.value = from;
     name.value = from;
   }
 
@@ -48,10 +50,10 @@ export const useVariableRenameStore = defineStore("variable-rename", () => {
     }
     if (name.value !== from) {
       sheetStore.renameVariable(from, name.value);
-      history.commit();
+      history.commit(undefined, { renames: [{ tab: "variables", from, to: name.value }] });
     }
     renaming.value = null;
   }
 
-  return { renaming, name, problem, nameProblem, start, cancel, confirm };
+  return { renaming, lastRenamed, name, problem, nameProblem, start, cancel, confirm };
 });

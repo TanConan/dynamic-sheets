@@ -2,13 +2,14 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
-import { isResourceTab, resourceTabInfo } from "@/components/dialogs/resources/resource-tabs";
+import { resourceTabInfo } from "@/components/dialogs/resources/resource-tabs";
 import AppButton from "@/components/ui/AppButton.vue";
 import AppDialog from "@/components/ui/AppDialog.vue";
 import SegmentedControl from "@/components/ui/SegmentedControl.vue";
 import type { ChoiceOption } from "@/components/ui/types";
 import { useDialogOpen } from "@/composables/use-dialog-open";
 import { isChoiceAvailable, RESOURCE_CHOICES, type ResourceChoice } from "@/model/resource-paste";
+import { isResourceTab } from "@/model/resources";
 import { useResourcePasteStore } from "@/stores/resource-paste-store";
 import IconArrowRight from "~icons/lucide/arrow-right";
 import IconLibraryBig from "~icons/lucide/library-big";

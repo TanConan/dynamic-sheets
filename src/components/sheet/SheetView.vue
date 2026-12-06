@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { themeColors } from "@/model/sheet-colors";
 import { useElementSize } from "@vueuse/core";
 import { computed, ref, useTemplateRef, watch } from "vue";
 
@@ -55,17 +56,13 @@ function openContextMenu(request: ContextMenuRequest) {
 }
 
 const sheetStyle = computed(() => {
-  const { page, grid, palette } = sheetStore.sheet.layout;
+  const { page, grid } = sheetStore.sheet.layout;
   return {
     "--page-width": `${page.width}mm`,
     "--page-height": `${page.height}mm`,
     "--cell-size": `${grid.cellSize}mm`,
     "--sheet-zoom": editor.renderedZoom,
-    "--sheet-primary": palette.primary.light,
-    "--sheet-accent": palette.accent.light,
-    "--sheet-paper": palette.paper.light,
-    "--sheet-ink": palette.ink.light,
-    "--sheet-border": palette.border.light,
+    ...Object.fromEntries(themeColors(sheetStore.colors).map((color) => [`--sheet-${color.key}`, color.light])),
   };
 });
 </script>

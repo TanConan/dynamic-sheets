@@ -12,7 +12,8 @@
     "save": "Save",
     "done": "Done",
     "moveUp": "Move up",
-    "moveDown": "Move down"
+    "moveDown": "Move down",
+    "show": "Show"
   },
   "searchField": {
     "clear": "Clear search"
@@ -147,14 +148,6 @@
     "removePage": "Remove page",
     "confirmRemovePageTitle": "Remove page?",
     "confirmRemovePage": "Remove this page and its element? | Remove this page and its {n} elements?",
-    "colors": "Colors",
-    "palette": {
-      "primary": "Primary",
-      "accent": "Accent",
-      "paper": "Paper",
-      "ink": "Ink",
-      "border": "Border"
-    },
     "presets": {
       "a4": "A4",
       "a5": "A5",
@@ -193,6 +186,63 @@
     "actions": "Actions for {name}",
     "showSourceAction": "Show source",
     "renameAction": "Rename"
+  },
+  "colorsTab": {
+    "themeColors": "Theme colors",
+    "otherColors": "Other colors",
+    "theme": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "darkAutomatic": "Dark (automatic)",
+    "lightOf": "{title}, light",
+    "darkOf": "{title}, dark",
+    "edit": "Edit color {key}",
+    "add": "Add color",
+    "noMatches": "No color matches \"{query}\"."
+  },
+  "editColorDialog": {
+    "title": "Edit color",
+    "addTitle": "Add color",
+    "key": "Key",
+    "themeHint": "is a theme color: its key is fixed.",
+    "light": "Light value",
+    "automaticDark": "Automatic dark value",
+    "automaticDarkHint": "Derived from the light value: its lightness is inverted for dark mode.",
+    "dark": "Dark value",
+    "required": "A key is required",
+    "invalid": "A key may only contain letters, digits and underscores, and must not start with a digit",
+    "taken": "There already is a color named \"{key}\"",
+    "remove": "Remove",
+    "save": "Save",
+    "add": "Add"
+  },
+  "undoToast": {
+    "resource": {
+      "colors": "Color",
+      "variables": "Variable"
+    },
+    "count": {
+      "colors": "{count} color | {count} colors",
+      "variables": "{count} variable | {count} variables"
+    },
+    "restored": "{resource} {key} restored",
+    "removed": "{resource} {key} removed",
+    "changedBack": "{resource} {key} changed back",
+    "changedAgain": "{resource} {key} changed again",
+    "renamedBack": "{resource} {from} renamed back to {to}",
+    "renamedAgain": "{resource} {from} renamed to {to} again",
+    "reorderedBack": "{resource} order changed back",
+    "reorderedAgain": "{resource} order changed again",
+    "several": {
+      "restored": "{resources} restored",
+      "removed": "{resources} removed",
+      "undone": "Changes to {resources} undone",
+      "redone": "Changes to {resources} redone"
+    }
+  },
+  "reorderHandle": {
+    "label": "Move {item} (drag, or use the arrow keys)",
+    "moved": "Moved to position {position} of {count}"
   },
   "renameVariableDialog": {
     "title": "Rename variable",

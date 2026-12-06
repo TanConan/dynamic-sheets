@@ -82,14 +82,14 @@ describe("dialog store", () => {
     expect(dialogs.confirmingDiscard).toBe(false);
   });
 
-  it("treats the resources dialog as one editing session", () => {
+  it("never asks before closing the resources dialog, whose changes are steps of their own", () => {
     const { sheet, dialogs, element } = setup();
-    dialogs.open({ kind: "resources" });
+    dialogs.open({ kind: "resources", tab: "colors", highlight: ["red"] });
     sheet.setValue(element.id, 3);
     dialogs.requestClose();
-    expect(dialogs.confirmingDiscard).toBe(true);
-    dialogs.discardChanges();
-    expect(sheet.values[element.id]).toBeUndefined();
+    expect(dialogs.confirmingDiscard).toBe(false);
+    expect(dialogs.current).toBeNull();
+    expect(sheet.values[element.id]).toBe(3);
   });
 
   it("reverts the paste without asking when the paste dialog is closed", () => {

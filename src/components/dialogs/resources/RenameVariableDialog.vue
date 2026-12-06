@@ -50,7 +50,7 @@ watch(open, async (isOpen) => {
         ref="field"
         v-model="renames.name"
         :label="t('renameVariableDialog.name')"
-        :hint="t('renameVariableDialog.hint', { name: renames.renaming ?? '' })"
+        :hint="t('renameVariableDialog.hint', { name: renames.lastRenamed })"
         :error="error"
         code
       />

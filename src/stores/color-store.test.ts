@@ -1,0 +1,97 @@
+import { createPinia, setActivePinia } from "pinia";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { THEME_COLOR_KEYS } from "@/model/sheet-colors";
+import { useColorStore } from "@/stores/color-store";
+import { useHistoryStore } from "@/stores/history-store";
+import { useSheetStore } from "@/stores/sheet-store";
+
+function setup() {
+  return { sheet: useSheetStore(), colors: useColorStore(), history: useHistoryStore() };
+}
+
+function keys(sheet: ReturnType<typeof useSheetStore>) {
+  return sheet.colors.map((color) => color.key);
+}
+
+describe("color store", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it("adds a color with the first free key as one undo step", () => {
+    const { sheet, colors, history } = setup();
+    colors.add();
+    expect(colors.key).toBe("color");
+    colors.light = "#123456";
+    colors.save();
+    expect(sheet.findColor("color")).toEqual({ key: "color", light: "#123456" });
+    expect(colors.isEditing).toBe(false);
+    history.undo();
+    expect(sheet.findColor("color")).toBeUndefined();
+  });
+
+  it("keeps whether it adds or edits after closing, so the closing dialog does not change", () => {
+    const { colors } = setup();
+    colors.add();
+    colors.cancel();
+    expect(colors.isEditing).toBe(false);
+    expect(colors.isAdding).toBe(true);
+    colors.edit("primary");
+    colors.cancel();
+    expect(colors.isAdding).toBe(false);
+    expect(colors.isTheme).toBe(true);
+  });
+
+  it("does not save a taken or invalid key", () => {
+    const { sheet, colors } = setup();
+    colors.edit("red");
+    colors.key = "blue";
+    expect(colors.problem).toBe("taken");
+    colors.save();
+    expect(colors.isEditing).toBe(true);
+    colors.key = "1st";
+    expect(colors.problem).toBe("invalid");
+    colors.cancel();
+    expect(sheet.findColor("red")).toBeDefined();
+  });
+
+  it("renames and changes a color, keeping its place", () => {
+    const { sheet, colors } = setup();
+    const index = keys(sheet).indexOf("red");
+    colors.edit("red");
+    colors.key = "crimson";
+    colors.dark = "#550000";
+    colors.save();
+    expect(sheet.colors[index]).toEqual({ key: "crimson", light: "#ef4444", dark: "#550000" });
+  });
+
+  it("keeps the key of a theme color and never removes it", () => {
+    const { sheet, colors } = setup();
+    colors.edit("primary");
+    expect(colors.isTheme).toBe(true);
+    colors.light = "#aa0000";
+    colors.save();
+    expect(sheet.findColor("primary")?.light).toBe("#aa0000");
+    colors.edit("primary");
+    colors.remove();
+    expect(sheet.findColor("primary")).toBeDefined();
+  });
+
+  it("removes a color as one undo step", () => {
+    const { sheet, colors, history } = setup();
+    colors.edit("red");
+    colors.remove();
+    expect(sheet.findColor("red")).toBeUndefined();
+    history.undo();
+    expect(sheet.findColor("red")).toBeDefined();
+  });
+
+  it("moves colors below the pinned theme colors", () => {
+    const { sheet, colors, history } = setup();
+    colors.move("blue", 0);
+    expect(keys(sheet).slice(0, THEME_COLOR_KEYS.length + 1)).toEqual([...THEME_COLOR_KEYS, "blue"]);
+    history.undo();
+    expect(keys(sheet)[THEME_COLOR_KEYS.length]).toBe("red");
+  });
+});

@@ -1,7 +1,6 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 
-import { clamp } from "@/model/clamp";
 import type { CopiedElements } from "@/model/clipboard";
 import {
   bottomZ,
@@ -22,7 +21,9 @@ import {
 import { clampDelta, clampRect, gridSize, type Position, type Rect } from "@/model/layout";
 import { copyName, uniqueName } from "@/model/names";
 import { i18n } from "@/i18n";
-import { createPage, createSheet, type Page, type PageSize, type PaletteColor, type PaletteRole, type Sheet, type SheetValue } from "@/model/sheet";
+import { moveItem } from "@/model/reorder";
+import { createPage, createSheet, type Page, type PageSize, type Sheet, type SheetValue } from "@/model/sheet";
+import { colorValue, customColors, isThemeColorKey, themeColors, type SheetColor } from "@/model/sheet-colors";
 import { serializeSheet } from "@/model/sheet-file";
 import { declaredNames, renameInExpressionField, renameInTemplate, sourceLiteral, type Rename, type Span, type Value } from "@/script";
 
@@ -33,6 +34,7 @@ export const useSheetStore = defineStore("sheet", () => {
   const elements = computed(() => pages.value.flatMap((page) => page.elements));
   const values = computed(() => sheet.value.values);
   const grid = computed(() => gridSize(sheet.value.layout.page, sheet.value.layout.grid));
+  const colors = computed(() => sheet.value.resources.colors);
   const elementNames = computed(() => elements.value.filter(isNamedElement).map((element) => element.name));
 
   function findElement(elementId: string) {
@@ -81,8 +83,35 @@ export const useSheetStore = defineStore("sheet", () => {
     clampAllElements();
   }
 
-  function setPaletteColor(role: PaletteRole, color: PaletteColor) {
-    sheet.value.layout.palette[role] = { ...color };
+  function findColor(key: string) {
+    return colors.value.find((color) => color.key === key);
+  }
+
+  function addColor(color: SheetColor) {
+    colors.value.push({ key: color.key, ...colorValue(color) });
+  }
+
+  function updateColor(key: string, next: SheetColor) {
+    const index = colors.value.findIndex((color) => color.key === key);
+    if (index !== -1) {
+      colors.value.splice(index, 1, { key: isThemeColorKey(key) ? key : next.key, ...colorValue(next) });
+    }
+  }
+
+  function removeColor(key: string) {
+    if (!isThemeColorKey(key)) {
+      sheet.value.resources.colors = colors.value.filter((color) => color.key !== key);
+    }
+  }
+
+  function moveColor(key: string, index: number) {
+    const color = findColor(key);
+    if (color === undefined || isThemeColorKey(key)) {
+      return;
+    }
+    const custom = customColors(colors.value);
+    moveItem(custom, color, index);
+    sheet.value.resources.colors = [...themeColors(colors.value), ...custom];
   }
 
   function addPage(): Page {
@@ -121,11 +150,9 @@ export const useSheetStore = defineStore("sheet", () => {
 
   function movePage(pageId: string, index: number) {
     const page = findPage(pageId);
-    if (page === undefined) {
-      return;
+    if (page !== undefined) {
+      moveItem(pages.value, page, index);
     }
-    pages.value.splice(pages.value.indexOf(page), 1);
-    pages.value.splice(clamp(index, 0, pages.value.length), 0, page);
   }
 
   function addElement<Type extends ElementType>(pageId: string, type: Type, position: Position): ElementOfType<Type> | undefined {
@@ -185,11 +212,9 @@ export const useSheetStore = defineStore("sheet", () => {
   function moveOption(elementId: string, optionId: string, index: number) {
     const element = choiceElement(elementId);
     const option = element?.options.find((candidate) => candidate.id === optionId);
-    if (element === undefined || option === undefined) {
-      return;
+    if (element !== undefined && option !== undefined) {
+      moveItem(element.options, option, index);
     }
-    element.options.splice(element.options.indexOf(option), 1);
-    element.options.splice(clamp(index, 0, element.options.length), 0, option);
   }
 
   function setOptionLabel(elementId: string, optionId: string, label: string) {
@@ -409,6 +434,7 @@ export const useSheetStore = defineStore("sheet", () => {
     pages,
     elements,
     values,
+    colors,
     grid,
     elementNames,
     findElement,
@@ -422,7 +448,11 @@ export const useSheetStore = defineStore("sheet", () => {
     rename,
     setPageSize,
     setCellSize,
-    setPaletteColor,
+    findColor,
+    addColor,
+    updateColor,
+    removeColor,
+    moveColor,
     addPage,
     renamePage,
     setPageNameVisible,

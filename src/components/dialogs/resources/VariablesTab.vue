@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, ref, useId } from "vue";
+import { computed, ref, useId, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 
 import RenameVariableDialog from "@/components/dialogs/resources/RenameVariableDialog.vue";
@@ -11,6 +11,7 @@ import IconButton from "@/components/ui/IconButton.vue";
 import MenuItem from "@/components/ui/MenuItem.vue";
 import PopoverMenu from "@/components/ui/PopoverMenu.vue";
 import { useLocate, type LocateTarget } from "@/composables/use-locate";
+import { useResourceHighlight } from "@/composables/use-resource-highlight";
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
 import { fuzzySearch } from "@/model/fuzzy-search";
 import { formatValue } from "@/script";
@@ -22,6 +23,7 @@ import IconPencil from "~icons/lucide/pencil";
 
 const props = defineProps<{
   query: string;
+  highlight?: readonly string[];
 }>();
 
 const { t } = useI18n();
@@ -31,6 +33,7 @@ const renames = useVariableRenameStore();
 const errorMessage = useScriptErrorMessage();
 const { locate } = useLocate();
 const id = useId();
+const root = useTemplateRef("root");
 
 const expanded = ref(new Set<string>());
 
@@ -70,13 +73,15 @@ function setExpanded(name: string, open: boolean) {
   expanded.value = next;
 }
 
+useResourceHighlight(root, () => props.highlight);
+
 function usesId(name: string) {
   return `${id}-${name}`;
 }
 </script>
 
 <template>
-  <div class="variables-tab">
+  <div ref="root" class="variables-tab">
     <p v-if="rows.length === 0" class="variables-tab__empty">{{ t("variablesTab.empty") }}</p>
     <p v-else-if="matches.length === 0" class="variables-tab__empty">{{ t("variablesTab.noMatches", { query: query.trim() }) }}</p>
     <table v-else class="variables-tab__table">
@@ -90,7 +95,7 @@ function usesId(name: string) {
       </thead>
       <tbody>
         <template v-for="{ item: row, highlights } in matches" :key="row.name">
-          <tr class="variables-tab__row" :class="{ 'variables-tab__row--expanded': expanded.has(row.name) }">
+          <tr class="variables-tab__row" :class="{ 'variables-tab__row--expanded': expanded.has(row.name) }" :data-resource-key="row.name">
             <th scope="row" class="variables-tab__name">
               <HighlightedText class="variables-tab__name-text" :title="row.name" :text="row.name" :highlights="highlights" />
               <PopoverMenu>

@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref, watch } from "vue";
 
 import type { ElementField } from "@/model/elements";
+import type { ResourceTab } from "@/model/resources";
 import { useHistoryStore } from "@/stores/history-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
@@ -13,7 +14,7 @@ export interface FieldFocus {
 export type DialogRequest =
   | { kind: "element"; elementId: string; focus?: FieldFocus }
   | { kind: "sheet-settings" }
-  | { kind: "resources" }
+  | { kind: "resources"; tab?: ResourceTab; highlight?: readonly string[] }
   | { kind: "paste-resources" }
   | { kind: "open" }
   | { kind: "save-target" }
@@ -21,7 +22,7 @@ export type DialogRequest =
 
 export type DialogKind = DialogRequest["kind"];
 
-const EDITING_DIALOGS: readonly DialogKind[] = ["element", "sheet-settings", "resources"];
+const EDITING_DIALOGS: readonly DialogKind[] = ["element", "sheet-settings"];
 const REVERTING_DIALOGS: readonly DialogKind[] = ["paste-resources"];
 
 export const useDialogStore = defineStore("dialog", () => {

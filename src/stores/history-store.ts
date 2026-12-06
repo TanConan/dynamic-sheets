@@ -1,18 +1,27 @@
 import { defineStore } from "pinia";
 import { computed, shallowRef, watch } from "vue";
 
+import type { ResourceNote } from "@/model/resource-changes";
 import { useEditorStore } from "@/stores/editor-store";
 import { useSheetStore } from "@/stores/sheet-store";
+import { useUndoToastStore } from "@/stores/undo-toast-store";
 
 export const MAX_HISTORY_STEPS = 100;
 export const MERGE_WINDOW = 2000;
+
+interface Step {
+  snapshot: string;
+  note?: ResourceNote;
+}
+
+export type TravelDirection = "undo" | "redo";
 
 export const useHistoryStore = defineStore("history", () => {
   const sheetStore = useSheetStore();
   const editor = useEditorStore();
 
-  const past = shallowRef<readonly string[]>([]);
-  const future = shallowRef<readonly string[]>([]);
+  const past = shallowRef<readonly Step[]>([]);
+  const future = shallowRef<readonly Step[]>([]);
   const present = shallowRef(sheetStore.snapshot());
   let lastStep: { mergeKey: string; at: number } | undefined;
 
@@ -22,7 +31,7 @@ export const useHistoryStore = defineStore("history", () => {
 
   watch(() => sheetStore.sheet, clear, { flush: "sync" });
 
-  function commit(mergeKey?: string) {
+  function commit(mergeKey?: string, note?: ResourceNote) {
     const next = sheetStore.snapshot();
     if (next === present.value) {
       return;
@@ -31,13 +40,13 @@ export const useHistoryStore = defineStore("history", () => {
     const merging = mergeKey !== undefined && lastStep?.mergeKey === mergeKey && now - lastStep.at < MERGE_WINDOW;
     const previous = present.value;
     present.value = next;
-    if (merging && past.value.at(-1) === next) {
+    if (merging && past.value.at(-1)?.snapshot === next) {
       past.value = past.value.slice(0, -1);
       lastStep = undefined;
       return;
     }
     if (!merging) {
-      past.value = [...past.value, previous].slice(-MAX_HISTORY_STEPS);
+      past.value = [...past.value, { snapshot: previous, note }].slice(-MAX_HISTORY_STEPS);
       future.value = [];
     }
     lastStep = mergeKey === undefined ? undefined : { mergeKey, at: now };
@@ -64,8 +73,8 @@ export const useHistoryStore = defineStore("history", () => {
     const previous = past.value.at(-1);
     if (previous !== undefined) {
       past.value = past.value.slice(0, -1);
-      future.value = [...future.value, present.value];
-      travelTo(previous);
+      future.value = [...future.value, { snapshot: present.value, note: previous.note }];
+      travelTo(previous, "undo");
     }
   }
 
@@ -75,15 +84,17 @@ export const useHistoryStore = defineStore("history", () => {
     const next = future.value.at(-1);
     if (next !== undefined) {
       future.value = future.value.slice(0, -1);
-      past.value = [...past.value, present.value];
-      travelTo(next);
+      past.value = [...past.value, { snapshot: present.value, note: next.note }];
+      travelTo(next, "redo");
     }
   }
 
-  function travelTo(snapshot: string) {
+  function travelTo({ snapshot, note }: Step, direction: TravelDirection) {
+    const from = present.value;
     lastStep = undefined;
     present.value = snapshot;
     sheetStore.restore(snapshot);
+    useUndoToastStore().announce(direction, from, snapshot, note ?? {});
   }
 
   return { canUndo, canRedo, committed, commit, hasUncommittedChanges, revert, undo, redo };

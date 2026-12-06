@@ -33,6 +33,8 @@ watch([() => toasts.toasts, () => dialogs.current], bringToFront, { flush: "post
       :message="toast.message"
       :icon="toast.icon"
       :tone="toast.tone"
+      :action-label="toast.action?.label"
+      @action="toasts.runAction(toast.id)"
       @dismiss="toasts.dismiss(toast.id)"
     />
   </section>

@@ -1,3 +1,14 @@
 import type { ResourceKind } from "@/model/resources";
+import { colorValue, colorValueSchema, type ColorValue } from "@/model/sheet-colors";
 
-export const RESOURCE_KINDS: readonly ResourceKind[] = [];
+export const colorKind: ResourceKind = {
+  tab: "colors",
+  schema: colorValueSchema,
+  resourcesOf: (sheet) => Object.fromEntries(sheet.resources.colors.map((color) => [color.key, colorValue(color)])),
+  add: (sheet, key, content) => {
+    sheet.resources.colors.push({ key, ...colorValue(content as ColorValue) });
+  },
+  renameReferences: (content) => content,
+};
+
+export const RESOURCE_KINDS: readonly ResourceKind[] = [colorKind];

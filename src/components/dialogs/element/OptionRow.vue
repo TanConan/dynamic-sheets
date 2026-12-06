@@ -4,13 +4,12 @@ import { useI18n } from "vue-i18n";
 
 import ScriptField from "@/components/dialogs/element/ScriptField.vue";
 import IconButton from "@/components/ui/IconButton.vue";
+import ReorderHandle from "@/components/ui/ReorderHandle.vue";
 import TextField from "@/components/ui/TextField.vue";
 import { useDraft } from "@/composables/use-draft";
 import { optionKeyProblem, optionLabelField, type ChoiceElement, type Option } from "@/model/elements";
 import { useDesignStore } from "@/stores/design-store";
 import { useSheetStore } from "@/stores/sheet-store";
-import IconArrowDown from "~icons/lucide/arrow-down";
-import IconArrowUp from "~icons/lucide/arrow-up";
 import IconTrash from "~icons/lucide/trash";
 
 const props = defineProps<{
@@ -44,7 +43,7 @@ const label = computed({
 </script>
 
 <template>
-  <li class="option-row">
+  <li class="option-row" data-reorder-item>
     <TextField v-model="key" class="option-row__key" :label="t('elementDialog.optionKey')" :error="keyError" code @commit="applyKey" />
     <ScriptField
       v-model="label"
@@ -56,20 +55,7 @@ const label = computed({
       type="string"
     />
     <div class="option-row__actions">
-      <IconButton
-        :icon="IconArrowUp"
-        :label="t('common.moveUp')"
-        size="sm"
-        :disabled="index === 0"
-        @click="sheetStore.moveOption(element.id, option.id, index - 1)"
-      />
-      <IconButton
-        :icon="IconArrowDown"
-        :label="t('common.moveDown')"
-        size="sm"
-        :disabled="index === element.options.length - 1"
-        @click="sheetStore.moveOption(element.id, option.id, index + 1)"
-      />
+      <ReorderHandle :index="index" :count="element.options.length" :label="option.key" @move="sheetStore.moveOption(element.id, option.id, $event)" />
       <IconButton
         :icon="IconTrash"
         :label="t('elementDialog.removeOption')"

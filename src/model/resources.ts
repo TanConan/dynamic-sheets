@@ -2,6 +2,14 @@ import type { z } from "zod";
 
 import type { Sheet } from "@/model/sheet";
 
+export const RESOURCE_TABS = ["variables", "functions", "icons", "images", "colors", "tables", "groups"] as const;
+
+export type ResourceTab = (typeof RESOURCE_TABS)[number];
+
+export function isResourceTab(tab: string): tab is ResourceTab {
+  return (RESOURCE_TABS as readonly string[]).includes(tab);
+}
+
 export type ResourceContents = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 
 export type ResourceRenames = ReadonlyMap<string, ReadonlyMap<string, string>>;

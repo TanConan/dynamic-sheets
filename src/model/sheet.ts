@@ -1,24 +1,10 @@
 import { z } from "zod";
 
 import { elementSchema, type SheetElement } from "@/model/elements";
+import { defaultColors, sheetColorSchema, THEME_COLOR_KEYS } from "@/model/sheet-colors";
 
 export const SHEET_FORMAT = "dynamic-sheet";
 export const CURRENT_SHEET_VERSION = 1;
-
-const hexColorSchema = z.string().regex(/^#[0-9a-f]{6}$/i);
-
-export const paletteColorSchema = z.object({
-  light: hexColorSchema,
-  dark: hexColorSchema.optional(),
-});
-
-export const paletteSchema = z.object({
-  primary: paletteColorSchema,
-  accent: paletteColorSchema,
-  paper: paletteColorSchema,
-  ink: paletteColorSchema,
-  border: paletteColorSchema,
-});
 
 export const pageSizeSchema = z.object({
   width: z.number().positive(),
@@ -46,8 +32,10 @@ export const sheetSchema = z
     layout: z.object({
       page: pageSizeSchema,
       grid: gridSchema,
-      palette: paletteSchema,
       pages: z.array(pageSchema).min(1),
+    }),
+    resources: z.object({
+      colors: z.array(sheetColorSchema),
     }),
     values: z.record(z.string(), valueSchema),
   })
@@ -60,11 +48,18 @@ export const sheetSchema = z
       }
       ids.add(id);
     }
+    const colorKeys = new Set<string>();
+    for (const { key } of sheet.resources.colors) {
+      if (colorKeys.has(key)) {
+        context.addIssue({ code: "custom", message: `Duplicate color "${key}"`, path: ["resources", "colors"] });
+      }
+      colorKeys.add(key);
+    }
+    for (const key of THEME_COLOR_KEYS.filter((themeKey) => !colorKeys.has(themeKey))) {
+      context.addIssue({ code: "custom", message: `Missing theme color "${key}"`, path: ["resources", "colors"] });
+    }
   });
 
-export type PaletteColor = z.infer<typeof paletteColorSchema>;
-export type Palette = z.infer<typeof paletteSchema>;
-export type PaletteRole = keyof Palette;
 export type PageSize = z.infer<typeof pageSizeSchema>;
 export type Grid = z.infer<typeof gridSchema>;
 export type Page = z.infer<typeof pageSchema>;
@@ -100,16 +95,6 @@ export function matchOrientedPageSizePreset(size: PageSize): PageSizePreset | un
   return matchPageSizePreset(orientPageSize(size, "portrait"));
 }
 
-export function defaultPalette(): Palette {
-  return {
-    primary: { light: "#4f46e5" },
-    accent: { light: "#db2777" },
-    paper: { light: "#ffffff" },
-    ink: { light: "#1e293b" },
-    border: { light: "#cbd5e1" },
-  };
-}
-
 export function createPage(name: string): Page {
   return { id: crypto.randomUUID(), name, showName: true, elements: [] };
 }
@@ -122,9 +107,9 @@ export function createSheet(firstPageName: string): Sheet {
     layout: {
       page: { ...pageSizePresets.a4 },
       grid: { cellSize: 5 },
-      palette: defaultPalette(),
       pages: [createPage(firstPageName)],
     },
+    resources: { colors: defaultColors() },
     values: {},
   };
 }

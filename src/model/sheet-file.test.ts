@@ -45,6 +45,19 @@ describe("sheet files", () => {
     expect(!result.ok && result.error).toMatchObject({ code: "invalidSheet", issues: [expect.stringContaining("layout.grid.cellSize")] });
   });
 
+  it("rejects duplicate color keys and missing theme colors", () => {
+    const sheet = sampleSheet();
+    const colors = sheet.resources.colors;
+    expect(readSheet({ ...sheet, resources: { colors: [...colors, { key: "red", light: "#000000" }] } })).toMatchObject({
+      ok: false,
+      error: { code: "invalidSheet", issues: [expect.stringContaining("Duplicate color")] },
+    });
+    expect(readSheet({ ...sheet, resources: { colors: colors.filter((color) => color.key !== "paper") } })).toMatchObject({
+      ok: false,
+      error: { code: "invalidSheet", issues: [expect.stringContaining("Missing theme color")] },
+    });
+  });
+
   it("rejects duplicate ids", () => {
     const sheet = sampleSheet();
     const page = sheet.layout.pages[0];

@@ -11,12 +11,14 @@ withDefaults(
     message: string;
     icon?: Component;
     tone?: Tone;
+    actionLabel?: string;
   }>(),
-  { icon: undefined, tone: "neutral" },
+  { icon: undefined, tone: "neutral", actionLabel: undefined },
 );
 
 const emit = defineEmits<{
   dismiss: [];
+  action: [];
 }>();
 
 const { t } = useI18n();
@@ -26,6 +28,7 @@ const { t } = useI18n();
   <output class="app-toast" :class="`app-toast--${tone}`" :role="tone === 'danger' ? 'alert' : 'status'">
     <component :is="icon" v-if="icon" class="app-toast__icon" aria-hidden="true" />
     <span class="app-toast__message">{{ message }}</span>
+    <button v-if="actionLabel" type="button" class="app-toast__action" @click="emit('action')">{{ actionLabel }}</button>
     <IconButton class="app-toast__dismiss" :icon="IconX" :label="t('common.close')" size="sm" @click="emit('dismiss')" />
   </output>
 </template>
@@ -84,6 +87,25 @@ const { t } = useI18n();
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+// The optional action is a text button in the color of the toast, like the dismiss button.
+.app-toast__action {
+  flex-shrink: 0;
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-sm);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+  transition: background-color var(--duration-fast) var(--easing-standard);
+
+  &:hover {
+    background: color-mix(in oklch, currentColor 15%, transparent);
+  }
+
+  &:focus-visible {
+    @include focus-ring(-2px);
+  }
 }
 
 .app-toast__dismiss {

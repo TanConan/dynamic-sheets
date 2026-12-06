@@ -6,14 +6,14 @@ There is no backend. The app creates, edits, renders and stores `*.sheet.json` f
 
 ## 1. Core concepts
 
-| Term | Meaning |
-|---|---|
-| **Sheet** | One document: page settings, pages with elements, palette, and the filled-in values. Serialized as a single `*.sheet.json`. |
-| **Page** | One physical page. All pages of a sheet share the same size and grid. |
-| **Element** | A box on a page grid: static text, label, textarea, number, checkbox, or choice. |
-| **Variable** | A named value that can be used in expressions. Declared via `@{name = …}` inside a textarea or by an input element's `name`. |
-| **Template** | Text that can contain `${expression}` and `@{name = expression}` parts. |
-| **Resource** | Something a sheet defines besides its pages and elements, listed in the Resources dialog (6.9). So far the variables. |
+| Term         | Meaning                                                                                                                                |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **Sheet**    | One document: page settings, pages with elements, resources (colors), and the filled-in values. Serialized as a single `*.sheet.json`. |
+| **Page**     | One physical page. All pages of a sheet share the same size and grid.                                                                  |
+| **Element**  | A box on a page grid: static text, label, textarea, number, checkbox, or choice.                                                       |
+| **Variable** | A named value that can be used in expressions. Declared via `@{name = …}` inside a textarea or by an input element's `name`.           |
+| **Template** | Text that can contain `${expression}` and `@{name = expression}` parts.                                                                |
+| **Resource** | Something a sheet defines besides its pages and elements, listed in the Resources dialog (6.9). So far the variables.                  |
 
 ## 2. Modes
 
@@ -24,12 +24,12 @@ There are exactly two modes, toggled in the toolbar.
 
 Who may change what:
 
-| Element | Design | Fill |
-|---|---|---|
-| Text (static) | Raw text visible, edited in the configuration dialog | Rendered only |
-| Label | Raw text visible, edited in the configuration dialog | Rendered only |
-| Textarea | Raw text visible, **not** editable | Editable (see below) |
-| Number / Checkbox / Choice | Not interactive, configurable | Interactive |
+| Element                    | Design                                               | Fill                 |
+| -------------------------- | ---------------------------------------------------- | -------------------- |
+| Text (static)              | Raw text visible, edited in the configuration dialog | Rendered only        |
+| Label                      | Raw text visible, edited in the configuration dialog | Rendered only        |
+| Textarea                   | Raw text visible, **not** editable                   | Editable (see below) |
+| Number / Checkbox / Choice | Not interactive, configurable                        | Interactive          |
 
 **Textarea editing in fill mode:** tapping/clicking a textarea switches it to its raw text (expressions visible and highlighted) and focuses it. Like every other input it has no extra buttons: the text is applied when the field is left (click/tap elsewhere, Tab) – the native `change` semantics – and the content renders again. Switching to another tab or app does not end the edit. A tap on an inline control (3.10) – also on the label of an inline radio button or segment – operates the control and never starts editing.
 
@@ -44,7 +44,7 @@ Who may change what:
 - `@{name = value; option, option: expression, …}` – a declaration with a fixed value can become an **inline control** (see 3.10).
 - `\${` and `\@{` render the literal characters.
 
-Example (inventory textarea): `Daggers: @{daggers = 3}` renders `Daggers: 3`. To change the amount, the user edits the text to `@{daggers = 2}`. There is no "default value" concept for declarations – the text *is* the value.
+Example (inventory textarea): `Daggers: @{daggers = 3}` renders `Daggers: 3`. To change the amount, the user edits the text to `@{daggers = 2}`. There is no "default value" concept for declarations – the text _is_ the value.
 
 Example (weapon text): `Dagger, piercing: 2D6 + ${strength * 2}` renders `Dagger, piercing: 2D6 + 10` when `strength` is `5`.
 
@@ -66,17 +66,17 @@ Example (weapon text): `Dagger, piercing: 2D6 + ${strength * 2}` renders `Dagger
 
 ### 3.3 Operators (lowest to highest precedence)
 
-| Precedence | Operators | Operand types |
-|---|---|---|
-| 1 | `? :` (right-associative) | condition must be boolean |
-| 2 | `\|\|` | boolean |
-| 3 | `&&` | boolean |
-| 4 | `==` `!=` | any; strict, values of different types are unequal, maps are compared by their entries |
-| 5 | `<` `<=` `>` `>=` | number |
-| 6 | `+` `-` | number; `+` concatenates if either side is a string |
-| 7 | `*` `/` `%` | number; division or modulo by zero is an error |
-| 8 | unary `!` `-` | boolean / number |
-| 9 | calls, parentheses, map access `.key` and `[key]` | access needs a map and a string key |
+| Precedence | Operators                                         | Operand types                                                                          |
+| ---------- | ------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| 1          | `? :` (right-associative)                         | condition must be boolean                                                              |
+| 2          | `\|\|`                                            | boolean                                                                                |
+| 3          | `&&`                                              | boolean                                                                                |
+| 4          | `==` `!=`                                         | any; strict, values of different types are unequal, maps are compared by their entries |
+| 5          | `<` `<=` `>` `>=`                                 | number                                                                                 |
+| 6          | `+` `-`                                           | number; `+` concatenates if either side is a string                                    |
+| 7          | `*` `/` `%`                                       | number; division or modulo by zero is an error                                         |
+| 8          | unary `!` `-`                                     | boolean / number                                                                       |
+| 9          | calls, parentheses, map access `.key` and `[key]` | access needs a map and a string key                                                    |
 
 ### 3.4 Built-in functions
 
@@ -92,13 +92,13 @@ There are no user-defined functions in expressions and no dice rolling in expres
 
 ### 3.6 Variable sources
 
-| Source | Variable type | Value |
-|---|---|---|
-| `@{name = expr}` in a textarea | type of `expr` | evaluated expression |
-| Number element | number | selected number |
-| Checkbox element | boolean | checked state |
-| Choice element | string | **key** of the selected option |
-| Textarea element with a `name` | string | the fully rendered text of the textarea |
+| Source                         | Variable type  | Value                                   |
+| ------------------------------ | -------------- | --------------------------------------- |
+| `@{name = expr}` in a textarea | type of `expr` | evaluated expression                    |
+| Number element                 | number         | selected number                         |
+| Checkbox element               | boolean        | checked state                           |
+| Choice element                 | string         | **key** of the selected option          |
+| Textarea element with a `name` | string         | the fully rendered text of the textarea |
 
 Example: `${athletics_proficient ? strength_mod + 2 : strength_mod}`.
 
@@ -138,15 +138,15 @@ Available in every field that takes script: the textarea editor in fill mode, th
 
 A declaration inside a textarea can render as a small control in fill mode, so a value can be changed without editing the text. Operating the control rewrites the value in the textarea text – the text stays the single source of truth.
 
-| Declaration | Rendered in fill mode |
-|---|---|
-| `@{gift = true}` / `@{gift = false}` | checkbox; `@{gift = true; display: "circle"}` changes its look |
-| `@{gift = other}` – any other expression with a boolean result | disabled checkbox showing the result (derived, not editable) |
-| `${gift}`, `${total > 100}` – any `${…}` with a boolean result, also in text and label elements | disabled checkbox showing the result |
-| `@{amount = 3; min: 0, max: 100, step: 2, buttons}` | number: tapping the number lists all values from `min` to `max` in `step`s; `buttons` adds −/+ |
-| `@{hp = 7; display: "progress", max: hp_max, width: 10, segments: 5}` | number as a progress bar: dragged or tapped to a position |
-| `@{size = "m"; display: "segment", options: {s: "Small", m, l: "Large (" + fee + " EUR)"}}` | selection of the keys, showing their labels, as a dropdown (default), radio buttons or a segmented control |
-| `@{amount = 3}`, `@{name = "Bob"}`, other expressions | plain value (as before) |
+| Declaration                                                                                     | Rendered in fill mode                                                                                      |
+| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `@{gift = true}` / `@{gift = false}`                                                            | checkbox; `@{gift = true; display: "circle"}` changes its look                                             |
+| `@{gift = other}` – any other expression with a boolean result                                  | disabled checkbox showing the result (derived, not editable)                                               |
+| `${gift}`, `${total > 100}` – any `${…}` with a boolean result, also in text and label elements | disabled checkbox showing the result                                                                       |
+| `@{amount = 3; min: 0, max: 100, step: 2, buttons}`                                             | number: tapping the number lists all values from `min` to `max` in `step`s; `buttons` adds −/+             |
+| `@{hp = 7; display: "progress", max: hp_max, width: 10, segments: 5}`                           | number as a progress bar: dragged or tapped to a position                                                  |
+| `@{size = "m"; display: "segment", options: {s: "Small", m, l: "Large (" + fee + " EUR)"}}`     | selection of the keys, showing their labels, as a dropdown (default), radio buttons or a segmented control |
+| `@{amount = 3}`, `@{name = "Bob"}`, other expressions                                           | plain value (as before)                                                                                    |
 
 - **Syntax:** options follow a `;` inside the braces: `@{name = value; entry, entry, …}`. Each entry is `name` or `name: expression`; a name is an identifier or a string in double quotes. A trailing comma is allowed. The value's type decides the control and its options: a number value takes number options, a boolean value checkbox options, a text value selection options. Positional arguments or options after the closing brace are not supported – `@{x = 3} (approx.)` stays plain text.
 - **Fixed value:** options require a literal value (`3`, `-3`, `true`, `"a"`). `true`/`false` always render as a checkbox, options only change its look.
@@ -176,28 +176,28 @@ Elements may overlap. Content that does not fit scrolls inside the element; in d
 
 ### 4.2 Element types
 
-| Type | Configuration | Value (in `values`) |
-|---|---|---|
-| `text` | `content` (template, `${}` only) | – |
-| `label` | `content` (template, `${}` only), `for` (element id or `null`) | – |
-| `textarea` | `name` (`""` = no variable) | raw content (template, `${}` and `@{}`) |
-| `number` | `name`, `min`, `max`, `step` (expression strings, defaults `0`, `20`, `1`), `stepButtons` (default `false`), `display` (`dropdown` or `progress`), `orientation` (`horizontal` or `vertical`, only used by `progress`), `segments` (expression string, default `0`, only used by `progress`) | number |
-| `checkbox` | `name`, `display` (`square-checkmark`, `square`, `circle-checkmark` or `circle`) | boolean |
-| `choice` | `name`, `options: { id, key, label }[]` (`label` is a template), `display` (`dropdown`, `radio` or `segment`), `orientation` (`vertical` or `horizontal`, only used by `radio`) | selected key |
+| Type       | Configuration                                                                                                                                                                                                                                                                                | Value (in `values`)                     |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `text`     | `content` (template, `${}` only)                                                                                                                                                                                                                                                             | –                                       |
+| `label`    | `content` (template, `${}` only), `for` (element id or `null`)                                                                                                                                                                                                                               | –                                       |
+| `textarea` | `name` (`""` = no variable)                                                                                                                                                                                                                                                                  | raw content (template, `${}` and `@{}`) |
+| `number`   | `name`, `min`, `max`, `step` (expression strings, defaults `0`, `20`, `1`), `stepButtons` (default `false`), `display` (`dropdown` or `progress`), `orientation` (`horizontal` or `vertical`, only used by `progress`), `segments` (expression string, default `0`, only used by `progress`) | number                                  |
+| `checkbox` | `name`, `display` (`square-checkmark`, `square`, `circle-checkmark` or `circle`)                                                                                                                                                                                                             | boolean                                 |
+| `choice`   | `name`, `options: { id, key, label }[]` (`label` is a template), `display` (`dropdown`, `radio` or `segment`), `orientation` (`vertical` or `horizontal`, only used by `radio`)                                                                                                              | selected key                            |
 
 New choice elements are vertical, new number elements horizontal.
 
 - **Label** renders a real `<label for>`, so the target is named by it. Clicking it in fill mode only **focuses** the target (with a visible focus ring) to show what it belongs to – it never toggles a checkbox, opens a dropdown or starts editing a textarea, because a label looks like empty space and must not change anything by accident. It is positioned independently and does **not** move with its target.
 - **Number** (default `dropdown`):
   - `dropdown`: a dropdown listing every value of the range; its list has a maximum height, scrolls and opens with the current value centered. Only absurdly large ranges (more than 1000 values) fall back to `<input type="number">` to keep the page responsive.
-  - `progress`: a bar that fills the element (its thickness is the element's size), framed like the other controls. The fill in the palette's `primary` shows the value relative to `min`…`max`, the empty part a light tint of it; a value outside the range shows an empty or full bar (the stored value is kept). Horizontal or vertical (filled from the bottom, `orientation`). The bar shows no number – `${hp}` next to it does. Dragging changes the value live, so dependent values follow; tapping a position jumps there; arrow keys step; the value snaps to `step` within `min`…`max`. One drag is one undo step. Pointer input is handled by the app on every platform, without a visible thumb: the native `<input type="range">` is invisible and stays for focus, keyboard and assistive technology. On touch the bar's axis decides: a horizontal bar takes horizontal drags and leaves vertical swipes to the page, a vertical bar the other way round. `segments` draws thin dividing lines every `segments` values, counted from `min` (`segments: 5` on 0…20 draws lines at 5, 10 and 15); `0` draws none, and lines are drawn however dense they get. No fallback for large ranges is needed.
+  - `progress`: a bar that fills the element (its thickness is the element's size), framed like the other controls. The fill in the theme color `primary` shows the value relative to `min`…`max`, the empty part a light tint of it; a value outside the range shows an empty or full bar (the stored value is kept). Horizontal or vertical (filled from the bottom, `orientation`). The bar shows no number – `${hp}` next to it does. Dragging changes the value live, so dependent values follow; tapping a position jumps there; arrow keys step; the value snaps to `step` within `min`…`max`. One drag is one undo step. Pointer input is handled by the app on every platform, without a visible thumb: the native `<input type="range">` is invisible and stays for focus, keyboard and assistive technology. On touch the bar's axis decides: a horizontal bar takes horizontal drags and leaves vertical swipes to the page, a vertical bar the other way round. `segments` draws thin dividing lines every `segments` values, counted from `min` (`segments: 5` on 0…20 draws lines at 5, 10 and 15); `0` draws none, and lines are drawn however dense they get. No fallback for large ranges is needed.
   - Optional −/+ buttons (`stepButtons`, off by default) sit beside the value or bar as an extra – left and right, or above (+) and below (−) a vertical bar; they are hidden when the element is too small for them.
 - **`display`** is the general name for how an element is shown. Elements and inline controls (3.10) use the same name and values, and each kind has one shared component for both (`SheetCheckbox`, `SheetChoice`, `SheetNumberInput`). Switching the display never changes the size of the element.
 - **Checkbox** is a native `<input type="checkbox">` styled via `appearance: none`, a square or a circle (`display`, default `square-checkmark`). With a checkmark (`square-checkmark`, `circle-checkmark`) a checked box is filled completely and shows a checkmark; without (`square`, `circle`) it shows a filled inner square or circle. Inline checkboxes in textareas share this look.
 - **Choice** (default `dropdown`) chooses one of its options:
   - `dropdown`: a dropdown listing the option labels.
   - `radio`: radio buttons, stacked or in a row (`orientation`, wrapping when the row is full). Switching to another display keeps the stored orientation.
-  - `segment`: a segmented control – one frame around segments of equal width that fill the element; the chosen one is filled with the palette's `primary`. A label that does not fit is truncated with an ellipsis (no wrapping, no scrolling). Always horizontal.
+  - `segment`: a segmented control – one frame around segments of equal width that fill the element; the chosen one is filled with the theme color `primary`. A label that does not fit is truncated with an ellipsis (no wrapping, no scrolling). Always horizontal.
   - A label may target a choice in every display; clicking the label focuses the chosen option (the first one when none is chosen).
 - `name` is required for number, checkbox and choice, optional for textarea. New input elements get a unique default name (`number_1`, `checkbox_1`, `choice_1`) so they work right away.
 - Option keys are required and unique within their element; every option also has a stable `id`.
@@ -207,12 +207,12 @@ New choice elements are vertical, new number elements horizontal.
 
 `values` holds only what the user actually entered. Missing or mistyped values fall back to a default:
 
-| Element | Default value |
-|---|---|
-| Textarea | `""` |
-| Number | the evaluated `min` (`0` if `min` is invalid) |
-| Checkbox | `false` |
-| Choice | the first option's key, or `""` without options; a stored key that no longer exists also falls back (removing an option also removes its stored value) |
+| Element  | Default value                                                                                                                                          |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Textarea | `""`                                                                                                                                                   |
+| Number   | the evaluated `min` (`0` if `min` is invalid)                                                                                                          |
+| Checkbox | `false`                                                                                                                                                |
+| Choice   | the first option's key, or `""` without options; a stored key that no longer exists also falls back (removing an option also removes its stored value) |
 
 Number values are not clamped to their range in the data; ranges may depend on other variables, and a value outside the current range is kept as is.
 
@@ -230,7 +230,7 @@ Number values are not clamped to their range in the data; ranges may depend on o
 - In design mode every element shows its box as a thin dashed line inside its grid area, so empty elements can be found. Elements with a frame of their own (textarea, number, choice as dropdown or segment) show only that frame; the dashed line appears on hover.
 - Labels are vertically centered in their box, all other text starts at the top.
 - Fill mode focus order follows position (top-left to bottom-right).
-- Default new sheet: A4, 5 mm grid, one page, default palette.
+- Default new sheet: A4, 5 mm grid, one page, the default theme colors and the standard colors (6.9.4).
 
 ## 6. Editor UX
 
@@ -270,14 +270,14 @@ Opened by right click or long press (~500 ms). Built with `popover` and CSS anch
 
 ### 6.5 Dialogs
 
-All configuration happens in modal `<dialog>`s (styled as a bottom sheet on small viewports): element configuration, sheet settings (page size, grid, pages, palette), resources (6.9), pasting resources (6.9.3), open/save, save target, leaving a sheet.
+All configuration happens in modal `<dialog>`s (styled as a bottom sheet on small viewports): element configuration, sheet settings (page size, grid, pages), resources (6.9), pasting resources (6.9.3), open/save, save target, leaving a sheet.
 
 - On small viewports the bottom sheet grows with its content up to the bottom edge of the app header (CSS anchor positioning on the toolbar), never above it. Only the body scrolls; header and footer stay put. On open the dialog itself is focused, not its first button.
 - Field labels in dialogs only name their fields (for assistive technology too): clicking a label does nothing – no focus, no toggled checkbox, no opened dropdown. The layout makes clear which label belongs to which field. iOS Safari still focuses the field of a tapped label; that browser default is accepted. On touch screens checkboxes and switches get a larger invisible hit area of their own instead.
-- **Done applies, closing discards:** changes in the element configuration, the sheet settings and the resources are shown on the sheet right away (live preview, including errors), but only "Done" keeps them. Closing the dialog any other way (X, Escape, click outside) with changes asks "Discard changes?" – "Discard" restores the sheet as it was when the dialog opened, "Keep editing" returns to the dialog. Without changes the dialog simply closes. For a newly added element the dialog remembers the sheet from before the element was added, so discarding removes it again. "Delete" in the element dialog is applied immediately. The Variables tab is read-only (apart from renames, which are steps of their own) and the other tabs are placeholders, so the Resources dialog closes without asking for now.
-- **Element configuration:** opened from a locate button (6.9) it focuses the field in question – the name, or the text field of an occurrence with the caret right after it. Problems of the element, content and "label for" (text, label), variable name with validation (input elements, optional for textareas), display (Dropdown, Progress bar), min/max/step expressions and – for a progress bar – the orientation and segments (number), display (icons only, named in their tooltip: Square with checkmark, Square, Circle with checkmark, Circle – checkbox), display (Dropdown, Radio, Segment) and the orientation, shown only for `radio` (choice) – displays and orientations are segmented controls with icons and labels – options with key and label template, reorder and remove (choice), text style, position and size in cells. "Delete" removes the element.
+- **Done applies, closing discards:** changes in the element configuration and the sheet settings are shown on the sheet right away (live preview, including errors), but only "Done" keeps them. Closing the dialog any other way (X, Escape, click outside) with changes asks "Discard changes?" – "Discard" restores the sheet as it was when the dialog opened, "Keep editing" returns to the dialog. Without changes the dialog simply closes. For a newly added element the dialog remembers the sheet from before the element was added, so discarding removes it again. "Delete" in the element dialog is applied immediately. The Resources dialog is no editing session: every change in it is an undo step of its own (6.9), so it always closes without asking.
+- **Element configuration:** opened from a locate button (6.9) it focuses the field in question – the name, or the text field of an occurrence with the caret right after it. Problems of the element, content and "label for" (text, label), variable name with validation (input elements, optional for textareas), display (Dropdown, Progress bar), min/max/step expressions and – for a progress bar – the orientation and segments (number), display (icons only, named in their tooltip: Square with checkmark, Square, Circle with checkmark, Circle – checkbox), display (Dropdown, Radio, Segment) and the orientation, shown only for `radio` (choice) – displays and orientations are segmented controls with icons and labels – options with key and label template, reorder (`ReorderHandle`) and remove (choice), text style, position and size in cells. "Delete" removes the element.
 - **Renaming:** variable names and option keys are applied when their field is left (or on Enter), and only when they are valid – while typing the field shows the problem, an invalid value snaps back to the stored one. A rename updates every reference: renaming a variable rewrites its identifiers in all expressions (texts, labels, option labels, min/max/step/segments and textarea contents, including inline control options); renaming an option key updates the stored value and every `variable == "key"` / `!=` comparison with that variable. References are only rewritten while the old name has exactly one definition, so ambiguous names never steal references. Templates with syntax errors are only rewritten in their valid parts.
-- **Sheet settings:** size preset (A4, A5, US Letter, custom) and orientation, width/height in mm, grid cell size in mm, pages (reorder, add, remove – removing a page with elements asks first), palette colors. Page size and cell size apply when the field is left, so intermediate values while typing never squeeze the layout.
+- **Sheet settings:** size preset (A4, A5, US Letter, custom) and orientation, width/height in mm, grid cell size in mm, pages (reorder with `ReorderHandle`, add, remove – removing a page with elements asks first). Colors are edited in the Colors tab of the resources (6.9.4). Page size and cell size apply when the field is left, so intermediate values while typing never squeeze the layout.
 
 ### 6.6 Undo/redo
 
@@ -288,6 +288,8 @@ One timeline for everything – a dialog session that ends with "Done" is a sing
 - **Merging:** in design mode, the same action on the same target repeated within 2 s of the previous one joins its step: moving the same selection (arrow keys or dragging), resizing the same element. Different actions always stay separate steps. A merged step that ends where it started disappears. Values never merge: every toggled checkbox, chosen option and number step is a step of its own, however quickly they follow each other.
 - Undoing while the textarea editor is open applies the edit first, then undoes it.
 - A new change after undoing drops the steps that could be redone. Opening another sheet starts a new timeline.
+- **Reordering** (pages, choice options, colors) uses `ReorderHandle` (`src/components/ui`): with a coarse primary pointer (`@media (pointer: coarse)`: phones and tablets without a trackpad) a drag handle, otherwise Move up and Move down buttons. The drag starts as soon as the finger moves on the handle (the handle takes no pan gestures); the row follows the finger, the other rows slide aside to show the gap, and the scrolling container scrolls when the finger nears its top or bottom edge. Lifting the finger drops the row; a cancelled touch drops nothing. The handle is a focusable button: Arrow Up and Arrow Down move the row by one, the move is announced ("Moved to position 3 of 10") and the focus stays on the handle. The list marks its rows with `data-reorder-item` (`use-reorder-drag.ts`).
+- **Undo toast:** when undo or redo travels over a step that touched a stored resource (a color) or renamed a variable, a toast says what it did – such a change is often invisible on the sheet. The text names the tab and key and says what undo or redo **does** to the resource, and the tone follows it: brought back (undo of a remove, redo of an add) "Color red restored" (`success`); made to disappear (undo of an add, redo of a remove) "Color red removed" (`warning`); otherwise "Color red changed back" / "changed again", "Color crimson renamed back to red" / "Color red renamed to crimson again", "Color order changed back" / "again" (`neutral`). Several resources in one step are counted ("2 colors restored", "Changes to 3 colors undone"; several tabs: "2 colors and 1 variable"). Variable renames: "Variable hp renamed back to health". **Show** opens the Resources dialog at the tab (the first one, when several tabs are affected) and clears the search; the rows of all affected resources of that tab that still exist – restored, changed, renamed or moved – are scrolled into view (the first one) and pulse (like locate on the sheet). The changes are found by comparing the resources of both snapshots (`resourceChanges` in `src/model/resource-changes.ts`); renames cannot be told from a removal and an addition that way, and a swap of two neighbors does not say which one was moved, so a step records both as a note (`history.commit(mergeKey, { renames, moves })`).
 
 ### 6.7 Clipboard and shortcuts
 
@@ -303,21 +305,23 @@ Ctrl/Cmd+C, X, V, D and Delete for elements in design mode; the context menu off
 
 ### 6.8 Toasts
 
-Runtime messages that need no answer (e.g. a sheet that could not be opened) appear as **toasts**: at the top of the screen on phones (where dialogs are bottom sheets), at the bottom center on larger screens. A toast has a message, an optional icon and a tone that sets its background (`neutral`, `primary`, `success`, `warning`, `danger`; errors use `danger` with an alert icon). It disappears after 6 s or when closed (✕); at most three are shown, and a repeated message replaces the earlier one. Toasts stay above open dialogs, but everything outside a modal dialog is inert, so while one is open a toast can only time out.
+Runtime messages that need no answer (e.g. a sheet that could not be opened) appear as **toasts**: at the top of the screen on phones (where dialogs are bottom sheets), at the bottom center on larger screens. A toast has a message, an optional icon, a tone that sets its background (`neutral`, `primary`, `success`, `warning`, `danger`; errors use `danger` with an alert icon) and an optional action – a text button (e.g. "Show") that runs it and closes the toast. It disappears after 6 s or when closed (✕); at most three are shown, and a repeated message replaces the earlier one. Toasts stay above open dialogs, but everything outside a modal dialog is inert, so while one is open a toast can only time out.
 
 ### 6.9 Resources
 
-The **Resources** dialog is the one place for everything a sheet defines besides its pages and elements. It is organized in tabs; so far only the Variables tab has content:
+The **Resources** dialog is the one place for everything a sheet defines besides its pages and elements. It is organized in tabs:
 
-| Tab | Content |
-|---|---|
-| **Variables** | every variable with its current value or error, its source and its uses (6.9.1) |
-| **Functions**, **Icons**, **Images**, **Colors**, **Tables**, **Groups** | placeholders: the tab's icon and "Not yet implemented", centered (`PlaceholderTab`); their content comes with later phases (todo 1) |
+| Tab                                                          | Content                                                                                                                             |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| **Variables**                                                | every variable with its current value or error, its source and its uses (6.9.1)                                                     |
+| **Colors**                                                   | the sheet's colors, including the theme colors (6.9.4)                                                                              |
+| **Functions**, **Icons**, **Images**, **Tables**, **Groups** | placeholders: the tab's icon and "Not yet implemented", centered (`PlaceholderTab`); their content comes with later phases (todo 1) |
 
 - A modal dialog like every other (bottom sheet on small viewports). The tab bar is always shown and stays at the top while the dialog scrolls (tabs and search are options of `AppDialog`, see below); the dialog remembers the last open tab while the app runs (not saved).
 - **Search:** a search field in the dialog header, between the title and the close button (`SearchField` in `src/components/ui`). It filters the open tab with a fuzzy search (`fuzzySearch` in `src/model/fuzzy-search.ts`, built on `fuzzysort`): the letters of the term must appear in that order, not necessarily next to each other (`bia` finds `bar_in_ammo`), case is ignored. While a term is set, the best matches come first and the matched letters are highlighted (`HighlightedText`); an empty field shows everything in the tab's usual order. A tab without matches says so. The term is remembered like the tab while the app runs. The field has its own clear button; Escape clears a filled field first and only closes the dialog when it is empty. The dialog does not focus the field on opening (it would raise the keyboard on phones); **Ctrl+F** (⌘F on Apple devices) focuses it and selects its text while the dialog is open and has the focus (`find-shortcut` of `SearchField`). Everywhere else – no dialog open, or another dialog on top – the browser's own find stays. With a mouse or trackpad the empty field shows the shortcut at its end, when it is wide enough.
 - **Dialog options:** search and tabs are generic options of `AppDialog`, so any dialog gets them the same way. `v-model:search` shows the search field in the header (with Ctrl+F; `search-label` names it, "Search" by default); the dialog only holds the term, each dialog filters its own content. A dialog with search or tabs always has its full height (as high as a dialog may be: up to the app header on phones, the viewport minus a margin from `sm` on), so it never jumps in size while the search narrows down its content or another tab is opened. `tabs` (with `v-model:tab` and `tabs-label`) wraps the body in `AppTabs`, with the tab bar at the top edge of the body where it sticks, and passes the open tab to the default slot. The tab bar spans the full width of the dialog; the tabs start at the dialog's padding. Only when they do not fit, the bar scrolls sideways (never up and down): the tabs are cut off at the edge of the dialog, which shows that there is more, and the last tab ends with the same padding as the first one starts (`--app-tabs-inset` of `AppTabs`). Without them a dialog looks as before.
-- **Undo:** like the other editing dialogs (6.5, 6.6) – everything changed in it, across all tabs, is one step; "Done" applies, closing with changes asks "Discard changes?", closing without changes simply closes. The exception is renaming a variable (6.9.1), which is a step of its own.
+- **Undo:** every confirmed change is applied at once as an undo step of its own – saving or adding in the Edit color dialog, removing or moving a color, renaming a variable. Nothing in the dialog is ever left uncommitted, so it is no editing session: closing it never asks "Discard changes?", and "Done" only closes it. Undoing such a step shows the undo toast (6.6).
+- The dialog can be opened at a tab with resources highlighted (`dialogs.open({ kind: "resources", tab, highlight: [keys] })`, used by the undo toast): the tab scrolls the first row into view and pulses all of them (`useResourceHighlight`, rows marked with `data-resource-key`).
 - **Locate buttons** show an element and close the dialog – there is only ever one dialog open. They switch to the mode that comes closest to the exact place: a place inside a textarea (its content is a value, there is no field for it in the configuration dialog) switches to **fill mode** and opens the textarea editor with the caret right after that place, and the textarea pulses three times (about 3 s); every other place (a name, the text of a text or label, an option label, min/max/step/segments) switches to **design mode**, selects the element, scrolls to it and opens its configuration dialog with that field focused and the caret right after the place.
 
 #### 6.9.1 Variables tab
@@ -326,7 +330,7 @@ A table of every variable, sorted by name: name, current value or error, source 
 
 - **Source:** the type of the source element ("Number", "Declared in Textarea"), on phones only its type icon. Its locate button opens the configuration dialog with the name field focused (in design mode). A variable declared in a textarea opens the textarea editor with the caret right after the declared value (`@{name = value|}`, in fill mode).
 - **Unknown variables:** names that are used but declared nowhere (e.g. a typo) are listed too, with the error "unknown variable", no source and their uses, so broken references can be found.
-- **Rename:** the rename button next to the locate button opens a small dialog on top (`RenameVariableDialog`, logic in `variable-rename-store`) with the new name. Renaming changes the name everywhere at once: the name of the input element (or the declaration `@{name = …}` in a textarea, also every one of a declaration made twice) and every use (6.9.2). The new name must be a valid, not reserved variable name; a declared variable cannot take the name of another declared one ("There already is a variable named …"). An unknown variable may take any name, also a declared one, so a typo is fixed in all its uses at once. Every rename is an undo step of its own, committed right away: it is already confirmed in its own dialog, so closing the Resources dialog afterwards neither asks "Discard changes?" nor discards it.
+- **Rename:** the rename button next to the locate button opens a small dialog on top (`RenameVariableDialog`, logic in `variable-rename-store`) with the new name. Renaming changes the name everywhere at once: the name of the input element (or the declaration `@{name = …}` in a textarea, also every one of a declaration made twice) and every use (6.9.2). The new name must be a valid, not reserved variable name; a declared variable cannot take the name of another declared one ("There already is a variable named …"). An unknown variable may take any name, also a declared one, so a typo is fixed in all its uses at once. Every rename is an undo step of its own, committed right away.
 - **Phones:** the table always fits the dialog's width and never scrolls sideways: long names are truncated, values and errors wrap anywhere, and the locate and rename buttons are hidden. Instead a tap anywhere on a row opens a menu with "Show source" (when there is one) and "Rename"; the row stays highlighted while it is open. The uses toggle stays a button of its own.
 
 #### 6.9.2 Uses
@@ -339,7 +343,7 @@ Every occurrence of a name in an expression of an element counts as a use: texts
 
 #### 6.9.3 Pasting resources
 
-When pasted elements (6.7) need resources of the sheet they were copied from, those resources travel in the clipboard and a **paste dialog** decides what happens to them. The mechanism is generic for every resource tab (`src/model/resources.ts`, `resource-paste.ts`, the `resource-paste` store); no tab registers resources for it yet (`RESOURCE_KINDS` is empty), so it never opens in the app so far and is covered by unit tests.
+When pasted elements (6.7) need resources of the sheet they were copied from, those resources travel in the clipboard and a **paste dialog** decides what happens to them. The mechanism is generic for every resource tab (`src/model/resources.ts`, `resource-paste.ts`, the `resource-paste` store). Colors register their kind (`RESOURCE_KINDS`, with a swatch preview), but copied elements cannot reference resources yet, so the clipboard carries none and the dialog never opens in the app so far; it is covered by unit tests.
 
 - **Listed:** every pasted resource of a known tab with valid content, including those only needed indirectly (a resource used by another pasted resource). One whose key exists in the target sheet with the **same content** is reused silently. When nothing is left, no dialog opens and the paste is one step as before.
 - The dialog opens right after the paste. Each entry shows the tab icon, the key, the new key when "Copy" renames it (`red → red_2`) and a preview where the tab has one – both versions when the target has a different resource with that key.
@@ -347,10 +351,21 @@ When pasted elements (6.7) need resources of the sheet they were copied from, th
 - An **"All"** control above sets every entry at once; "Use existing" only changes the entries that can use it and is disabled when none can. When the entries differ, no option of "All" is selected.
 - **Paste** applies the paste and the choices as one undo step. Closing the dialog any other way undoes the paste, without asking.
 
+#### 6.9.4 Colors tab
+
+The sheet's colors. A color has a **key** (an identifier, unique among the colors), a **light value** and a **dark value**, all opaque hex colors (`#rrggbb`).
+
+- **Dark value:** automatic unless overridden. The automatic dark value inverts the lightness in OKLCH (`oklch(from <light> calc(1 - l) c h)`: chroma and hue stay), computed in CSS and never stored: white paper becomes black, dark ink becomes light, mid colors barely change. A stored dark value overrides it. The sheet uses only the light values so far (7).
+- **Theme colors:** `primary`, `accent`, `paper`, `ink` and `border` are the colors the app uses for the sheet's theme (7). They are ordinary colors with fixed keys: they cannot be renamed or removed, only their values edited, and they carry a "Theme" mark. Their dark values are automatic by default.
+- **Standard colors** are seeded into every new sheet as ordinary colors – editable, renamable, removable: `red` #ef4444, `orange` #f97316, `amber` #f59e0b, `yellow` #eab308, `lime` #84cc16, `green` #22c55e, `teal` #14b8a6, `cyan` #06b6d4, `blue` #3b82f6, `indigo` #6366f1, `purple` #a855f7, `pink` #ec4899, `brown` #92400e, `gray` #6b7280, `black` #000000, `white` #ffffff. Each has a stored dark value equal to its light value, so it looks the same in dark mode.
+- **Rows:** the light and dark swatch (`ColorSwatch`), the key and the light value. The theme colors come first, pinned in their fixed order; the other colors follow in their stored order and can be reordered with `ReorderHandle` (6.6) – a move is one undo step. The search matches the key only; while a term is set the colors cannot be reordered.
+- **Editing:** a press anywhere on a row opens the **Edit color** dialog (`EditColorDialog`, logic in the `color` store): key (read-only for theme colors), light value, an "Automatic dark value" switch and, when it is off, the dark value (prefilled with the automatic one), and **Remove** for colors that are not theme colors. Two previews show the color on the sheet's paper with its ink, in light and in dark. The sheet is not previewed live. **Save** applies everything as one undo step, **Cancel** changes nothing; **Remove** removes the color right away, without asking – undo brings it back.
+- **Adding:** "Add color" below the list opens the same dialog with the first free key (`color`, `color_2`, …) and a neutral gray; **Add** appends the color.
+
 ## 7. Theming
 
 - **Editor:** follows the system color scheme (`color-scheme: light dark`); all editor colors are CSS custom properties with `light-dark()` values (`src/assets/styles/_tokens.scss`).
-- **Sheet palette** (stored in the sheet, edited in the sheet settings): five base colors – `primary`, `accent`, `paper`, `ink`, `border` – applied as custom properties on the sheet container. Only the light values are used; the sheet always renders light. Example: a vampire character uses a red primary.
+- **Sheet theme:** the five theme colors of the Colors tab (6.9.4) – `primary`, `accent`, `paper`, `ink`, `border` – applied as custom properties on the sheet container (`--sheet-primary`, …). Only the light values are used; the sheet always renders light. Example: a vampire character uses a red primary.
 - There are no per-element colors.
 
 ## 8. Persistence
@@ -365,8 +380,39 @@ When pasted elements (6.7) need resources of the sheet they were copied from, th
   "layout": {
     "page": { "width": 210, "height": 297 },
     "grid": { "cellSize": 5 },
-    "palette": { "primary": "#4f46e5", "accent": "…", "paper": "…", "ink": "…", "border": "…" },
-    "pages": [{ "id": "…", "name": "Page 1", "showName": true, "elements": [{ "id": "…", "type": "number", "x": 2, "y": 4, "w": 3, "h": 2, "z": 0, "name": "quantity", "min": "1", "max": "20", "step": "1", "stepButtons": false, "display": "dropdown", "orientation": "horizontal", "segments": "0", "style": { "fontSize": 10, "fontWeight": "regular", "textAlign": "start" } }] }]
+    "pages": [
+      {
+        "id": "…",
+        "name": "Page 1",
+        "showName": true,
+        "elements": [
+          {
+            "id": "…",
+            "type": "number",
+            "x": 2,
+            "y": 4,
+            "w": 3,
+            "h": 2,
+            "z": 0,
+            "name": "quantity",
+            "min": "1",
+            "max": "20",
+            "step": "1",
+            "stepButtons": false,
+            "display": "dropdown",
+            "orientation": "horizontal",
+            "segments": "0",
+            "style": { "fontSize": 10, "fontWeight": "regular", "textAlign": "start" }
+          }
+        ]
+      }
+    ]
+  },
+  "resources": {
+    "colors": [
+      { "key": "primary", "light": "#4f46e5" },
+      { "key": "red", "light": "#ef4444", "dark": "#ef4444" }
+    ]
   },
   "values": { "<elementId>": 5 }
 }
@@ -374,7 +420,7 @@ When pasted elements (6.7) need resources of the sheet they were copied from, th
 
 - `values` is keyed by element id, so renaming a variable keeps its value.
 - All element, page and option ids must be unique within the file.
-- Palette colors are `#rrggbb` hex values: `{ "light": "#…", "dark"?: "#…" }`. The dark value is accepted but not edited or used yet.
+- `resources.colors` is the ordered list of colors (6.9.4): `{ "key", "light": "#rrggbb", "dark"?: "#rrggbb" }`, keys unique, the five theme colors present (anywhere in the list). This is where later tabs store their resources too.
 - Schemas, validation and inferred types are defined with **zod**. Loading runs a migration chain from the file's `version` to the current one, then validates.
 - File extension: `.sheet.json`.
 
@@ -382,10 +428,10 @@ When pasted elements (6.7) need resources of the sheet they were copied from, th
 
 All providers implement the same interface (open, save, save as).
 
-| Provider | Technology |
-|---|---|
-| Browser | IndexedDB via `idb-keyval` (one record per sheet: id, name, text, last use) |
-| Disk | File System Access API (`showOpenFilePicker`, `showSaveFilePicker`, Chromium only); the file handle is kept in IndexedDB to reopen recent files (after a permission prompt). Without the API (Safari, Firefox) "Open file…" uses a file input and the opened sheet becomes the draft; there is no disk location there. |
+| Provider | Technology                                                                                                                                                                                                                                                                                                             |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser  | IndexedDB via `idb-keyval` (one record per sheet: id, name, text, last use)                                                                                                                                                                                                                                            |
+| Disk     | File System Access API (`showOpenFilePicker`, `showSaveFilePicker`, Chromium only); the file handle is kept in IndexedDB to reopen recent files (after a permission prompt). Without the API (Safari, Firefox) "Open file…" uses a file input and the opened sheet becomes the draft; there is no disk location there. |
 
 ### 8.3 Saving behavior
 
@@ -406,7 +452,7 @@ All providers implement the same interface (open, save, save as).
 ```
 src/
   components/
-    ui/          reusable component library (AppDialog, AppTabs, IconButton, SearchField, SegmentedControl, TreeList, PopoverMenu, ContextMenu, form fields, …)
+    ui/          reusable component library (AppDialog, AppTabs, IconButton, ColorSwatch, ReorderHandle, SearchField, SegmentedControl, TreeList, PopoverMenu, ContextMenu, form fields, …)
     sheet/       page and element renderers
     dialogs/     feature dialogs (resources/: the tabs of the Resources dialog)
     toolbar/
@@ -421,19 +467,21 @@ src/
 
 ### 9.2 Stores (Pinia setup stores)
 
-| Store | Responsibility | Persisted |
-|---|---|---|
-| `sheet` | the document: layout, pages, elements, palette, values; mutations only; serializable | as the sheet file |
-| `script` | evaluation of the sheet: variables, values, errors, uses of variables, dependency graph (derived) | no |
-| `editor` | mode, zoom, inline-edit state, fill actions (values, sheet name) | mode (`localStorage`) |
-| `design` | selection, move/resize gestures with preview, design actions (add, duplicate, paste, restack, delete) | no |
-| `dialog` | which dialog is open (and which field the element dialog focuses) | no |
-| `resource-paste` | the pending paste dialog: planned entries and the choice per entry | no |
-| `toast` | the toasts shown, with their timers | no |
-| `settings` | user settings (autosave) | `localStorage` |
-| `history` | undo/redo timeline; the actions of `design`, `editor` and `dialog` commit its steps | no |
-| `persistence` | current location, save status, autosave, draft, open/save flows | draft in IndexedDB |
-| `recent` | the last opened location and the recently opened files | yes |
+| Store            | Responsibility                                                                                                                 | Persisted             |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------- |
+| `sheet`          | the document: layout, pages, elements, resources (colors), values; mutations only; serializable                                | as the sheet file     |
+| `script`         | evaluation of the sheet: variables, values, errors, uses of variables, dependency graph (derived)                              | no                    |
+| `editor`         | mode, zoom, inline-edit state, fill actions (values, sheet name)                                                               | mode (`localStorage`) |
+| `design`         | selection, move/resize gestures with preview, design actions (add, duplicate, paste, restack, delete)                          | no                    |
+| `dialog`         | which dialog is open (and which field the element dialog focuses)                                                              | no                    |
+| `color`          | the Edit color dialog session (key, light, dark, problems) and the color actions (save, add, remove, move), each one undo step | no                    |
+| `undo-toast`     | describes what an undo or redo did to the resources and shows the toast with its Show action                                   | no                    |
+| `resource-paste` | the pending paste dialog: planned entries and the choice per entry                                                             | no                    |
+| `toast`          | the toasts shown, with their timers                                                                                            | no                    |
+| `settings`       | user settings (autosave)                                                                                                       | `localStorage`        |
+| `history`        | undo/redo timeline; the actions of `design`, `editor` and `dialog` commit its steps                                            | no                    |
+| `persistence`    | current location, save status, autosave, draft, open/save flows                                                                | draft in IndexedDB    |
+| `recent`         | the last opened location and the recently opened files                                                                         | yes                   |
 
 ### 9.3 Libraries
 

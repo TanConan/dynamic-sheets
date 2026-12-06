@@ -7,11 +7,17 @@ import IconCircleAlert from "~icons/lucide/circle-alert";
 export const TOAST_DURATION = 6000;
 export const MAX_TOASTS = 3;
 
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
 export interface ToastOptions {
   message: string;
   icon?: Component;
   tone?: Tone;
   duration?: number;
+  action?: ToastAction;
 }
 
 export interface Toast {
@@ -19,6 +25,7 @@ export interface Toast {
   message: string;
   icon?: Component;
   tone: Tone;
+  action?: ToastAction;
 }
 
 export const useToastStore = defineStore("toast", () => {
@@ -26,8 +33,8 @@ export const useToastStore = defineStore("toast", () => {
   const timers = new Map<number, ReturnType<typeof setTimeout>>();
   let nextId = 1;
 
-  function show({ message, icon, tone = "neutral", duration = TOAST_DURATION }: ToastOptions) {
-    const toast: Toast = { id: nextId++, message, icon: icon === undefined ? undefined : markRaw(icon), tone };
+  function show({ message, icon, tone = "neutral", duration = TOAST_DURATION, action }: ToastOptions) {
+    const toast: Toast = { id: nextId++, message, icon: icon === undefined ? undefined : markRaw(icon), tone, action };
     const others = toasts.value.filter((candidate) => candidate.message !== message || candidate.tone !== tone);
     const kept = others.slice(Math.max(0, others.length - MAX_TOASTS + 1));
     toasts.value.filter((candidate) => !kept.includes(candidate)).forEach((candidate) => stopTimer(candidate.id));
@@ -43,6 +50,12 @@ export const useToastStore = defineStore("toast", () => {
     return show({ message, icon: IconCircleAlert, tone: "danger" });
   }
 
+  function runAction(id: number) {
+    const action = toasts.value.find((toast) => toast.id === id)?.action;
+    dismiss(id);
+    action?.run();
+  }
+
   function dismiss(id: number) {
     stopTimer(id);
     toasts.value = toasts.value.filter((toast) => toast.id !== id);
@@ -53,5 +66,5 @@ export const useToastStore = defineStore("toast", () => {
     timers.delete(id);
   }
 
-  return { toasts, show, showError, dismiss };
+  return { toasts, show, showError, runAction, dismiss };
 });

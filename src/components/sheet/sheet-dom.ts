@@ -1,3 +1,4 @@
+import { pulse, PULSE_RING_WIDTH } from "@/components/ui/pulse";
 import type { Position, Rect } from "@/model/layout";
 import type { PageArea, PageCell } from "@/stores/design-store";
 
@@ -66,14 +67,8 @@ function visibleCells(page: DOMRect, viewport: DOMRect, cell: number, size: { co
 }
 
 export function pulseElement(elementId: string) {
-  const highlight = "color-mix(in oklch, var(--color-primary) 55%, transparent)";
-  const ring = `0 0 0 calc(4px / var(--sheet-zoom, 1)) ${highlight}`;
-  findElementNode(elementId)?.animate(
-    [
-      { boxShadow: "0 0 0 0 transparent", backgroundColor: "transparent" },
-      { boxShadow: ring, backgroundColor: "color-mix(in oklch, var(--color-primary) 14%, transparent)" },
-      { boxShadow: "0 0 0 0 transparent", backgroundColor: "transparent" },
-    ],
-    { duration: 1000, iterations: 3, easing: "ease-in-out" },
-  );
+  const node = findElementNode(elementId);
+  if (node !== null && node !== undefined) {
+    pulse(node, `calc(${PULSE_RING_WIDTH} / var(--sheet-zoom, 1))`);
+  }
 }
