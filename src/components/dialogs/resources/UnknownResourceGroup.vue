@@ -37,7 +37,7 @@ const { isExpanded, setExpanded } = useExpandedKeys();
         :uses="item.uses"
         :open-label="openLabel(item.key)"
         :expanded="isExpanded(item.key)"
-        :data-resource-key="item.key"
+        :data-highlight-key="item.key"
         @update:expanded="setExpanded(item.key, $event)"
         @open="emit('open', item.key)"
       >

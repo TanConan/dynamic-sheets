@@ -4,7 +4,6 @@ import { nextTick } from "vue";
 
 import { createSheet } from "@/model/sheet";
 import { useDesignStore } from "@/stores/design-store";
-import { useDialogStore } from "@/stores/dialog-store";
 import { useEditorStore } from "@/stores/editor-store";
 import { MAX_HISTORY_STEPS, MERGE_WINDOW, useHistoryStore } from "@/stores/history-store";
 import { useSheetStore } from "@/stores/sheet-store";
@@ -253,30 +252,6 @@ describe("history store", () => {
     history.commit();
     sheet.load(createSheet("Page 1"));
     await nextTick();
-    expect(history.canUndo).toBe(false);
-  });
-
-  it("records an editing dialog session that ends with Done as one step", () => {
-    const { sheet, history, pageId } = setup();
-    const dialogs = useDialogStore();
-    const element = sheet.addElement(pageId, "number", { x: 0, y: 0 });
-    dialogs.open({ kind: "element", elementId: element?.id ?? "" });
-    sheet.updateElement(element?.id ?? "", { name: "amount" });
-    sheet.updateElement(element?.id ?? "", { name: "total" });
-    expect(history.canUndo).toBe(false);
-
-    dialogs.done();
-    history.undo();
-    expect(sheet.elements).toHaveLength(0);
-    expect(history.canUndo).toBe(false);
-  });
-
-  it("records nothing for a discarded dialog session", () => {
-    const { sheet, history } = setup();
-    const dialogs = useDialogStore();
-    dialogs.open({ kind: "sheet-settings" });
-    sheet.setCellSize(10);
-    dialogs.discardChanges();
     expect(history.canUndo).toBe(false);
   });
 });

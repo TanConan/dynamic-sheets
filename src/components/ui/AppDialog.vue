@@ -9,24 +9,20 @@ import type { ChoiceOption } from "@/components/ui/types";
 import { useDialogLightDismiss } from "@/composables/use-dialog-light-dismiss";
 import IconX from "~icons/lucide/x";
 
-const props = withDefaults(
+withDefaults(
   defineProps<{
     title: string;
     size?: "sm" | "md" | "lg";
-    guarded?: boolean;
     searchLabel?: string;
     tabs?: readonly ChoiceOption<Tab>[];
     tabsLabel?: string;
   }>(),
-  { size: "md", guarded: false, searchLabel: undefined, tabs: undefined, tabsLabel: undefined },
+  { size: "md", searchLabel: undefined, tabs: undefined, tabsLabel: undefined },
 );
-
-const emit = defineEmits<{
-  closeRequest: [];
-}>();
 
 defineSlots<{
   default(props: { tab: Tab | undefined }): unknown;
+  aboveTabs?(): unknown;
   footer?(): unknown;
 }>();
 
@@ -61,19 +57,8 @@ function syncOpenState(isOpen: boolean) {
   }
 }
 
-function handleCancel(event: Event) {
-  if (props.guarded) {
-    event.preventDefault();
-    emit("closeRequest");
-  }
-}
-
 function dismiss() {
-  if (props.guarded) {
-    emit("closeRequest");
-  } else {
-    dialog.value?.close();
-  }
+  dialog.value?.close();
 }
 
 function handleClose() {
@@ -95,7 +80,6 @@ onMounted(() => syncOpenState(open.value));
     closedby="any"
     tabindex="-1"
     :aria-labelledby="titleId"
-    @cancel="handleCancel"
     @close="handleClose"
   >
     <header class="app-dialog__header">
@@ -109,14 +93,16 @@ onMounted(() => syncOpenState(open.value));
         :placeholder="t('common.search')"
         @update:model-value="search = $event"
       />
-      <IconButton v-if="guarded" :icon="IconX" :label="t('common.close')" @click="emit('closeRequest')" />
-      <form v-else method="dialog">
+      <form method="dialog">
         <IconButton :icon="IconX" :label="t('common.close')" type="submit" />
       </form>
     </header>
 
     <div class="app-dialog__body">
       <div class="app-dialog__content" :class="{ 'app-dialog__content--tabbed': tabs !== undefined }">
+        <div v-if="tabs !== undefined && $slots.aboveTabs" class="app-dialog__above-tabs">
+          <slot name="aboveTabs" />
+        </div>
         <AppTabs
           v-if="tabs !== undefined && tab !== undefined"
           class="app-dialog__tabs"
@@ -296,6 +282,16 @@ onMounted(() => syncOpenState(open.value));
 
 .app-dialog__tabs {
   --app-tabs-inset: var(--space-lg);
+}
+
+// Content above the tab bar (`aboveTabs`, e.g. the problems of an element) belongs to every tab. It scrolls away with
+// the body, while the tab bar sticks. When the slot renders nothing (only a comment), it takes no room.
+.app-dialog__above-tabs {
+  padding: var(--space-lg) var(--space-lg) var(--space-md);
+
+  &:empty {
+    display: none;
+  }
 }
 
 .app-dialog__footer {

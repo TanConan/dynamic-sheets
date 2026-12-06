@@ -83,8 +83,7 @@ async function answerNextQuestion(answer: string | undefined) {
   usePersistenceStore().answer(answer);
 }
 
-function renameInDialog(name: string) {
-  useDialogStore().open({ kind: "sheet-settings" });
+function renameWithoutCommit(name: string) {
   useSheetStore().rename(name);
 }
 
@@ -143,31 +142,31 @@ describe("persistence store", () => {
     expect([...fake.browser.values()].map((stored) => stored.name)).toEqual(["Hero"]);
   });
 
-  it("saves nothing of an open dialog session, only what it commits", async () => {
+  it("saves nothing uncommitted, only what is committed", async () => {
     storeBrowserSheet("Spells");
     useRecentStore().setCurrent({ kind: "browser", id: "Spells" });
-    const { persistence, dialogs } = await startedStore();
+    const { persistence } = await startedStore();
 
-    renameInDialog("In dialog");
+    renameWithoutCommit("Previewed");
     await vi.advanceTimersByTimeAsync(SAVE_DELAY);
     expect(fake.browser.get("Spells")?.name).toBe("Spells");
     expect(persistence.status).toBe("saved");
     expect(persistence.hasUnsavedChanges()).toBe(true);
 
-    dialogs.done();
+    useHistoryStore().commit();
     await nextTick();
     expect(persistence.status).toBe("unsaved");
     await vi.advanceTimersByTimeAsync(SAVE_DELAY);
-    expect(fake.browser.get("Spells")?.name).toBe("In dialog");
+    expect(fake.browser.get("Spells")?.name).toBe("Previewed");
     expect(persistence.hasUnsavedChanges()).toBe(false);
   });
 
-  it("keeps no draft of a discarded dialog session", async () => {
-    const { dialogs } = await startedStore();
-    renameInDialog("In dialog");
+  it("keeps no draft of a discarded preview", async () => {
+    await startedStore();
+    renameWithoutCommit("Previewed");
     await vi.advanceTimersByTimeAsync(SAVE_DELAY);
     expect(fake.draft).toBeUndefined();
-    dialogs.discardChanges();
+    useEditorStore().discardPreview();
     await vi.advanceTimersByTimeAsync(SAVE_DELAY);
     expect(fake.draft).toBeUndefined();
   });

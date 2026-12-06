@@ -10,6 +10,7 @@ import SelectField from "@/components/ui/SelectField.vue";
 import type { ChoiceOption } from "@/components/ui/types";
 import { useElementProperty } from "@/composables/use-element-property";
 import { useFieldErrors } from "@/composables/use-field-errors";
+import { useRenderedColor } from "@/composables/use-rendered-color";
 import { useStyleProperty } from "@/composables/use-style-property";
 import { defaultColorKey, elementStyleDefaults, type SheetElement } from "@/model/elements";
 import { isReferenceValue, referenceValue, TEXT_ALIGNS, type FontWeight, type ReferenceValue, type TextAlign, type Value } from "@/script";
@@ -27,6 +28,7 @@ const MAX_FONT_SIZE = 96;
 
 const { t } = useI18n();
 const sheetStore = useSheetStore();
+const { renderedColorOf } = useRenderedColor();
 const { errors, message } = useFieldErrors(() => props.element.id);
 
 const style = useElementProperty(() => props.element, "style");
@@ -93,7 +95,7 @@ const colorOptions = computed<ChoiceOption<string>[]>(() => {
 });
 
 function swatchOf(key: string) {
-  return sheetStore.findColor(key)?.light;
+  return renderedColorOf(key);
 }
 
 function hintOf(property: { editable: boolean }) {

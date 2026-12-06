@@ -24,9 +24,9 @@ Decided for every new tab:
 - The search in the dialog header filters every tab with `fuzzySearch` (spec 6.9), on its key at least; which other texts a tab matches is settled with the tab.
 - Icons are read-only at first; adding custom icons stays possible later.
 - Images are images only – the sheet does not store arbitrary files.
-- The settings are not part of the resources: they keep their own toolbar button (section 11).
+- The settings are not part of the resources: they have their own toolbar button (spec 6.10).
 - A tab whose resources can be pasted registers a `ResourceKind` in `RESOURCE_KINDS` (spec 6.9.3) and, where it has one, a preview component in `resourceTabInfo`. Copied elements carry the resources they reference and pasted ones follow the renames (spec 6.9.3): a new tab's `ResourceKind` names its reference tab.
-- Every change in a tab is an undo step of its own, and undoing it shows the undo toast with the tab's resource name ("Color red restored", spec 6.6) – a new tab adds its `undoToast.resource` and `undoToast.count` messages. Lists that can be reordered use `ReorderHandle` (spec 6.6). The tab marks its rows with `data-resource-key`, so the toast's Show can highlight a row (spec 6.9).
+- Every change in a tab is an undo step of its own, and undoing it shows the undo toast with the tab's resource name ("Color red restored", spec 6.6) – a new tab adds its `undoToast.subject`, `undoToast.count` (and `undoToast.order` when it can be reordered) messages. Lists that can be reordered use `ReorderHandle` (spec 6.6). The tab marks its rows with `data-highlight-key`, so the toast's Show can highlight a row (spec 6.9).
 
 ## 4. Icons
 
@@ -166,36 +166,6 @@ Open:
 - Clipboard: are groups copied with their elements? Key conflicts follow the paste dialog (spec 6.9.3).
 - Printing (section 15): only the current state?
 
-## 11. Settings dialog, themes and tabbed dialogs
-
-**Tabs structure bigger dialogs** from now on: `AppDialog` with `tabs` (like the Resources dialog, spec 6.9) instead of a long column of field groups. Phase 13 moves the sheet settings and the element configuration to tabs; the rule goes into `CLAUDE.md` and the spec.
-
-### Settings dialog
-
-- **One Settings dialog** (dialog kind `settings`, replaces `sheet-settings`) with three tabs (`AppTabs`, with icons):
-  - **Page** – size preset and orientation, width/height in mm, grid cell size in mm (today's sheet settings).
-  - **Pages** – the page list: reorder (`ReorderHandle`), add, rename, remove (removing a page with elements asks first), as today.
-  - **App** – user settings in the `settings` store, persisted in the browser (`localStorage`), not in the sheet: **Editor theme** and **Sheet theme**, each a segmented control System / Light / Dark with icons (monitor, sun, moon); below them **Autosave** (checkbox with a short hint); later the language (section 17). They apply **immediately**, are not part of the history and are not discarded when the dialog closes.
-- **Page and Pages** are an editing session as today: changes are previewed live, "Done" commits them as one undo step, closing with changes asks first. The prompt names the sheet: title **"Discard sheet changes?"**, message "Your changes to the page, grid and pages are undone. App settings stay as they are." (Discard / Keep editing). App settings alone never make the dialog ask.
-- **Opening:** the toolbar button opens the tab used last (remembered for the session, Page at first). "Sheet settings…" in the canvas context menu always opens Page.
-- **Toolbar:** the sheet settings button becomes **Settings** (lucide `settings`) in the same place; below 340 px it stays in the ☰ menu with Resources.
-- **Autosave** is shown in both places: in the App tab and, as today, as a check item in the file menu.
-
-### Themes
-
-- **Editor theme:** `system` (default, today's behavior: `color-scheme: light dark`), `light` or `dark` – sets the `color-scheme` of the app, so every `light-dark()` token follows.
-- **Sheet theme:** `light` (default, so nothing changes for existing users), `system` or `dark`. The sheet container gets its own `color-scheme`, and every sheet color – the theme colors (`--sheet-primary`, …) and `--sheet-color-<key>` – becomes `light-dark(<light>, <dark>)` with the light and dark values of the Colors tab (spec 6.9.4; an automatic dark value is computed in CSS). Both dark means everything is dark.
-- **Swatches outside the sheet** – the color select of the element dialog's Style tab and the completion items of `#color.…` – show the value the sheet currently renders: the dark value while the sheet is dark. The Colors tab keeps showing light and dark side by side.
-
-### Element dialog with tabs
-
-- **Tabs per element type:** first the element's own settings – **Content** (text, label: content, "label for") or **Variable** (textarea, number, checkbox, choice: name, display, orientation, range, segments); a choice adds **Options**; then **Style** and **Layout** (position and size). 3 tabs, 4 for a choice.
-- **Problems** stay above the tab bar, visible in every tab; a problem's locate button switches to the tab of its field and focuses it. A tab whose fields have errors shows a small danger dot.
-- **Opening:** the tab used last (for any element, this session) if the element type has it, otherwise the first tab. A newly added element starts on the first tab. Opening from a locate button (Resources dialog, problems) opens the tab of that field.
-- "Delete" and "Done" stay in the footer, in every tab.
-- **Tab icons** (lucide): Page `file`, Pages `files`, App `monitor-cog`; Content `type`, Variable `variable`, Options `list`, Style `palette`, Layout `layout-grid`.
-- **Showcase:** the phase adds no sheet content (themes are app settings, tabs are dialog structure), so the showcase stays as it is.
-
 ## 12. Functions and buttons
 
 Functions are named procedures, written by the sheet author, that **change values** of the sheet. They run only when a **button element** is pressed in fill mode – never while the sheet is evaluated. Expressions stay pure: user functions cannot be called from `${}` or `@{}`, and the built-in functions are unaffected. Functions change values only, never the layout or the configuration of elements.
@@ -313,7 +283,7 @@ Open: the option names; whether formatting follows the app language (section 17)
 ## 17. More languages
 
 - More locale files next to `en.json`, picked up automatically.
-- Language setting in the app settings (section 11), defaulting to the browser language.
+- Language setting in the App tab of the settings (spec 6.10), defaulting to the browser language.
 
 Open: whether script error messages and the built-in names of standard colors are translated.
 

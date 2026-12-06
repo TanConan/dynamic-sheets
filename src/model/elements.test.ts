@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { bottomZ, byZ, createElement, defaultColorKey, elementSchema, elementTypes, isNamedElement, topZ } from "@/model/elements";
+import {
+  bottomZ,
+  byZ,
+  createElement,
+  defaultColorKey,
+  elementDialogTabOf,
+  elementDialogTabs,
+  elementSchema,
+  elementTypes,
+  isNamedElement,
+  topZ,
+} from "@/model/elements";
 import { copyName, uniqueName } from "@/model/names";
 
 describe("createElement", () => {
@@ -35,6 +46,26 @@ describe("defaultColorKey", () => {
       ["checkbox", "primary"],
       ["choice", "primary"],
     ]);
+  });
+});
+
+describe("element dialog tabs", () => {
+  it("starts with the element's own settings, then style and layout", () => {
+    expect(elementTypes.map((type) => [type, elementDialogTabs(type)])).toEqual([
+      ["text", ["content", "style", "layout"]],
+      ["label", ["content", "style", "layout"]],
+      ["textarea", ["variable", "style", "layout"]],
+      ["number", ["variable", "style", "layout"]],
+      ["checkbox", ["variable", "style", "layout"]],
+      ["choice", ["variable", "options", "style", "layout"]],
+    ]);
+  });
+
+  it("finds the tab of every field", () => {
+    expect(elementDialogTabOf("content")).toBe("content");
+    expect(elementDialogTabOf("style")).toBe("style");
+    expect(elementDialogTabOf("option:abc")).toBe("options");
+    expect(["name", "min", "max", "step", "segments"].map((field) => elementDialogTabOf(field as "name"))).toEqual(Array(5).fill("variable"));
   });
 });
 

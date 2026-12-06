@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, shallowRef, watch } from "vue";
 
-import type { ResourceNote } from "@/model/resource-changes";
+import type { ChangeNote } from "@/model/sheet-changes";
 import { useEditorStore } from "@/stores/editor-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import { useUndoToastStore } from "@/stores/undo-toast-store";
@@ -11,7 +11,7 @@ export const MERGE_WINDOW = 2000;
 
 interface Step {
   snapshot: string;
-  note?: ResourceNote;
+  note?: ChangeNote;
 }
 
 export type TravelDirection = "undo" | "redo";
@@ -31,7 +31,7 @@ export const useHistoryStore = defineStore("history", () => {
 
   watch(() => sheetStore.sheet, clear, { flush: "sync" });
 
-  function commit(mergeKey?: string, note?: ResourceNote) {
+  function commit(mergeKey?: string, note?: ChangeNote) {
     const next = sheetStore.snapshot();
     if (next === present.value) {
       return;

@@ -8,8 +8,7 @@ import ReorderHandle from "@/components/ui/ReorderHandle.vue";
 import TextField from "@/components/ui/TextField.vue";
 import { useDraft } from "@/composables/use-draft";
 import { optionKeyProblem, optionLabelField, type ChoiceElement, type Option } from "@/model/elements";
-import { useDesignStore } from "@/stores/design-store";
-import { useSheetStore } from "@/stores/sheet-store";
+import { useConfigurationStore } from "@/stores/configuration-store";
 import IconTrash from "~icons/lucide/trash";
 
 const props = defineProps<{
@@ -20,12 +19,11 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
-const design = useDesignStore();
-const sheetStore = useSheetStore();
+const configuration = useConfigurationStore();
 
 const { value: key, apply: applyKey } = useDraft(
   () => props.option.key,
-  (next) => design.renameOptionKey(props.element.id, props.option.id, next),
+  (next) => configuration.renameOptionKey(props.element.id, props.option.id, next),
 );
 
 const keyError = computed(() => {
@@ -38,7 +36,7 @@ const keyError = computed(() => {
 
 const label = computed({
   get: () => props.option.label,
-  set: (next: string) => sheetStore.setOptionLabel(props.element.id, props.option.id, next),
+  set: (next: string) => configuration.setOptionLabel(props.element.id, props.option.id, next),
 });
 </script>
 
@@ -55,13 +53,13 @@ const label = computed({
       type="string"
     />
     <div class="option-row__actions">
-      <ReorderHandle :index="index" :count="element.options.length" :label="option.key" @move="sheetStore.moveOption(element.id, option.id, $event)" />
+      <ReorderHandle :index="index" :count="element.options.length" :label="option.key" @move="configuration.moveOption(element.id, option.id, $event)" />
       <IconButton
         :icon="IconTrash"
         :label="t('elementDialog.removeOption')"
         size="sm"
         variant="danger"
-        @click="sheetStore.removeOption(element.id, option.id)"
+        @click="configuration.removeOption(element.id, option.id)"
       />
     </div>
   </li>

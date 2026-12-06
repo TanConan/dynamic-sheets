@@ -14,18 +14,49 @@ import TextContentSettings from "@/components/dialogs/element/TextContentSetting
 import AppButton from "@/components/ui/AppButton.vue";
 import AppDialog from "@/components/ui/AppDialog.vue";
 import FieldGroup from "@/components/ui/FieldGroup.vue";
+import type { ChoiceOption } from "@/components/ui/types";
 import { useDialogOpen } from "@/composables/use-dialog-open";
-import { isNamedElement } from "@/model/elements";
+import { elementDialogTabOf, elementDialogTabs, isNamedElement, type ElementDialogTab, type SheetElement } from "@/model/elements";
+import { useDesignStore } from "@/stores/design-store";
 import { useDialogStore, type FieldFocus } from "@/stores/dialog-store";
+import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
+import IconLayoutGrid from "~icons/lucide/layout-grid";
+import IconList from "~icons/lucide/list";
+import IconPalette from "~icons/lucide/palette";
 import IconTrash from "~icons/lucide/trash";
+import IconType from "~icons/lucide/type";
+import IconVariable from "~icons/lucide/variable";
+
+const TAB_ICONS = { content: IconType, variable: IconVariable, options: IconList, style: IconPalette, layout: IconLayoutGrid } as const;
 
 const { t } = useI18n();
 const dialogs = useDialogStore();
+const design = useDesignStore();
 const sheetStore = useSheetStore();
+const script = useScriptStore();
 
 const elementId = ref<string | null>(null);
+const tab = ref<ElementDialogTab>("content");
+const lastUsedTab = ref<ElementDialogTab>();
 const body = useTemplateRef("body");
+
+const element = computed(() => (elementId.value === null ? undefined : sheetStore.findElement(elementId.value)));
+
+const tabsWithProblems = computed(
+  () => new Set(element.value === undefined ? [] : [...script.errorFieldsOf(element.value.id).values()].map(elementDialogTabOf)),
+);
+
+const tabs = computed<ChoiceOption<ElementDialogTab>[]>(() =>
+  element.value === undefined
+    ? []
+    : elementDialogTabs(element.value.type).map((value) => ({
+        value,
+        label: t(`elementDialog.tabs.${value}`),
+        icon: TAB_ICONS[value],
+        ...(tabsWithProblems.value.has(value) ? { tone: "danger" as const } : {}),
+      })),
+);
 
 watch(
   () => dialogs.current,
@@ -34,15 +65,34 @@ watch(
       return;
     }
     elementId.value = request.elementId;
+    const opened = sheetStore.findElement(request.elementId);
+    if (opened === undefined) {
+      return;
+    }
+    tab.value = request.tab ?? openingTab(opened);
     if (request.focus !== undefined) {
-      await nextTick();
-      focusField(request.focus);
+      await showField(request.focus);
     }
   },
   { immediate: true },
 );
 
-function focusField({ field, caret }: FieldFocus) {
+function openingTab(opened: SheetElement): ElementDialogTab {
+  const available = elementDialogTabs(opened.type);
+  const lastUsed = lastUsedTab.value;
+  return lastUsed !== undefined && available.includes(lastUsed) ? lastUsed : (available[0] ?? "layout");
+}
+
+function selectTab(next: ElementDialogTab | undefined) {
+  if (next !== undefined) {
+    tab.value = next;
+    lastUsedTab.value = next;
+  }
+}
+
+async function showField({ field, caret }: FieldFocus) {
+  tab.value = elementDialogTabOf(field);
+  await nextTick();
   const control = body.value?.querySelector(`[data-field="${CSS.escape(field)}"]`)?.querySelector<HTMLInputElement | HTMLTextAreaElement>("input, textarea");
   if (control === null || control === undefined) {
     return;
@@ -53,51 +103,51 @@ function focusField({ field, caret }: FieldFocus) {
   }
 }
 
-const element = computed(() => (elementId.value === null ? undefined : sheetStore.findElement(elementId.value)));
-
 const open = useDialogOpen("element");
 
 const title = computed(() => (element.value === undefined ? "" : t(`elements.types.${element.value.type}`)));
 
 function remove() {
   if (element.value !== undefined) {
-    sheetStore.removeElements([element.value.id]);
+    design.removeElements([element.value.id]);
   }
 }
 </script>
 
 <template>
-  <AppDialog v-model:open="open" guarded @close-request="dialogs.requestClose" :title="title">
-    <div v-if="element" ref="body" class="element-dialog">
-      <ElementProblems :element-id="element.id" />
+  <AppDialog v-model:open="open" :title="title" :tabs="tabs" :tabs-label="t('elementDialog.tabList')" :tab="tab" @update:tab="selectTab">
+    <template #aboveTabs>
+      <ElementProblems v-if="element" :element-id="element.id" @locate="showField({ field: $event })" />
+    </template>
 
-      <FieldGroup v-if="element.type === 'text' || element.type === 'label'" :legend="t('elementDialog.content')">
+    <div v-if="element" ref="body" class="element-dialog">
+      <FieldGroup v-if="tab === 'content' && (element.type === 'text' || element.type === 'label')">
         <TextContentSettings :element="element" />
       </FieldGroup>
 
-      <FieldGroup v-if="isNamedElement(element)" :legend="t('elementDialog.variable')">
+      <FieldGroup v-else-if="tab === 'variable' && isNamedElement(element)">
         <NameField :element="element" data-field="name" />
         <OrientedDisplaySettings v-if="element.type === 'number' || element.type === 'choice'" :element="element" />
         <NumberRangeSettings v-if="element.type === 'number'" :element="element" />
         <DisplayField v-if="element.type === 'checkbox'" :element="element" icon-only />
       </FieldGroup>
 
-      <FieldGroup v-if="element.type === 'choice'" :legend="t('elementDialog.options')">
+      <FieldGroup v-else-if="tab === 'options' && element.type === 'choice'">
         <OptionsEditor :element="element" />
       </FieldGroup>
 
-      <FieldGroup :legend="t('elementDialog.style')" :columns="2">
+      <FieldGroup v-else-if="tab === 'style'" :columns="2">
         <StyleSettings :element="element" />
       </FieldGroup>
 
-      <FieldGroup :legend="t('elementDialog.layout')" :columns="2">
+      <FieldGroup v-else-if="tab === 'layout'" :columns="2">
         <LayoutSettings :element="element" />
       </FieldGroup>
     </div>
 
     <template #footer>
       <AppButton class="element-dialog__delete" variant="ghost" :icon="IconTrash" @click="remove">{{ t("design.delete") }}</AppButton>
-      <AppButton variant="primary" @click="dialogs.done">{{ t("common.done") }}</AppButton>
+      <AppButton variant="primary" @click="dialogs.close">{{ t("common.done") }}</AppButton>
     </template>
   </AppDialog>
 </template>

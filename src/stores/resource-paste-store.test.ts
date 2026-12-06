@@ -97,7 +97,6 @@ describe("resource paste store", () => {
 
     dialogs.requestClose();
     expect(dialogs.current).toBeNull();
-    expect(dialogs.confirmingDiscard).toBe(false);
     expect(sheet.elements).toHaveLength(0);
     expect(stored.get(sheet.sheet)).toEqual({ red: { value: "#e00" }, blue: { value: "#00f" } });
   });

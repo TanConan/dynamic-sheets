@@ -95,6 +95,10 @@ export type OptionKeyProblem = "required" | "duplicate";
 export type InputElement = ElementOfType<"number" | "checkbox" | "choice">;
 export type ElementField = "name" | "content" | "min" | "max" | "step" | "segments" | "style" | `option:${string}`;
 
+export const ELEMENT_DIALOG_TABS = ["content", "variable", "options", "style", "layout"] as const;
+
+export type ElementDialogTab = (typeof ELEMENT_DIALOG_TABS)[number];
+
 export interface ElementStyleDefaults {
   fontSize: number;
   fontWeight: FontWeight;
@@ -150,6 +154,18 @@ export function optionKeyProblem(options: readonly Option[], optionId: string, k
     return "required";
   }
   return options.some((option) => option.id !== optionId && option.key === key) ? "duplicate" : undefined;
+}
+
+export function elementDialogTabs(type: ElementType): ElementDialogTab[] {
+  const own: ElementDialogTab[] = type === "text" || type === "label" ? ["content"] : type === "choice" ? ["variable", "options"] : ["variable"];
+  return [...own, "style", "layout"];
+}
+
+export function elementDialogTabOf(field: ElementField): ElementDialogTab {
+  if (field === "content" || field === "style") {
+    return field;
+  }
+  return field.startsWith("option:") ? "options" : "variable";
 }
 
 export function optionLabelField(optionId: string): ElementField {

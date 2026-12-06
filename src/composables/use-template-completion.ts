@@ -6,6 +6,7 @@ import { elementIcons } from "@/components/sheet/element-icons";
 import { rangeForOffsets } from "@/components/sheet/text-range";
 import type { CompletionListItem } from "@/components/ui/CompletionList.vue";
 import type { FloatingAnchor } from "@/components/ui/FloatingListbox.vue";
+import { useRenderedColor } from "@/composables/use-rendered-color";
 import { complete, type Completion, type CompletionKind, type CompletionMode, type CompletionResources, type CompletionVariable } from "@/script/completion";
 import { formatValue, type StylePlace } from "@/script";
 import { useScriptStore } from "@/stores/script-store";
@@ -122,6 +123,7 @@ export function useTemplateCompletion(target: () => CompletionTarget | undefined
   const { t } = useI18n();
   const script = useScriptStore();
   const sheetStore = useSheetStore();
+  const { renderedColor } = useRenderedColor();
   const listId = useId();
 
   const completion = shallowRef<Completion>();
@@ -147,7 +149,7 @@ export function useTemplateCompletion(target: () => CompletionTarget | undefined
   );
 
   const resources = computed((): CompletionResources => ({
-    color: sheetStore.colors.map((color) => ({ key: color.key, swatch: color.light })),
+    color: sheetStore.colors.map((color) => ({ key: color.key, swatch: renderedColor(color) })),
   }));
 
   const items = computed((): CompletionListItem[] =>

@@ -1,16 +1,16 @@
 <script lang="ts" setup>
-import DiscardChangesDialog from "@/components/dialogs/DiscardChangesDialog.vue";
 import ElementDialog from "@/components/dialogs/ElementDialog.vue";
 import LeaveSheetDialog from "@/components/dialogs/LeaveSheetDialog.vue";
 import OpenSheetDialog from "@/components/dialogs/OpenSheetDialog.vue";
 import PasteResourcesDialog from "@/components/dialogs/PasteResourcesDialog.vue";
 import ResourcesDialog from "@/components/dialogs/ResourcesDialog.vue";
 import SaveTargetDialog from "@/components/dialogs/SaveTargetDialog.vue";
-import SheetSettingsDialog from "@/components/dialogs/SheetSettingsDialog.vue";
+import SettingsDialog from "@/components/dialogs/SettingsDialog.vue";
 import ReopenPrompt from "@/components/sheet/ReopenPrompt.vue";
 import SheetView from "@/components/sheet/SheetView.vue";
 import ToastStack from "@/components/ToastStack.vue";
 import EditorToolbar from "@/components/toolbar/EditorToolbar.vue";
+import { useEditorTheme } from "@/composables/use-editor-theme";
 import { useFileShortcuts } from "@/composables/use-file-shortcuts";
 import { useHistoryShortcuts } from "@/composables/use-history-shortcuts";
 import { useReleaseFocusOnEmptyTap } from "@/composables/use-release-focus-on-empty-tap";
@@ -22,6 +22,7 @@ import { useSheetStore } from "@/stores/sheet-store";
 
 const persistence = usePersistenceStore();
 
+useEditorTheme();
 useReleaseFocusOnEmptyTap();
 useHistoryShortcuts();
 useFileShortcuts();
@@ -44,10 +45,9 @@ if (devSheet !== undefined) {
     <ReopenPrompt v-if="persistence.reopening" :file="persistence.reopening" />
     <SheetView v-else-if="persistence.ready" />
     <ElementDialog />
-    <SheetSettingsDialog />
+    <SettingsDialog />
     <ResourcesDialog />
     <PasteResourcesDialog />
-    <DiscardChangesDialog />
     <OpenSheetDialog />
     <SaveTargetDialog />
     <LeaveSheetDialog />

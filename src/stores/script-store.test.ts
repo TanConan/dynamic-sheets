@@ -160,6 +160,19 @@ describe("script store", () => {
     expect(script.fieldErrorsOf(choice.id).optionLabels.map((errors) => errors.map((error) => error.code))).toEqual([[], ["unknownVariable"]]);
   });
 
+  it("maps every field error of an element to its field", () => {
+    const { sheet, script, add } = setup();
+    const amount = add("number", { name: "amount", min: "unknown", style: "{colour: #color.red}" });
+    const choice = add("choice", { name: "choice" });
+    const options = [createOption("a", "A"), createOption("b", "${missing}")];
+    sheet.updateElement(choice.id, { options });
+
+    const fields = (elementId: string) => [...script.errorFieldsOf(elementId).values()];
+    expect(fields(amount.id)).toEqual(["min", "style"]);
+    expect(fields(choice.id)).toEqual([`option:${options[1]?.id}`]);
+    expect(script.errorsOf(amount.id)).toHaveLength(2);
+  });
+
   it("lists the keys of inline selections, also when their options come from a variable", () => {
     const { sheet, script, add } = setup();
     const notes = add("textarea");

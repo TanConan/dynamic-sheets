@@ -5,7 +5,7 @@ import OptionRow from "@/components/dialogs/element/OptionRow.vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import { useFieldErrors } from "@/composables/use-field-errors";
 import type { ChoiceElement } from "@/model/elements";
-import { useSheetStore } from "@/stores/sheet-store";
+import { useConfigurationStore } from "@/stores/configuration-store";
 import IconPlus from "~icons/lucide/plus";
 
 const props = defineProps<{
@@ -13,11 +13,11 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
-const sheetStore = useSheetStore();
+const configuration = useConfigurationStore();
 const { errors, message } = useFieldErrors(() => props.element.id);
 
 function add() {
-  sheetStore.addOption(props.element.id, t("elementDialog.newOption", { number: props.element.options.length + 1 }));
+  configuration.addOption(props.element.id, t("elementDialog.newOption", { number: props.element.options.length + 1 }));
 }
 </script>
 

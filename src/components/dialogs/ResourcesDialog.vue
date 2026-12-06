@@ -67,7 +67,7 @@ watch(
     <RenameResourceDialog />
 
     <template #footer>
-      <AppButton variant="primary" @click="dialogs.done">{{ t("common.done") }}</AppButton>
+      <AppButton variant="primary" @click="dialogs.close">{{ t("common.done") }}</AppButton>
     </template>
   </AppDialog>
 </template>

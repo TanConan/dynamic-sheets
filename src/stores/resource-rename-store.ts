@@ -52,7 +52,7 @@ export const useResourceRenameStore = defineStore("resource-rename", () => {
     const { tab, from } = current;
     if (name.value !== from && tab === "variables") {
       sheetStore.renameVariable(from, name.value);
-      history.commit(undefined, { renames: [{ tab, from, to: name.value }] });
+      history.commit(undefined, { renames: [{ subject: tab, from, to: name.value }] });
     } else if (name.value !== from) {
       sheetStore.renameReferences({ kind: "references", tab: "color", names: new Map([[from, name.value]]) });
       history.commit();

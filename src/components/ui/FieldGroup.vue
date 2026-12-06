@@ -1,23 +1,26 @@
 <script lang="ts" setup>
 withDefaults(
   defineProps<{
-    legend: string;
+    legend?: string;
     columns?: 1 | 2;
+    highlightKey?: string;
   }>(),
-  { columns: 1 },
+  { legend: undefined, columns: 1, highlightKey: undefined },
 );
 </script>
 
 <template>
   <fieldset class="field-group" :class="`field-group--columns-${columns}`">
-    <legend class="field-group__legend">{{ legend }}</legend>
-    <div class="field-group__fields">
+    <legend v-if="legend !== undefined" class="field-group__legend">{{ legend }}</legend>
+    <div class="field-group__fields" :data-highlight-key="highlightKey">
       <slot />
     </div>
   </fieldset>
 </template>
 
 <style lang="scss" scoped>
+// A group of dialog fields, in one or two columns. Without a `legend` the group is named by what holds it (a tab).
+// `highlightKey` marks the fields (not the legend) as one highlight target.
 .field-group {
   min-inline-size: 0;
   border: none;

@@ -7,7 +7,7 @@ import ChoiceField from "@/components/ui/ChoiceField.vue";
 import type { ChoiceOption } from "@/components/ui/types";
 import type { DisplayElement, ElementPatch } from "@/model/elements";
 import { DISPLAYS, type Display } from "@/script";
-import { useSheetStore } from "@/stores/sheet-store";
+import { useConfigurationStore } from "@/stores/configuration-store";
 
 const props = defineProps<{
   element: DisplayElement;
@@ -15,11 +15,11 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
-const sheetStore = useSheetStore();
+const configuration = useConfigurationStore();
 
 const display = computed({
   get: (): Display => props.element.display,
-  set: (value: Display) => sheetStore.updateElement(props.element.id, { display: value } as ElementPatch),
+  set: (value: Display) => configuration.updateElement(props.element.id, { display: value } as ElementPatch),
 });
 
 const options = computed((): ChoiceOption<Display>[] => {

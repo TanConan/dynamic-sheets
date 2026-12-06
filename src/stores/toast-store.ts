@@ -18,10 +18,12 @@ export interface ToastOptions {
   tone?: Tone;
   duration?: number;
   action?: ToastAction;
+  replaces?: string;
 }
 
 export interface Toast {
   id: number;
+  replaces?: string;
   message: string;
   icon?: Component;
   tone: Tone;
@@ -33,9 +35,11 @@ export const useToastStore = defineStore("toast", () => {
   const timers = new Map<number, ReturnType<typeof setTimeout>>();
   let nextId = 1;
 
-  function show({ message, icon, tone = "neutral", duration = TOAST_DURATION, action }: ToastOptions) {
-    const toast: Toast = { id: nextId++, message, icon: icon === undefined ? undefined : markRaw(icon), tone, action };
-    const others = toasts.value.filter((candidate) => candidate.message !== message || candidate.tone !== tone);
+  function show({ message, icon, tone = "neutral", duration = TOAST_DURATION, action, replaces }: ToastOptions) {
+    const toast: Toast = { id: nextId++, message, icon: icon === undefined ? undefined : markRaw(icon), tone, action, replaces };
+    const others = toasts.value.filter(
+      (candidate) => (candidate.message !== message || candidate.tone !== tone) && (replaces === undefined || candidate.replaces !== replaces),
+    );
     const kept = others.slice(Math.max(0, others.length - MAX_TOASTS + 1));
     toasts.value.filter((candidate) => !kept.includes(candidate)).forEach((candidate) => stopTimer(candidate.id));
     toasts.value = [...kept, toast];

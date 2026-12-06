@@ -2,7 +2,7 @@ import { computed, reactive } from "vue";
 
 import type { SheetElement } from "@/model/elements";
 import { literalValueOf, parseMapLiteral, valuesEqual, withMapEntry, type StylePropertyName, type Value } from "@/script";
-import { useSheetStore } from "@/stores/sheet-store";
+import { useConfigurationStore } from "@/stores/configuration-store";
 
 export function useStyleProperty<Property extends Value>(
   element: () => SheetElement,
@@ -10,7 +10,7 @@ export function useStyleProperty<Property extends Value>(
   isProperty: (value: Value) => value is Property,
   defaultValue: () => Property | undefined,
 ) {
-  const sheetStore = useSheetStore();
+  const configuration = useConfigurationStore();
 
   const literal = computed(() => {
     const entries = parseMapLiteral(element().style);
@@ -32,7 +32,7 @@ export function useStyleProperty<Property extends Value>(
     set: (next: Property | undefined) => {
       const fallback = defaultValue();
       const kept = next === undefined || (fallback !== undefined && valuesEqual(next, fallback)) ? undefined : next;
-      sheetStore.updateElement(element().id, { style: withMapEntry(element().style, name, kept) });
+      configuration.updateElement(element().id, { style: withMapEntry(element().style, name, kept) });
     },
   });
 

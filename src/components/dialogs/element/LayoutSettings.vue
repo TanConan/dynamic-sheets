@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import NumberField from "@/components/ui/NumberField.vue";
 import type { SheetElement } from "@/model/elements";
 import type { Rect } from "@/model/layout";
+import { useConfigurationStore } from "@/stores/configuration-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
 const props = defineProps<{
@@ -12,6 +13,7 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const configuration = useConfigurationStore();
 const sheetStore = useSheetStore();
 
 function rectProperty(key: keyof Rect, offset = 0) {
@@ -19,7 +21,7 @@ function rectProperty(key: keyof Rect, offset = 0) {
     get: () => props.element[key] + offset,
     set: (value: number) => {
       const { x, y, w, h } = props.element;
-      sheetStore.resizeElement(props.element.id, { x, y, w, h, [key]: value - offset });
+      configuration.resizeElement(props.element.id, { x, y, w, h, [key]: value - offset });
     },
   });
 }

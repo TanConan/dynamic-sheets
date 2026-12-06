@@ -11,6 +11,7 @@ import ContextMenu from "@/components/ui/ContextMenu.vue";
 import { useContextMenuTrigger, type ContextMenuRequest } from "@/composables/use-context-menu-trigger";
 import { useDesignPointer } from "@/composables/use-design-pointer";
 import { useDesignShortcuts } from "@/composables/use-design-shortcuts";
+import { useRenderedColor } from "@/composables/use-rendered-color";
 import { useZoomGestures } from "@/composables/use-zoom-gestures";
 import { useDesignStore } from "@/stores/design-store";
 import { useEditorStore } from "@/stores/editor-store";
@@ -19,6 +20,7 @@ import { useSheetStore } from "@/stores/sheet-store";
 const editor = useEditorStore();
 const design = useDesignStore();
 const sheetStore = useSheetStore();
+const { renderedColor } = useRenderedColor();
 
 const viewport = useTemplateRef("viewport");
 const pages = useTemplateRef("pages");
@@ -63,8 +65,8 @@ const sheetStyle = computed(() => {
     "--page-height": `${page.height}mm`,
     "--cell-size": `${grid.cellSize}mm`,
     "--sheet-zoom": editor.renderedZoom,
-    ...Object.fromEntries(themeColors(sheetStore.colors).map((color) => [`--sheet-${color.key}`, color.light])),
-    ...Object.fromEntries(sheetStore.colors.map((color) => [colorVariableName(color.key), color.light])),
+    ...Object.fromEntries(themeColors(sheetStore.colors).map((color) => [`--sheet-${color.key}`, renderedColor(color)])),
+    ...Object.fromEntries(sheetStore.colors.map((color) => [colorVariableName(color.key), renderedColor(color)])),
   };
 });
 </script>
@@ -87,7 +89,11 @@ const sheetStyle = computed(() => {
 </template>
 
 <style lang="scss" scoped>
+// Highlights inside the zoomed pages keep their size on screen.
 .sheet-view {
+  --highlight-gap: #{screen-px(4px)};
+  --highlight-ring-width: #{screen-px(3px)};
+  --highlight-radius: #{screen-px(var(--radius-md))};
   overflow: auto;
   padding: var(--space-md) var(--space-sm);
   background: var(--color-background);

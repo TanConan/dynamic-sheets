@@ -1,5 +1,5 @@
 import { visiblePageAreas } from "@/components/sheet/sheet-dom";
-import type { ElementType, SheetElement } from "@/model/elements";
+import { elementDialogTabs, type ElementType, type SheetElement } from "@/model/elements";
 import { useDesignStore, type PageCell } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
 import { useSheetStore } from "@/stores/sheet-store";
@@ -11,7 +11,7 @@ export function useAddElement() {
 
   function configure(element: SheetElement | undefined) {
     if (element !== undefined) {
-      dialogs.open({ kind: "element", elementId: element.id });
+      dialogs.open({ kind: "element", elementId: element.id, tab: elementDialogTabs(element.type)[0] });
     }
   }
 

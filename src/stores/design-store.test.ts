@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it } from "vitest";
 import { nextTick } from "vue";
 
-import { createElement, createOption, type ChoiceElement } from "@/model/elements";
+import { createElement } from "@/model/elements";
 import { useDesignStore } from "@/stores/design-store";
 import { useEditorStore } from "@/stores/editor-store";
 import { useSheetStore } from "@/stores/sheet-store";
@@ -156,73 +156,5 @@ describe("design store", () => {
     useEditorStore().setMode("fill");
     await nextTick();
     expect(design.selectedIds).toEqual([]);
-  });
-
-  it("renames a variable together with its references", () => {
-    const { sheet, design, pageId, add } = setup();
-    const strength = add(0, 0);
-    sheet.updateElement(strength.id, { name: "strength" });
-    const text = sheet.addElement(pageId, "text", { x: 0, y: 5 });
-    const notes = sheet.addElement(pageId, "textarea", { x: 0, y: 10 });
-    sheet.updateElement(text?.id ?? "", { content: "${strength * 2}" });
-    sheet.setValue(notes?.id ?? "", "@{bonus = strength + 1}");
-
-    design.renameVariable(strength.id, "power");
-
-    expect(sheet.findElement(strength.id)).toMatchObject({ name: "power" });
-    expect(sheet.findElement(text?.id ?? "")).toMatchObject({ content: "${power * 2}" });
-    expect(sheet.values[notes?.id ?? ""]).toBe("@{bonus = power + 1}");
-  });
-
-  it("does not apply invalid or taken names", () => {
-    const { sheet, design, add } = setup();
-    const first = add(0, 0);
-    const second = add(5, 0);
-    const before = sheet.findElement(first.id);
-
-    for (const name of ["", "1st", "max", second.name]) {
-      design.renameVariable(first.id, name);
-    }
-
-    expect(sheet.findElement(first.id)).toEqual(before);
-    expect(design.nameProblem(first, second.name)).toBe("taken");
-    expect(design.nameProblem(first, "")).toBe("required");
-  });
-
-  it("keeps references of a name that is declared twice", () => {
-    const { sheet, design, pageId, add } = setup();
-    const first = add(0, 0);
-    const second = add(5, 0);
-    sheet.updateElement(second.id, { name: first.name });
-    const text = sheet.addElement(pageId, "text", { x: 0, y: 5 });
-    sheet.updateElement(text?.id ?? "", { content: `\${${first.name}}` });
-    const content = sheet.findElement(text?.id ?? "");
-
-    design.renameVariable(second.id, "other");
-
-    expect(sheet.findElement(second.id)).toMatchObject({ name: "other" });
-    expect(sheet.findElement(text?.id ?? "")).toEqual(content);
-  });
-
-  it("renames an option key in the stored value and in comparisons", () => {
-    const { sheet, design, pageId } = setup();
-    const size = sheet.addElement(pageId, "choice", { x: 0, y: 0 });
-    const text = sheet.addElement(pageId, "text", { x: 0, y: 5 });
-    if (size === undefined || text === undefined) {
-      throw new Error("Elements were not added");
-    }
-    const large = createOption("large", "Large");
-    sheet.updateElement(size.id, { name: "size", options: [createOption("small", "Small"), large] });
-    sheet.updateElement(text.id, { content: '${size == "large" ? 2 : 1}' });
-    sheet.setValue(size.id, "large");
-
-    design.renameOptionKey(size.id, large.id, "small");
-    design.renameOptionKey(size.id, large.id, "");
-    expect((sheet.findElement(size.id) as ChoiceElement).options.map((option) => option.key)).toEqual(["small", "large"]);
-
-    design.renameOptionKey(size.id, large.id, "big");
-    expect((sheet.findElement(size.id) as ChoiceElement).options.map((option) => option.key)).toEqual(["small", "big"]);
-    expect(sheet.values[size.id]).toBe("big");
-    expect(sheet.findElement(text.id)).toMatchObject({ content: '${size == "big" ? 2 : 1}' });
   });
 });

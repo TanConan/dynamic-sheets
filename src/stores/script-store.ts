@@ -330,6 +330,18 @@ export const useScriptStore = defineStore("script", () => {
     };
   }
 
+  function errorFieldsOf(elementId: string): ReadonlyMap<string, ElementField> {
+    const { content, optionLabels, ...expressionFields } = fieldErrorsOf(elementId);
+    const element = sheetStore.findElement(elementId);
+    const options = element?.type === "choice" ? element.options : [];
+    const fields: [ElementField, readonly ScriptError[]][] = [
+      ["content", content],
+      ...options.map((option, index): [ElementField, readonly ScriptError[]] => [optionLabelField(option.id), optionLabels[index] ?? []]),
+      ...(Object.entries(expressionFields) as [ElementField, readonly ScriptError[]][]),
+    ];
+    return new Map(fields.flatMap(([field, errors]) => errors.map((error): [string, ElementField] => [scriptErrorKey(error), field])));
+  }
+
   return {
     evaluation,
     variables,
@@ -353,6 +365,7 @@ export const useScriptStore = defineStore("script", () => {
     valueOf,
     errorsOf,
     fieldErrorsOf,
+    errorFieldsOf,
     isNameTakenByOthers,
     isDeclared,
     isUniquelyDefined,

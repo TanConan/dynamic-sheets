@@ -1,5 +1,6 @@
 <script lang="ts" setup generic="Value extends string">
 import { useId, useTemplateRef } from "vue";
+import { useI18n } from "vue-i18n";
 
 import type { ChoiceOption } from "@/components/ui/types";
 
@@ -10,6 +11,7 @@ const props = defineProps<{
 
 const model = defineModel<Value>({ required: true });
 
+const { t } = useI18n();
 const id = useId();
 const list = useTemplateRef("list");
 
@@ -53,6 +55,7 @@ function handleKeydown(event: KeyboardEvent) {
       >
         <component :is="tab.icon" v-if="tab.icon" class="app-tabs__icon" aria-hidden="true" />
         {{ tab.label }}
+        <span v-if="tab.tone === 'danger'" class="app-tabs__problem" role="img" :aria-label="t('appTabs.hasProblems')" />
       </button>
     </div>
     <section :id="panelId" class="app-tabs__panel" role="tabpanel" :aria-labelledby="tabId(model)">
@@ -119,6 +122,14 @@ function handleKeydown(event: KeyboardEvent) {
 
 .app-tabs__panel {
   padding-inline: var(--app-tabs-inset);
+}
+
+// A tab whose content has problems (`tone: "danger"`) shows a small dot after its label.
+.app-tabs__problem {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-danger);
 }
 
 .app-tabs__icon {

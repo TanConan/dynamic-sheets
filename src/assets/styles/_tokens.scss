@@ -86,6 +86,15 @@
   --radius-full: 9999px;
   --sheet-frame-width: 0.2mm;
 
+  // Highlight: the pulse of Show and locate (`pulse()`) around anything marked with `data-highlight-key` – a tinted
+  // box that reaches `--highlight-gap` beyond the marked element, with rounded corners and a ring around it. The sheet
+  // counter-scales these lengths, so a highlight looks the same at every zoom.
+  --highlight-gap: 4px;
+  --highlight-ring-width: 3px;
+  --highlight-radius: var(--radius-md);
+  --highlight-tint: color-mix(in oklch, var(--color-primary) 14%, transparent);
+  --highlight-ring: color-mix(in oklch, var(--color-primary) 55%, transparent);
+
   // Elevation
   --shadow-color: light-dark(rgb(15 23 42 / 0.08), rgb(0 0 0 / 0.4));
   --shadow-sm: 0 1px 2px var(--shadow-color);

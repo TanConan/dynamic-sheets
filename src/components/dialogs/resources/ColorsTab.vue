@@ -8,7 +8,7 @@ import UnknownResourceGroup from "@/components/dialogs/resources/UnknownResource
 import AppButton from "@/components/ui/AppButton.vue";
 import ReorderHandle from "@/components/ui/ReorderHandle.vue";
 import { useExpandedKeys } from "@/composables/use-expanded-keys";
-import { useResourceHighlight } from "@/composables/use-resource-highlight";
+import { useHighlight } from "@/composables/use-highlight";
 import { fuzzySearch } from "@/model/fuzzy-search";
 import { customColors, themeColors } from "@/model/sheet-colors";
 import { useColorStore } from "@/stores/color-store";
@@ -36,7 +36,7 @@ const customMatches = computed(() => fuzzySearch(custom.value, props.query, (col
 const unknownMatches = computed(() => fuzzySearch(script.unknownColors, props.query, (entry) => entry.key));
 const searching = computed(() => props.query.trim() !== "");
 
-useResourceHighlight(root, () => props.highlight);
+useHighlight(root, () => props.highlight);
 </script>
 
 <template>
@@ -52,7 +52,7 @@ useResourceHighlight(root, () => props.highlight);
         :highlights="highlights"
         :uses="colors.usesOf(color.key)"
         :expanded="isExpanded(color.key)"
-        :data-resource-key="color.key"
+        :data-highlight-key="color.key"
         @update:expanded="setExpanded(color.key, $event)"
         @edit="colors.edit(color.key)"
       />
@@ -65,7 +65,7 @@ useResourceHighlight(root, () => props.highlight);
         :highlights="highlights"
         :uses="colors.usesOf(color.key)"
         :expanded="isExpanded(color.key)"
-        :data-resource-key="color.key"
+        :data-highlight-key="color.key"
         data-reorder-item
         @update:expanded="setExpanded(color.key, $event)"
         @edit="colors.edit(color.key)"

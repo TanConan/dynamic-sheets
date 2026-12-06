@@ -2,7 +2,10 @@ import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { useColorStore } from "@/stores/color-store";
+import { useConfigurationStore } from "@/stores/configuration-store";
+import { useDesignStore } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
+import { useEditorStore } from "@/stores/editor-store";
 import { useHistoryStore } from "@/stores/history-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import { useToastStore } from "@/stores/toast-store";
@@ -85,12 +88,72 @@ describe("undo toast", () => {
     expect(lastToast(toasts)?.message).toBe("Variable hp renamed back to health");
   });
 
-  it("shows no toast when no resource changed", () => {
+  it("names the moved element, the changed value and the removed page", () => {
     const { sheet, history, toasts } = setup();
-    sheet.rename("Order");
-    history.commit();
+    const configuration = useConfigurationStore();
+    const pageId = sheet.pages[0]?.id ?? "";
+    const element = useDesignStore().addElement("number", pageId, { x: 0, y: 0 });
+    configuration.renameVariable(element?.id ?? "", "hp");
+    configuration.resizeElement(element?.id ?? "", { x: 4, y: 0, w: element?.w ?? 1, h: element?.h ?? 1 });
     history.undo();
-    expect(toasts.toasts).toEqual([]);
+    expect(lastToast(toasts)).toMatchObject({ message: "Number hp moved back", tone: "neutral" });
+    history.redo();
+    expect(lastToast(toasts)?.message).toBe("Number hp moved again");
+
+    useEditorStore().setValue(element?.id ?? "", 3);
+    history.undo();
+    expect(lastToast(toasts)?.message).toBe("Value of Number hp changed back");
+
+    configuration.addPage();
+    configuration.removePage(sheet.pages[1]?.id ?? "");
+    history.undo();
+    expect(lastToast(toasts)).toMatchObject({ message: "Page 2 restored", tone: "success" });
+  });
+
+  it("toasts a renamed page, settings and the sheet name", () => {
+    const { sheet, history, toasts } = setup();
+    const configuration = useConfigurationStore();
+    configuration.renamePage(sheet.pages[0]?.id ?? "", "Front");
+    history.undo();
+    expect(lastToast(toasts)?.message).toBe("Page 1 renamed back to “Page 1”");
+    configuration.setCellSize(10);
+    history.undo();
+    expect(lastToast(toasts)?.message).toBe("Cell size changed back");
+    useEditorStore().renameSheet("Hero");
+    history.undo();
+    expect(lastToast(toasts)?.message).toBe("Sheet name changed back");
+  });
+
+  it("counts several elements and keeps one toast for every undo in a row", () => {
+    const { sheet, history, toasts } = setup();
+    const design = useDesignStore();
+    const pageId = sheet.pages[0]?.id ?? "";
+    design.addElement("text", pageId, { x: 0, y: 0 });
+    design.addElement("text", pageId, { x: 0, y: 10 });
+    design.setSelection(sheet.elements.map((element) => element.id));
+    design.removeSelection();
+    history.undo();
+    expect(lastToast(toasts)).toMatchObject({ message: "2 elements restored", tone: "success" });
+    history.undo();
+    expect(lastToast(toasts)).toMatchObject({ message: "Text element removed", tone: "warning" });
+    expect(toasts.toasts).toHaveLength(1);
+  });
+
+  it("opens the changed page in the Pages tab from the toast", () => {
+    const { sheet, history, toasts, dialogs } = setup();
+    const pageId = sheet.pages[0]?.id ?? "";
+    useConfigurationStore().renamePage(pageId, "Front");
+    history.undo();
+    toasts.runAction(lastToast(toasts)?.id ?? -1);
+    expect(dialogs.current).toEqual({ kind: "settings", tab: "pages", highlight: [pageId] });
+  });
+
+  it("opens the page settings from the toast of a page setting", () => {
+    const { history, toasts, dialogs } = setup();
+    useConfigurationStore().setCellSize(10);
+    history.undo();
+    toasts.runAction(lastToast(toasts)?.id ?? -1);
+    expect(dialogs.current).toEqual({ kind: "settings", tab: "page", highlight: ["cellSize"] });
   });
 
   it("opens the tab and highlights the resource from the toast", () => {

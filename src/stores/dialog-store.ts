@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { ref, watch } from "vue";
 
-import type { ElementField } from "@/model/elements";
+import type { ElementDialogTab, ElementField } from "@/model/elements";
 import type { ResourceTab } from "@/model/resources";
 import { useHistoryStore } from "@/stores/history-store";
 import { useSheetStore } from "@/stores/sheet-store";
@@ -11,9 +11,13 @@ export interface FieldFocus {
   caret?: number;
 }
 
+export const SETTINGS_TABS = ["page", "pages", "app"] as const;
+
+export type SettingsTab = (typeof SETTINGS_TABS)[number];
+
 export type DialogRequest =
-  | { kind: "element"; elementId: string; focus?: FieldFocus }
-  | { kind: "sheet-settings" }
+  | { kind: "element"; elementId: string; focus?: FieldFocus; tab?: ElementDialogTab }
+  | { kind: "settings"; tab?: SettingsTab; highlight?: readonly string[] }
   | { kind: "resources"; tab?: ResourceTab; highlight?: readonly string[] }
   | { kind: "paste-resources" }
   | { kind: "open" }
@@ -22,7 +26,6 @@ export type DialogRequest =
 
 export type DialogKind = DialogRequest["kind"];
 
-const EDITING_DIALOGS: readonly DialogKind[] = ["element", "sheet-settings"];
 const REVERTING_DIALOGS: readonly DialogKind[] = ["paste-resources"];
 
 export const useDialogStore = defineStore("dialog", () => {
@@ -30,54 +33,21 @@ export const useDialogStore = defineStore("dialog", () => {
   const history = useHistoryStore();
 
   const current = ref<DialogRequest | null>(null);
-  const confirmingDiscard = ref(false);
 
   function open(request: DialogRequest) {
     current.value = request;
-    confirmingDiscard.value = false;
   }
 
   function close() {
     current.value = null;
-    confirmingDiscard.value = false;
     history.commit();
   }
 
-  function isEditing() {
-    return current.value !== null && EDITING_DIALOGS.includes(current.value.kind);
-  }
-
-  function isReverting() {
-    return current.value !== null && REVERTING_DIALOGS.includes(current.value.kind);
-  }
-
-  function hasChanges() {
-    return isEditing() && history.hasUncommittedChanges();
-  }
-
-  function done() {
-    close();
-  }
-
   function requestClose() {
-    if (isReverting()) {
-      discardChanges();
-    } else if (hasChanges()) {
-      confirmingDiscard.value = true;
-    } else {
-      close();
-    }
-  }
-
-  function discardChanges() {
-    if (isEditing() || isReverting()) {
+    if (current.value !== null && REVERTING_DIALOGS.includes(current.value.kind)) {
       history.revert();
     }
     close();
-  }
-
-  function keepEditing() {
-    confirmingDiscard.value = false;
   }
 
   function isOpen(kind: DialogKind) {
@@ -93,5 +63,5 @@ export const useDialogStore = defineStore("dialog", () => {
     },
   );
 
-  return { current, confirmingDiscard, open, close, done, requestClose, discardChanges, keepEditing, hasChanges, isOpen };
+  return { current, open, close, requestClose, isOpen };
 });

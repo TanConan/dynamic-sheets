@@ -15,6 +15,9 @@
     "moveDown": "Move down",
     "show": "Show"
   },
+  "appTabs": {
+    "hasProblems": "Has problems"
+  },
   "searchField": {
     "clear": "Clear search"
   },
@@ -36,7 +39,7 @@
     "undo": "Undo",
     "redo": "Redo",
     "resources": "Resources",
-    "sheetSettings": "Sheet settings",
+    "settings": "Settings",
     "more": "More"
   },
   "elements": {
@@ -113,7 +116,16 @@
     "color": "Color",
     "styleExpression": "Style expression",
     "styleHint": "A map like {example}. The fields above write into it.",
-    "setByStyle": "Set by the style expression"
+    "setByStyle": "Set by the style expression",
+    "showProblem": "Show the field",
+    "tabList": "Element settings",
+    "tabs": {
+      "content": "Content",
+      "variable": "Variable",
+      "options": "Options",
+      "style": "Style",
+      "layout": "Layout"
+    }
   },
   "displays": {
     "checkbox": {
@@ -132,9 +144,27 @@
       "progress": "Progress bar"
     }
   },
+  "settingsDialog": {
+    "title": "Settings",
+    "tabList": "Settings categories",
+    "tabs": {
+      "page": "Page",
+      "pages": "Pages",
+      "app": "App"
+    },
+    "appearance": "Appearance",
+    "editorTheme": "Editor theme",
+    "sheetTheme": "Sheet theme",
+    "themes": {
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "saving": "Saving",
+    "autosaveHint": "Once the sheet has a save location, every change is saved automatically. Also in the file menu."
+  },
   "sheetSettings": {
-    "title": "Sheet settings",
-    "page": "Page",
+    "pageSize": "Page size",
     "size": "Size",
     "custom": "Custom",
     "orientation": "Orientation",
@@ -225,27 +255,48 @@
     "removeAnyway": "Remove anyway"
   },
   "undoToast": {
-    "resource": {
+    "subject": {
+      "colors": "Color {name}",
+      "variables": "Variable {name}",
+      "element": "{type} {name}",
+      "unnamedElement": "{type} element",
+      "value": "Value of {element}",
+      "pageSize": "Page size",
+      "cellSize": "Cell size",
+      "sheetName": "Sheet name"
+    },
+    "quoted": "“{name}”",
+    "order": {
       "colors": "Color",
-      "variables": "Variable"
+      "pages": "Page"
     },
     "count": {
       "colors": "{count} color | {count} colors",
-      "variables": "{count} variable | {count} variables"
+      "variables": "{count} variable | {count} variables",
+      "elements": "{count} element | {count} elements",
+      "values": "{count} value | {count} values",
+      "pages": "{count} page | {count} pages",
+      "pageSize": "page size",
+      "cellSize": "cell size",
+      "sheetName": "sheet name"
     },
-    "restored": "{resource} {key} restored",
-    "removed": "{resource} {key} removed",
-    "changedBack": "{resource} {key} changed back",
-    "changedAgain": "{resource} {key} changed again",
-    "renamedBack": "{resource} {from} renamed back to {to}",
-    "renamedAgain": "{resource} {from} renamed to {to} again",
-    "reorderedBack": "{resource} order changed back",
-    "reorderedAgain": "{resource} order changed again",
+    "restored": "{subject} restored",
+    "removed": "{subject} removed",
+    "changedBack": "{subject} changed back",
+    "changedAgain": "{subject} changed again",
+    "movedBack": "{subject} moved back",
+    "movedAgain": "{subject} moved again",
+    "renamedBack": "{subject} renamed back to {to}",
+    "renamedAgain": "{subject} renamed to {to} again",
+    "reorderedBack": "{subject} order changed back",
+    "reorderedAgain": "{subject} order changed again",
+    "undone": "Change undone",
+    "redone": "Change redone",
     "several": {
-      "restored": "{resources} restored",
-      "removed": "{resources} removed",
-      "undone": "Changes to {resources} undone",
-      "redone": "Changes to {resources} redone"
+      "restored": "{subjects} restored",
+      "removed": "{subjects} removed",
+      "undone": "Changes to {subjects} undone",
+      "redone": "Changes to {subjects} redone"
     }
   },
   "reorderHandle": {
@@ -404,12 +455,6 @@
       "resourceTab": "Resource",
       "reference": "Color"
     }
-  },
-  "discardDialog": {
-    "title": "Discard changes?",
-    "message": "Your changes in this dialog have not been applied. Discard them or keep editing?",
-    "discard": "Discard",
-    "keepEditing": "Keep editing"
   },
   "file": {
     "menu": "File",

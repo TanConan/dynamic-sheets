@@ -88,6 +88,6 @@ function addElement(type: ElementType) {
     </MenuSubmenu>
     <MenuItem :icon="IconClipboardPaste" :shortcut="`${commandKey}V`" @select="paste">{{ t("design.paste") }}</MenuItem>
     <MenuSeparator />
-    <MenuItem :icon="IconFileCog" @select="dialogs.open({ kind: 'sheet-settings' })">{{ t("design.sheetSettings") }}</MenuItem>
+    <MenuItem :icon="IconFileCog" @select="dialogs.open({ kind: 'settings', tab: 'page' })">{{ t("design.sheetSettings") }}</MenuItem>
   </template>
 </template>

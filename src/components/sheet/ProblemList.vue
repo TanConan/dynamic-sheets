@@ -9,6 +9,10 @@ defineProps<{
   heading?: boolean;
 }>();
 
+defineSlots<{
+  action?(props: { error: ScriptError }): unknown;
+}>();
+
 const { t } = useI18n();
 const errorMessage = useScriptErrorMessage();
 </script>
@@ -17,7 +21,10 @@ const errorMessage = useScriptErrorMessage();
   <div class="problem-list">
     <component :is="heading ? 'h3' : 'p'" class="problem-list__title">{{ t("sheet.problems", errors.length) }}</component>
     <ul class="problem-list__items">
-      <li v-for="error in errors" :key="scriptErrorKey(error)">{{ errorMessage(error) }}</li>
+      <li v-for="error in errors" :key="scriptErrorKey(error)">
+        {{ errorMessage(error) }}
+        <slot name="action" :error="error" />
+      </li>
     </ul>
   </div>
 </template>

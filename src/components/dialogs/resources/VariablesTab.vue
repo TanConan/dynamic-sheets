@@ -12,7 +12,7 @@ import MenuItem from "@/components/ui/MenuItem.vue";
 import PopoverMenu from "@/components/ui/PopoverMenu.vue";
 import { useExpandedKeys } from "@/composables/use-expanded-keys";
 import { useLocate, type LocateTarget } from "@/composables/use-locate";
-import { useResourceHighlight } from "@/composables/use-resource-highlight";
+import { useHighlight } from "@/composables/use-highlight";
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
 import { fuzzySearch } from "@/model/fuzzy-search";
 import { formatValue } from "@/script";
@@ -70,7 +70,7 @@ function rename(name: string) {
   renames.start("variables", name);
 }
 
-useResourceHighlight(root, () => props.highlight);
+useHighlight(root, () => props.highlight);
 
 function usesId(name: string) {
   return `${id}-${name}`;
@@ -94,7 +94,7 @@ function usesId(name: string) {
       </thead>
       <tbody>
         <template v-for="{ item: row, highlights } in matches" :key="row.name">
-          <tr class="variables-tab__row" :class="{ 'variables-tab__row--expanded': isExpanded(row.name) }" :data-resource-key="row.name">
+          <tr class="variables-tab__row" :class="{ 'variables-tab__row--expanded': isExpanded(row.name) }" :data-highlight-key="row.name">
             <th scope="row" class="variables-tab__name">
               <HighlightedText class="variables-tab__name-text" :title="row.name" :text="row.name" :highlights="highlights" />
               <PopoverMenu>

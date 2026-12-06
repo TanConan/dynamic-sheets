@@ -26,26 +26,26 @@ Work happens in phases: one phase is finished before the next one starts. When a
 | 10    | Resources dialog with the Variables tab (replaces the Variables dialog), uses of variables, paste dialog for resources | [6.9](docs/spec.md#69-resources)                                                                                                              |
 | 11    | Colors tab (the palette becomes part of it), undo toast for resources, `ReorderHandle`                                 | [6.9.4](docs/spec.md#694-colors-tab), [6.6](docs/spec.md#66-undoredo)                                                                         |
 | 12    | Resource references `#color.key`, options and `style` for rendered values, element Style field, color uses             | [3.11](docs/spec.md#311-resource-references), [3.12](docs/spec.md#312-options-of-rendered-values-and-style), [6.9](docs/spec.md#69-resources) |
+| 13    | Settings dialog (Page, Pages, App tabs), themes (sheet in dark mode), element dialog with tabs                         | [6.5](docs/spec.md#65-dialogs), [6.10](docs/spec.md#610-settings), [7](docs/spec.md#7-theming)                                                |
 
 ### Next
 
-| Phase | Scope                                                                                          | Todo                                                            |
-| ----- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| 13    | Settings dialog (Page, Pages, App tabs), themes (sheet in dark mode), element dialog with tabs | [11](docs/todo.md#11-settings-dialog-themes-and-tabbed-dialogs) |
-| 14    | Icons (Icons tab, colorable)                                                                   | [4](docs/todo.md#4-icons)                                       |
-| 15    | Text markup (bold, italic, color, marker, tag)                                                 | [6](docs/todo.md#6-text-markup)                                 |
-| 16    | Images (image element, Images tab)                                                             | [5](docs/todo.md#5-images)                                      |
-| 17    | Tables and lookups                                                                             | [7](docs/todo.md#7-tables)                                      |
-| 18    | Anonymous inline controls                                                                      | [8](docs/todo.md#8-anonymous-inline-controls)                   |
-| 19    | Visibility conditions and groups                                                               | [10](docs/todo.md#10-visibility-and-groups)                     |
-| 20    | Functions and buttons                                                                          | [12](docs/todo.md#12-functions-and-buttons)                     |
-| 21    | Number formatting                                                                              | [16](docs/todo.md#16-number-formatting)                         |
-| 22    | Element styling (border, background, …)                                                        | [19](docs/todo.md#19-element-styling)                           |
-| 23    | Boxes and dividers                                                                             | [18](docs/todo.md#18-boxes-and-dividers)                        |
-| 24    | Google Drive                                                                                   | [13](docs/todo.md#13-google-drive)                              |
-| 25    | PWA                                                                                            | [14](docs/todo.md#14-pwa)                                       |
-| 26    | More languages                                                                                 | [17](docs/todo.md#17-more-languages)                            |
-| 27    | Printing and PDF export                                                                        | [15](docs/todo.md#15-printing-and-pdf-export)                   |
+| Phase | Scope                                          | Todo                                          |
+| ----- | ---------------------------------------------- | --------------------------------------------- |
+| 14    | Icons (Icons tab, colorable)                   | [4](docs/todo.md#4-icons)                     |
+| 15    | Text markup (bold, italic, color, marker, tag) | [6](docs/todo.md#6-text-markup)               |
+| 16    | Images (image element, Images tab)             | [5](docs/todo.md#5-images)                    |
+| 17    | Tables and lookups                             | [7](docs/todo.md#7-tables)                    |
+| 18    | Anonymous inline controls                      | [8](docs/todo.md#8-anonymous-inline-controls) |
+| 19    | Visibility conditions and groups               | [10](docs/todo.md#10-visibility-and-groups)   |
+| 20    | Functions and buttons                          | [12](docs/todo.md#12-functions-and-buttons)   |
+| 21    | Number formatting                              | [16](docs/todo.md#16-number-formatting)       |
+| 22    | Element styling (border, background, …)        | [19](docs/todo.md#19-element-styling)         |
+| 23    | Boxes and dividers                             | [18](docs/todo.md#18-boxes-and-dividers)      |
+| 24    | Google Drive                                   | [13](docs/todo.md#13-google-drive)            |
+| 25    | PWA                                            | [14](docs/todo.md#14-pwa)                     |
+| 26    | More languages                                 | [17](docs/todo.md#17-more-languages)          |
+| 27    | Printing and PDF export                        | [15](docs/todo.md#15-printing-and-pdf-export) |
 
 ## Development
 

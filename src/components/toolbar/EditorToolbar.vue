@@ -17,11 +17,11 @@ import { useDialogStore } from "@/stores/dialog-store";
 import { useEditorStore, type EditorMode } from "@/stores/editor-store";
 import { useHistoryStore } from "@/stores/history-store";
 import { useSheetStore } from "@/stores/sheet-store";
-import IconFileCog from "~icons/lucide/file-cog";
 import IconLibraryBig from "~icons/lucide/library-big";
 import IconMenu from "~icons/lucide/menu";
 import IconPencilRuler from "~icons/lucide/pencil-ruler";
 import IconRedo from "~icons/lucide/redo-2";
+import IconSettings from "~icons/lucide/settings";
 import IconUndo from "~icons/lucide/undo-2";
 import IconUserPen from "~icons/lucide/user-pen";
 
@@ -42,7 +42,7 @@ const sheetActions = computed(
   () =>
     [
       { dialog: "resources", icon: IconLibraryBig, label: t("toolbar.resources") },
-      { dialog: "sheet-settings", icon: IconFileCog, label: t("toolbar.sheetSettings") },
+      { dialog: "settings", icon: IconSettings, label: t("toolbar.settings") },
     ] as const,
 );
 
@@ -61,6 +61,7 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
         v-model="sheetName"
         :placeholder="t('toolbar.untitled')"
         :aria-label="t('toolbar.sheetName')"
+        data-highlight-key="sheetName"
         @change="applySheetName"
       />
       <SaveLocation />

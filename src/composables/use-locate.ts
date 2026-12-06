@@ -1,10 +1,11 @@
 import { nextTick } from "vue";
 
-import { findElementNode, pulseElement } from "@/components/sheet/sheet-dom";
+import { findElementNode } from "@/components/sheet/sheet-dom";
+import { highlightIn } from "@/composables/use-highlight";
 import type { ElementField } from "@/model/elements";
 import { useDesignStore } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
-import { useEditorStore } from "@/stores/editor-store";
+import { useEditorStore, type EditorMode } from "@/stores/editor-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
 export interface LocateTarget {
@@ -35,11 +36,33 @@ export function useLocate() {
       dialogs.open({ kind: "element", elementId, focus: { field, caret } });
     }
     await nextTick();
-    findElementNode(elementId)?.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
     if (editor.mode === "fill") {
-      pulseElement(elementId);
+      highlightIn(document, [elementId]);
+    } else {
+      findElementNode(elementId)?.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
     }
   }
 
-  return { locate };
+  async function showElements(elementIds: readonly string[], mode: EditorMode) {
+    const shown = elementIds.filter((elementId) => sheetStore.findElement(elementId) !== undefined);
+    if (shown.length === 0) {
+      return;
+    }
+    dialogs.close();
+    editor.setMode(mode);
+    await nextTick();
+    if (mode === "design") {
+      design.setSelection(shown);
+    }
+    await nextTick();
+    highlightIn(document, shown);
+  }
+
+  async function showSheetName() {
+    dialogs.close();
+    await nextTick();
+    highlightIn(document, ["sheetName"]);
+  }
+
+  return { locate, showElements, showSheetName };
 }

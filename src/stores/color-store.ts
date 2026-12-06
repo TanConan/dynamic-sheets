@@ -65,7 +65,7 @@ export const useColorStore = defineStore("color", () => {
     } else {
       sheetStore.updateColor(current, color);
       const renamed = !isThemeColorKey(current) && key.value !== current;
-      history.commit(undefined, renamed ? { renames: [{ tab: "colors", from: current, to: key.value }] } : undefined);
+      history.commit(undefined, renamed ? { renames: [{ subject: "colors", from: current, to: key.value }] } : undefined);
     }
     isEditing.value = false;
   }
@@ -95,7 +95,7 @@ export const useColorStore = defineStore("color", () => {
 
   function move(colorKey: string, index: number) {
     sheetStore.moveColor(colorKey, index);
-    history.commit(undefined, { moves: [{ tab: "colors", key: colorKey }] });
+    history.commit(undefined, { moves: [{ subject: "colors", key: colorKey }] });
   }
 
   return {

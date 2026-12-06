@@ -80,6 +80,7 @@ function configure() {
     :class="[`sheet-element--${element.type}`, { 'sheet-element--design': isDesign, 'sheet-element--framed': framed, 'sheet-element--selected': isSelected }]"
     :style="style"
     :data-element-id="element.id"
+    :data-highlight-key="element.id"
     :tabindex="isDesign ? 0 : undefined"
     :role="isDesign ? 'option' : undefined"
     :aria-selected="isDesign ? isSelected : undefined"

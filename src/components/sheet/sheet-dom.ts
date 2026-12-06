@@ -1,4 +1,3 @@
-import { pulse, PULSE_RING_WIDTH } from "@/components/ui/pulse";
 import type { Position, Rect } from "@/model/layout";
 import type { PageArea, PageCell } from "@/stores/design-store";
 
@@ -64,11 +63,4 @@ function visibleCells(page: DOMRect, viewport: DOMRect, cell: number, size: { co
   const right = Math.min(size.columns, Math.floor((viewport.right - page.left) / cell));
   const bottom = Math.min(size.rows, Math.floor((viewport.bottom - page.top) / cell));
   return right > x && bottom > y ? { x, y, w: right - x, h: bottom - y } : undefined;
-}
-
-export function pulseElement(elementId: string) {
-  const node = findElementNode(elementId);
-  if (node !== null && node !== undefined) {
-    pulse(node, `calc(${PULSE_RING_WIDTH} / var(--sheet-zoom, 1))`);
-  }
 }
