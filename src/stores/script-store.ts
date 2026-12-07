@@ -5,6 +5,7 @@ import { elementStyleDefaults, optionLabelField, type ElementField, type Element
 import { RESOURCE_KINDS } from "@/model/resource-kinds";
 import { pickResources, type ResourceContents } from "@/model/resources";
 import type { Sheet } from "@/model/sheet";
+import { iconKeys } from "@/model/sheet-icons";
 import {
   declarationChoiceKeys,
   evaluateStyle,
@@ -99,7 +100,10 @@ export const useScriptStore = defineStore("script", () => {
 
   const definitions = computed(() => parsedElements.value.flatMap((parsed) => definitionsOf(parsed, sheetStore.values)));
 
-  const colorKeys = computed(() => new Set(sheetStore.colors.map((color) => color.key)));
+  const resourceKeys = computed((): Record<ReferenceTab, ReadonlySet<string>> => ({
+    color: new Set(sheetStore.colors.map((color) => color.key)),
+    icon: new Set(iconKeys(sheetStore.icons)),
+  }));
 
   const evaluation = computed(() => evaluateVariables(definitions.value, hasResource));
 
@@ -139,15 +143,20 @@ export const useScriptStore = defineStore("script", () => {
     ),
   );
 
-  const unknownColors = computed(() =>
-    unknownEntries(
+  const unknownResources = computed((): Record<ReferenceTab, UnknownResourceEntry[]> => ({
+    color: unknownResourcesOf("color"),
+    icon: unknownResourcesOf("icon"),
+  }));
+
+  function unknownResourcesOf(tab: ReferenceTab) {
+    return unknownEntries(
       (target) => {
-        const key = referencedKey("color", target);
-        return key === undefined || colorKeys.value.has(key) ? undefined : key;
+        const key = referencedKey(tab, target);
+        return key === undefined || hasResource(tab, key) ? undefined : key;
       },
-      (key) => scriptError("unknownResource", { tab: "color", key }),
-    ),
-  );
+      (key) => scriptError("unknownResource", { tab, key }),
+    );
+  }
 
   function unknownEntries(keyOf: (target: string) => string | undefined, errorOf: (key: string) => ScriptError): UnknownResourceEntry[] {
     return [...uses.value]
@@ -249,7 +258,7 @@ export const useScriptStore = defineStore("script", () => {
   });
 
   function hasResource(tab: ReferenceTab, key: string) {
-    return tab === "color" && colorKeys.value.has(key);
+    return resourceKeys.value[tab].has(key);
   }
 
   function elementStyleOf(element: SheetElement): ElementStyle {
@@ -347,7 +356,7 @@ export const useScriptStore = defineStore("script", () => {
     variables,
     variableEntries,
     unknownVariables,
-    unknownColors,
+    unknownResources,
     usesOf,
     hasResource,
     elementStyleOf,

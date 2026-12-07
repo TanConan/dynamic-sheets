@@ -47,11 +47,18 @@ export async function writeFileText(handle: FileSystemFileHandle, text: string) 
   await writable.close();
 }
 
-export function pickFileWithInput(): Promise<File | undefined> {
+const FILE_INPUT_ACCEPT = {
+  sheet: `${SHEET_FILE_EXTENSION},application/json`,
+  svg: ".svg,image/svg+xml",
+} as const;
+
+export type FileInputKind = keyof typeof FILE_INPUT_ACCEPT;
+
+export function pickFileWithInput(kind: FileInputKind): Promise<File | undefined> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = `${SHEET_FILE_EXTENSION},application/json`;
+    input.accept = FILE_INPUT_ACCEPT[kind];
     input.addEventListener("change", () => resolve(input.files?.[0]));
     input.addEventListener("cancel", () => resolve(undefined));
     input.click();

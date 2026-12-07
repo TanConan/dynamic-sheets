@@ -1,6 +1,6 @@
 import { isValidIdentifier } from "@/script/identifiers";
 
-export const REFERENCE_TABS = ["color"] as const;
+export const REFERENCE_TABS = ["color", "icon"] as const;
 
 export type ReferenceTab = (typeof REFERENCE_TABS)[number];
 

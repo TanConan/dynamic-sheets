@@ -8,7 +8,7 @@ import type { Use } from "@/stores/script-store";
 defineProps<{
   name: string;
   uses: readonly Use[];
-  openLabel: string;
+  openLabel?: string;
 }>();
 
 const expanded = defineModel<boolean>("expanded", { required: true });
@@ -29,7 +29,7 @@ const usesId = useId();
   <li class="resource-row">
     <span class="resource-row__main">
       <slot />
-      <button type="button" class="resource-row__open" :aria-label="openLabel" @click="emit('open')" />
+      <button v-if="openLabel" type="button" class="resource-row__open" :aria-label="openLabel" @click="emit('open')" />
       <UsesToggle v-model:expanded="expanded" :name="name" :count="uses.length" :controls="usesId" />
       <span v-if="$slots.actions" class="resource-row__actions">
         <slot name="actions" />
@@ -41,7 +41,8 @@ const usesId = useId();
 
 <style lang="scss" scoped>
 // One resource of a Resources tab: its content (default slot), the uses toggle and actions. A press anywhere on the row
-// opens it (`open`); the uses toggle and the actions sit above that button. The uses unfold below the row.
+// opens it (`open`); the uses toggle and the actions sit above that button. A read-only resource (no `openLabel`) has no
+// such button. The uses unfold below the row.
 .resource-row {
   border-bottom: 1px solid var(--color-border);
 }
@@ -54,7 +55,7 @@ const usesId = useId();
   border-radius: var(--radius-sm);
   font-size: var(--font-size-sm);
 
-  &:hover {
+  &:has(.resource-row__open):hover {
     background: var(--color-surface-hover);
   }
 }

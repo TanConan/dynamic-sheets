@@ -201,5 +201,16 @@ describe("resource references", () => {
 
   it("does not use a string with a reference as a key", () => {
     expect(errorOf('{a: 1}[#color.red + "a"]')).toMatchObject({ code: "referenceAsText", params: { reference: "#color.red" } });
+    expect(errorOf("{a: 1}[#icon.heart]")).toMatchObject({ code: "referenceAsText", params: { reference: "#icon.heart" } });
+  });
+
+  it("evaluates icons like colors, as a type of their own", () => {
+    const heart = { tab: "icon", key: "heart" };
+    expect(valueOf("#icon.heart")).toEqual(heart);
+    expect(valueOf('#icon.heart + " Heal"')).toEqual({ parts: [heart, " Heal"] });
+    expect(valueOf("true ? #icon.heart : #icon.sword")).toEqual(heart);
+    expect(valueOf("#icon.heart == #icon.sword")).toBe(false);
+    expect(valueOf("#icon.heart == #color.red")).toBe(false);
+    expect(errorOf("#icon.nope")).toMatchObject({ code: "unknownResource", params: { tab: "icon", key: "nope" } });
   });
 });

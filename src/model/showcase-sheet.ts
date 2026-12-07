@@ -529,6 +529,56 @@ function addOptionLabelPage(sheet: Sheet) {
   );
 }
 
+const SHOWCASE_ICON =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#7c3aed" d="M12 1 3 12l9 11 9-11z"/><path fill="#f59e0b" d="M12 6l-4 6 4 6 4-6z"/></svg>';
+
+function iconOptions() {
+  return [createOption("a", "${#icon.sword} Attack"), createOption("d", "${#icon.shield} Defend"), createOption("h", "${#icon.potion} Heal")];
+}
+
+function addIconPage(sheet: Sheet) {
+  sheet.resources.icons.push({ key: "ico_gem", svg: SHOWCASE_ICON });
+  const page = addPage(sheet, "Icons");
+  page.heading("Icons");
+  page.note(
+    "#icon.key renders an icon in the text color (or the style color), as large as a swatch or a checkbox. The Icons tab of the Resources dialog lists the built-in icons and the sheet's own SVG icons.",
+  );
+
+  page.subheading("Built-in icons");
+  page.row(
+    inline("Icons in running text", "${#icon.heart} ${#icon.sword} ${#icon.shield} ${#icon.d20} ${#icon.coins} ${#icon.arrow_up}"),
+    inline("+ joins icons and text", '${#icon.heart + " 12 HP, " + #icon.coins + " 30 gold"}'),
+  );
+  page.row(
+    inline("An icon in its style color", "${#icon.fireball; style: {color: #color.red}} ${#icon.ice; style: {color: #color.blue}}"),
+    show("In an element with a style", "text", { w: 18, h: 2, content: "${#icon.shield} Armor 15", style: "{fontSize: 14, color: #color.blue}" }),
+  );
+  page.row(
+    inline("Chosen by a condition", "Alive @{ico_alive = true} ${ico_alive ? #icon.heartbeat : #icon.skull}"),
+    inline("Stored in a variable", "@{ico_mark = #icon.star}${ico_mark} ${ico_mark} ${ico_mark}"),
+  );
+  page.row(
+    inline("Lined up with swatches and checkboxes", "Icon ${#icon.heart} swatch ${#color.red} box @{ico_box = true}"),
+    inline("Compared by key", "${#icon.d20 == #icon.d20} ${#icon.d20 == #icon.d6}"),
+  );
+
+  page.subheading("Custom icons");
+  page.row(
+    inline("A sheet icon, drawn as a silhouette", "${#icon.ico_gem} Gem ${#icon.ico_gem; style: {color: #color.purple}}"),
+    inline("Larger with the font size", '${#icon.ico_gem + " Big"; style: {fontSize: 16}}'),
+  );
+
+  page.subheading("Option labels");
+  page.row(
+    show("Icons in a dropdown", "choice", { w: 10, h: 2, name: "ico_action", options: iconOptions() }, { value: "a" }),
+    show("In segments", "choice", { w: 18, h: 2, name: "ico_action_segment", display: "segment", options: iconOptions() }, { value: "d" }),
+  );
+  page.row(
+    inline("Icons as inline labels", '@{ico_die = "d6"; options: {d6: #icon.d6, d8: #icon.d8, d20: #icon.d20}}'),
+    inline("As radio buttons", '@{ico_rest = "camp"; display: "radio", options: {camp: #icon.campfire + " Camp", inn: #icon.castle + " Inn"}}'),
+  );
+}
+
 function addErrorPage(sheet: Sheet) {
   const page = addPage(sheet, "Errors");
   page.heading("Errors");
@@ -551,7 +601,7 @@ function addErrorPage(sheet: Sheet) {
   page.row(inline("The broken dependency", "@{err_broken = 1 / 0}", 11), inline("Duplicate option", "@{err_option = 1; min: 0, min: 1}", 11));
   page.row(
     expression("Unknown color", "${#color.crimson}"),
-    expression("Unknown tab", "${#icon.heart}"),
+    expression("Unknown tab", "${#image.portrait}"),
     expression("Color as a key", '${ {a: 1}[#color.red + "a"] }'),
   );
   page.row(
@@ -563,6 +613,11 @@ function addErrorPage(sheet: Sheet) {
     show("Element style that is no map", "text", { w: 11, h: 2, content: "Styled", style: "#color.red" }),
     show("A color as text of a named textarea", "textarea", { w: 11, h: 2, name: "err_color_text" }, { value: "${#color.red}" }),
     show("Unknown color in the Style field", "text", { w: 11, h: 2, content: "Styled", style: "{color: #color.crimson}" }),
+  );
+  page.row(
+    expression("Unknown icon", "${#icon.dragon_egg}"),
+    expression("An icon is no color", "${1; style: {color: #icon.heart}}"),
+    show("An icon as text of a named textarea", "textarea", { w: 11, h: 2, name: "err_icon_text" }, { value: "${#icon.heart}" }),
   );
 }
 
@@ -593,6 +648,7 @@ export function createShowcaseSheet(): Sheet {
   addTextareaPage(sheet);
   addStylePage(sheet);
   addOptionLabelPage(sheet);
+  addIconPage(sheet);
   addErrorPage(sheet);
   addLayoutPage(sheet);
 

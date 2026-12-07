@@ -58,6 +58,21 @@ describe("sheet files", () => {
     });
   });
 
+  it("reads sheets without icons and rejects duplicate, built-in or invalid custom icons", () => {
+    const sheet = sampleSheet();
+    const icon = { key: "aura", svg: "<svg></svg>" };
+    expect(readSheet({ ...sheet, resources: { colors: sheet.resources.colors } })).toMatchObject({ ok: true, sheet: { resources: { icons: [] } } });
+    expect(readSheet({ ...sheet, resources: { ...sheet.resources, icons: [icon, icon] } })).toMatchObject({
+      ok: false,
+      error: { code: "invalidSheet", issues: [expect.stringContaining("Duplicate icon")] },
+    });
+    expect(readSheet({ ...sheet, resources: { ...sheet.resources, icons: [{ ...icon, key: "heart" }] } })).toMatchObject({
+      ok: false,
+      error: { code: "invalidSheet", issues: [expect.stringContaining("built in")] },
+    });
+    expect(readSheet({ ...sheet, resources: { ...sheet.resources, icons: [{ ...icon, svg: "<png>" }] } })).toMatchObject({ ok: false });
+  });
+
   it("rejects duplicate ids", () => {
     const sheet = sampleSheet();
     const page = sheet.layout.pages[0];

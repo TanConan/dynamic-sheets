@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { colorKind } from "@/model/resource-kinds";
+import { colorKind, iconKind } from "@/model/resource-kinds";
 import { resourceChanges, sheetChanges } from "@/model/sheet-changes";
 import { createElement } from "@/model/elements";
 import { createPage, createSheet, type Sheet } from "@/model/sheet";
 import type { SheetColor } from "@/model/sheet-colors";
 
 function sheetWith(colors: SheetColor[]): Sheet {
-  return { ...createSheet("Page 1"), resources: { colors } };
+  return { ...createSheet("Page 1"), resources: { colors, icons: [] } };
 }
 
 const red = { key: "red", light: "#ff0000" };
@@ -46,6 +46,14 @@ describe("sheet changes", () => {
     expect(resourceChanges(sheet, sheet, { renames: [{ subject: "variables", from: "hp", to: "health" }] }, [colorKind])).toEqual([
       { subject: "variables", key: "health", effect: "renamed", from: "hp" },
     ]);
+  });
+
+  it("finds the changes of custom icons", () => {
+    const shield = { key: "shield_2", svg: "<svg></svg>" };
+    const before = { ...sheetWith([]), resources: { colors: [], icons: [shield] } };
+    const replaced = { ...before, resources: { colors: [], icons: [{ ...shield, svg: '<svg viewBox="0 0 1 1"></svg>' }] } };
+    expect(resourceChanges(before, replaced, {}, [iconKind])).toEqual([{ subject: "icons", key: "shield_2", effect: "changed" }]);
+    expect(resourceChanges(before, sheetWith([]), {}, [iconKind])).toEqual([{ subject: "icons", key: "shield_2", effect: "removed" }]);
   });
 
   it("finds nothing when no resource changed", () => {

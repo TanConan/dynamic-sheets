@@ -33,7 +33,7 @@ const { isExpanded, setExpanded } = useExpandedKeys();
 const custom = computed(() => customColors(sheetStore.colors));
 const themeMatches = computed(() => fuzzySearch(themeColors(sheetStore.colors), props.query, (color) => color.key));
 const customMatches = computed(() => fuzzySearch(custom.value, props.query, (color) => color.key));
-const unknownMatches = computed(() => fuzzySearch(script.unknownColors, props.query, (entry) => entry.key));
+const unknownMatches = computed(() => fuzzySearch(script.unknownResources.color, props.query, (entry) => entry.key));
 const searching = computed(() => props.query.trim() !== "");
 
 useHighlight(root, () => props.highlight);

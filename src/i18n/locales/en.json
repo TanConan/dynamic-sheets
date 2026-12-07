@@ -223,6 +223,47 @@
     "renameAction": "Rename",
     "unknown": "Unknown variables"
   },
+  "iconsTab": {
+    "categories": {
+      "symbols": "Symbols",
+      "combat": "Combat",
+      "magic": "Magic",
+      "health": "Health",
+      "dice": "Dice",
+      "items": "Items",
+      "nature": "Nature",
+      "creatures": "Creatures"
+    },
+    "custom": "Custom icons",
+    "customHint": "Add your own SVG icons, or drop SVG files on this tab. Every icon is drawn as a silhouette in the color of the text around it.",
+    "edit": "Edit icon {key}",
+    "add": "Add icon",
+    "noMatches": "No icon matches \"{query}\".",
+    "unknown": "Unknown icons",
+    "addUnknown": "Add an icon as {key}",
+    "attribution": "Icons from {gameIcons} ({gameIconsLicense}) and {lucide} ({lucideLicense})",
+    "fileProblems": {
+      "invalid": "{file} is not an SVG file",
+      "tooLarge": "{file} is larger than 100 KB"
+    }
+  },
+  "editIconDialog": {
+    "title": "Edit icon",
+    "addTitle": "Add icon",
+    "key": "Key",
+    "hint": "Drawn as a silhouette in the color of the text around it, like every icon.",
+    "replace": "Replace file",
+    "required": "A key is required",
+    "invalid": "A key may only contain letters, digits and underscores, and must not start with a digit",
+    "taken": "There already is an icon named \"{key}\"",
+    "builtIn": "\"{key}\" is a built-in icon",
+    "remove": "Remove",
+    "save": "Save",
+    "add": "Add",
+    "removeUsedTitle": "Remove a used icon?",
+    "removeUsedMessage": "The icon {key} is used once. Its reference becomes an error. | The icon {key} is used {count} times. Its references become errors.",
+    "removeAnyway": "Remove anyway"
+  },
   "colorsTab": {
     "themeColors": "Theme colors",
     "otherColors": "Other colors",
@@ -260,6 +301,7 @@
   "undoToast": {
     "subject": {
       "colors": "Color {name}",
+      "icons": "Icon {name}",
       "variables": "Variable {name}",
       "element": "{type} {name}",
       "unnamedElement": "{type} element",
@@ -271,10 +313,12 @@
     "quoted": "“{name}”",
     "order": {
       "colors": "Color",
+      "icons": "Icon",
       "pages": "Page"
     },
     "count": {
       "colors": "{count} color | {count} colors",
+      "icons": "{count} icon | {count} icons",
       "variables": "{count} variable | {count} variables",
       "elements": "{count} element | {count} elements",
       "values": "{count} value | {count} values",
@@ -320,6 +364,10 @@
     "colors": {
       "title": "Rename color references",
       "hint": "Every reference to the unknown color {name} gets the new key, which may also be an existing color."
+    },
+    "icons": {
+      "title": "Rename icon references",
+      "hint": "Every reference to the unknown icon {name} gets the new key, which may also be an existing icon."
     }
   },
   "uses": {
@@ -456,7 +504,8 @@
       "styleProperty": "Style property",
       "styleValue": "Style value",
       "resourceTab": "Resource",
-      "reference": "Color"
+      "color": "Color",
+      "icon": "Icon"
     }
   },
   "file": {

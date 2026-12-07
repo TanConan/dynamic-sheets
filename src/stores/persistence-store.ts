@@ -443,7 +443,7 @@ export const usePersistenceStore = defineStore("persistence", () => {
   }
 
   async function openFileAsDraft() {
-    const file = await pickFileWithInput();
+    const file = await pickFileWithInput("sheet");
     if (file === undefined) {
       return;
     }

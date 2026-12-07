@@ -1,6 +1,7 @@
 import type { Component } from "vue";
 
 import ColorPreview from "@/components/dialogs/resources/ColorPreview.vue";
+import IconPreview from "@/components/dialogs/resources/IconPreview.vue";
 import type { ResourceTab } from "@/model/resources";
 
 import IconGroup from "~icons/lucide/group";
@@ -19,7 +20,7 @@ export interface ResourceTabInfo {
 export const resourceTabInfo: Record<ResourceTab, ResourceTabInfo> = {
   variables: { icon: IconVariable },
   functions: { icon: IconSquareFunction },
-  icons: { icon: IconShapes },
+  icons: { icon: IconShapes, preview: IconPreview },
   images: { icon: IconImage },
   colors: { icon: IconPalette, preview: ColorPreview },
   tables: { icon: IconTable },

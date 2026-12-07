@@ -1,7 +1,9 @@
 import { z } from "zod";
 
+import { isBuiltInIconKey } from "@/model/built-in-icons";
 import { elementSchema, type SheetElement } from "@/model/elements";
 import { defaultColors, sheetColorSchema, THEME_COLOR_KEYS } from "@/model/sheet-colors";
+import { sheetIconSchema } from "@/model/sheet-icons";
 
 export const SHEET_FORMAT = "dynamic-sheet";
 export const CURRENT_SHEET_VERSION = 1;
@@ -40,6 +42,7 @@ export const sheetSchema = z
     }),
     resources: z.object({
       colors: z.array(sheetColorSchema),
+      icons: z.array(sheetIconSchema).default([]),
     }),
     values: z.record(z.string(), valueSchema),
   })
@@ -54,6 +57,13 @@ export const sheetSchema = z
     }
     for (const key of THEME_COLOR_KEYS.filter((themeKey) => !colorKeys.includes(themeKey))) {
       context.addIssue({ code: "custom", message: `Missing theme color "${key}"`, path: ["resources", "colors"] });
+    }
+    const iconKeys = sheet.resources.icons.map((icon) => icon.key);
+    for (const key of duplicates(iconKeys)) {
+      context.addIssue({ code: "custom", message: `Duplicate icon "${key}"`, path: ["resources", "icons"] });
+    }
+    for (const key of iconKeys.filter(isBuiltInIconKey)) {
+      context.addIssue({ code: "custom", message: `Icon "${key}" is built in`, path: ["resources", "icons"] });
     }
   });
 
@@ -106,7 +116,7 @@ export function createSheet(firstPageName: string): Sheet {
       grid: { cellSize: 5 },
       pages: [createPage(firstPageName)],
     },
-    resources: { colors: defaultColors() },
+    resources: { colors: defaultColors(), icons: [] },
     values: {},
   };
 }

@@ -270,7 +270,7 @@ describe("script store", () => {
 
       expect(script.usesOf("#color.red")).toMatchObject([{ elementId: title.id, field: "content" }]);
       expect(script.usesOf("#color.blue")).toMatchObject([{ elementId: title.id, field: "style" }]);
-      expect(script.unknownColors).toMatchObject([
+      expect(script.unknownResources.color).toMatchObject([
         { key: "crimson", error: { code: "unknownResource" }, uses: [{ elementId: notes.id, controlOption: { control: "1", option: "style" } }] },
       ]);
       expect(script.referencedKeys("color", [title.id])).toEqual(["red", "blue"]);

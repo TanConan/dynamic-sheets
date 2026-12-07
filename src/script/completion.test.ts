@@ -22,8 +22,12 @@ const variables: CompletionVariable[] = [
 
 const resources: CompletionResources = {
   color: [
-    { key: "red", swatch: "#ef4444" },
-    { key: "blue", swatch: "#3b82f6" },
+    { key: "red", preview: { kind: "color", color: "#ef4444" } },
+    { key: "blue", preview: { kind: "color", color: "#3b82f6" } },
+  ],
+  icon: [
+    { key: "my_icon", preview: { kind: "icon", image: "url(my)" } },
+    { key: "heart", preview: { kind: "icon", image: "url(heart)" } },
   ],
 };
 
@@ -44,14 +48,15 @@ describe("complete", () => {
       { kind: "number", label: "@{… = 0; min: 0, max: 10}", insert: "@{ = 0; min: 0, max: 10}", caret: 2 },
       { kind: "choice", label: '@{… = "a"; options: {a, b}}', insert: '@{ = "a"; options: {a, b}}', caret: 2 },
     ]);
-    expect(labels(at("|", { explicit: true }))?.slice(0, 5)).toEqual([
+    expect(labels(at("|", { explicit: true }))?.slice(0, 6)).toEqual([
       "${…}",
+      "${#icon.…}",
       "@{…}",
       "@{… = true}",
       "@{… = 0; min: 0, max: 10}",
       '@{… = "a"; options: {a, b}}',
     ]);
-    expect(labels(at("|", { explicit: true, allowDeclarations: false }))?.slice(0, 2)).toEqual(["${…}", "quantity"]);
+    expect(labels(at("|", { explicit: true, allowDeclarations: false }))?.slice(0, 3)).toEqual(["${…}", "${#icon.…}", "quantity"]);
     expect(at("mail@|", { typed: "@", allowDeclarations: false })).toBeUndefined();
     expect(at("\\$|", { typed: "$" })).toBeUndefined();
   });
@@ -82,9 +87,23 @@ describe("complete", () => {
     expect(at("${flo|}", { typed: "o" })?.items[0]).toEqual({ kind: "function", label: "floor", detail: "floor(x)", insert: "floor()", caret: 6 });
   });
 
+  it("offers an icon in plain text that reopens the list with the icons", () => {
+    const completion = at("Heal |", { explicit: true });
+    expect(completion?.items[1]).toEqual({ kind: "icon", label: "${#icon.…}", insert: "${#icon.}", caret: 8, reopen: true });
+    expect(labels(at("Heal ${#icon.|}", { explicit: true }))).toEqual(["my_icon", "heart"]);
+  });
+
   it("wraps variables in braces when requested in plain text", () => {
     const completion = at("Price: |", { explicit: true });
-    expect(labels(completion)?.slice(0, 6)).toEqual(["${…}", "@{…}", "@{… = true}", "@{… = 0; min: 0, max: 10}", '@{… = "a"; options: {a, b}}', "quantity"]);
+    expect(labels(completion)?.slice(0, 7)).toEqual([
+      "${…}",
+      "${#icon.…}",
+      "@{…}",
+      "@{… = true}",
+      "@{… = 0; min: 0, max: 10}",
+      '@{… = "a"; options: {a, b}}',
+      "quantity",
+    ]);
     const word = at("Price: unit|", { explicit: true });
     expect(word).toMatchObject({ from: 7, to: 11, items: [{ label: "unit_price", insert: "${unit_price}", caret: 13 }] });
   });
@@ -217,14 +236,27 @@ describe("complete", () => {
   });
 
   it("offers the tabs after # and the resources of a tab after its dot", () => {
-    expect(at("${#|}", { typed: "#" })).toEqual({ from: 3, to: 3, items: [{ kind: "resourceTab", label: "color", insert: "color.", caret: 6, reopen: true }] });
+    expect(at("${#|}", { typed: "#" })).toEqual({
+      from: 3,
+      to: 3,
+      items: [
+        { kind: "resourceTab", label: "color", insert: "color.", caret: 6, reopen: true },
+        { kind: "resourceTab", label: "icon", insert: "icon.", caret: 5, reopen: true },
+      ],
+    });
     expect(at("${#col|}", { typed: "l" })).toMatchObject({ from: 3, to: 6, items: [{ label: "color" }] });
     expect(at("${#color.|}", { typed: "." })).toEqual({
       from: 9,
       to: 9,
       items: [
-        { kind: "reference", label: "red", insert: "red", caret: 3, swatch: "#ef4444" },
-        { kind: "reference", label: "blue", insert: "blue", caret: 4, swatch: "#3b82f6" },
+        { kind: "color", label: "red", insert: "red", caret: 3, preview: { kind: "color", color: "#ef4444" } },
+        { kind: "color", label: "blue", insert: "blue", caret: 4, preview: { kind: "color", color: "#3b82f6" } },
+      ],
+    });
+    expect(at("${#icon.|}", { typed: "." })).toMatchObject({
+      items: [
+        { kind: "icon", label: "my_icon", preview: { kind: "icon", image: "url(my)" } },
+        { kind: "icon", label: "heart" },
       ],
     });
     expect(labels(at("${#color.bl|}", { typed: "l" }))).toEqual(["blue"]);
@@ -243,8 +275,8 @@ describe("complete", () => {
     expect(labels(at("@{hp = 3; style: {color: #color.red, |}}", { typed: " " }))).toEqual(["fontSize", "fontWeight"]);
     expect(at("${hp; style: {color: |}}", { typed: " " })).toMatchObject({
       items: [
-        { kind: "reference", label: "#color.red", insert: "#color.red", swatch: "#ef4444" },
-        { kind: "reference", label: "#color.blue" },
+        { kind: "color", label: "#color.red", insert: "#color.red", preview: { kind: "color", color: "#ef4444" } },
+        { kind: "color", label: "#color.blue" },
       ],
     });
     expect(labels(at("${hp; style: {color: qu|}}", { typed: "u" }))).toEqual(["quantity"]);

@@ -25,6 +25,7 @@ import { moveItem } from "@/model/reorder";
 import { createPage, createSheet, type Page, type PageSize, type Sheet, type SheetValue } from "@/model/sheet";
 import { customColors, isThemeColorKey, sheetColor, themeColors, type SheetColor } from "@/model/sheet-colors";
 import { serializeSheet } from "@/model/sheet-file";
+import type { SheetIcon } from "@/model/sheet-icons";
 import { declaredNames, renameInExpressionField, renameInTemplate, sourceLiteral, type Rename, type Span, type Value } from "@/script";
 
 export const useSheetStore = defineStore("sheet", () => {
@@ -35,6 +36,7 @@ export const useSheetStore = defineStore("sheet", () => {
   const values = computed(() => sheet.value.values);
   const grid = computed(() => gridSize(sheet.value.layout.page, sheet.value.layout.grid));
   const colors = computed(() => sheet.value.resources.colors);
+  const icons = computed(() => sheet.value.resources.icons);
   const elementNames = computed(() => elements.value.filter(isNamedElement).map((element) => element.name));
 
   function findElement(elementId: string) {
@@ -117,6 +119,36 @@ export const useSheetStore = defineStore("sheet", () => {
     const custom = customColors(colors.value);
     moveItem(custom, color, index);
     sheet.value.resources.colors = [...themeColors(colors.value), ...custom];
+  }
+
+  function findIcon(key: string) {
+    return icons.value.find((icon) => icon.key === key);
+  }
+
+  function addIcons(added: readonly SheetIcon[]) {
+    icons.value.push(...added.map(({ key, svg }) => ({ key, svg })));
+  }
+
+  function updateIcon(key: string, next: SheetIcon) {
+    const index = icons.value.findIndex((icon) => icon.key === key);
+    if (index === -1) {
+      return;
+    }
+    icons.value.splice(index, 1, { key: next.key, svg: next.svg });
+    if (next.key !== key) {
+      renameReferences({ kind: "references", tab: "icon", names: new Map([[key, next.key]]) });
+    }
+  }
+
+  function removeIcon(key: string) {
+    sheet.value.resources.icons = icons.value.filter((icon) => icon.key !== key);
+  }
+
+  function moveIcon(key: string, index: number) {
+    const icon = findIcon(key);
+    if (icon !== undefined) {
+      moveItem(icons.value, icon, index);
+    }
   }
 
   function addPage(): Page {
@@ -440,6 +472,7 @@ export const useSheetStore = defineStore("sheet", () => {
     elements,
     values,
     colors,
+    icons,
     grid,
     elementNames,
     findElement,
@@ -458,6 +491,11 @@ export const useSheetStore = defineStore("sheet", () => {
     updateColor,
     removeColor,
     moveColor,
+    findIcon,
+    addIcons,
+    updateIcon,
+    removeIcon,
+    moveIcon,
     addPage,
     renamePage,
     setPageNameVisible,

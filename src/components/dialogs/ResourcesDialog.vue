@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import ColorsTab from "@/components/dialogs/resources/ColorsTab.vue";
+import IconsTab from "@/components/dialogs/resources/IconsTab.vue";
 import PlaceholderTab from "@/components/dialogs/resources/PlaceholderTab.vue";
 import RenameResourceDialog from "@/components/dialogs/resources/RenameResourceDialog.vue";
 import { resourceTabInfo } from "@/components/dialogs/resources/resource-tabs";
@@ -14,11 +15,13 @@ import { useDialogOpen } from "@/composables/use-dialog-open";
 import { RESOURCE_TABS, type ResourceTab } from "@/model/resources";
 import { useColorStore } from "@/stores/color-store";
 import { useDialogStore } from "@/stores/dialog-store";
+import { useIconStore } from "@/stores/icon-store";
 import { useResourceRenameStore } from "@/stores/resource-rename-store";
 
 const { t } = useI18n();
 const dialogs = useDialogStore();
 const colors = useColorStore();
+const icons = useIconStore();
 const renames = useResourceRenameStore();
 
 const open = useDialogOpen("resources");
@@ -36,6 +39,7 @@ watch(
     if (request?.kind !== "resources") {
       highlight.value = undefined;
       colors.cancel();
+      icons.cancel();
       renames.cancel();
       return;
     }
@@ -62,6 +66,7 @@ watch(
     :tabs-label="t('resourcesDialog.tabList')"
   >
     <VariablesTab v-if="tab === 'variables'" :query="query" :highlight="highlight" />
+    <IconsTab v-else-if="tab === 'icons'" :query="query" :highlight="highlight" />
     <ColorsTab v-else-if="tab === 'colors'" :query="query" :highlight="highlight" />
     <PlaceholderTab v-else :icon="resourceTabInfo[tab].icon" />
     <RenameResourceDialog />

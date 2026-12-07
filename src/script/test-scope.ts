@@ -4,6 +4,8 @@ import type { Value } from "@/script/values";
 
 export const TEST_COLORS = ["red", "blue", "primary"];
 
+export const TEST_ICONS = ["heart", "sword"];
+
 export function scopeOf(values: Record<string, Value>, broken: readonly string[] = []): Scope {
   return {
     lookup: (name) => {
@@ -13,6 +15,6 @@ export function scopeOf(values: Record<string, Value>, broken: readonly string[]
       const value = values[name];
       return value === undefined ? undefined : success(value);
     },
-    hasResource: (tab, key) => tab === "color" && TEST_COLORS.includes(key),
+    hasResource: (tab, key) => (tab === "color" ? TEST_COLORS : TEST_ICONS).includes(key),
   };
 }

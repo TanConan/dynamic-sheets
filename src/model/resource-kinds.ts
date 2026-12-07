@@ -1,5 +1,6 @@
 import type { ResourceKind } from "@/model/resources";
 import { colorValue, colorValueSchema, sheetColor, type ColorValue } from "@/model/sheet-colors";
+import { iconContentSchema, type IconContent } from "@/model/sheet-icons";
 
 export const colorKind: ResourceKind = {
   tab: "colors",
@@ -12,4 +13,15 @@ export const colorKind: ResourceKind = {
   renameReferences: (content) => content,
 };
 
-export const RESOURCE_KINDS: readonly ResourceKind[] = [colorKind];
+export const iconKind: ResourceKind = {
+  tab: "icons",
+  referenceTab: "icon",
+  schema: iconContentSchema,
+  resourcesOf: (sheet) => Object.fromEntries(sheet.resources.icons.map((icon) => [icon.key, { svg: icon.svg }])),
+  add: (sheet, key, content) => {
+    sheet.resources.icons.push({ key, svg: (content as IconContent).svg });
+  },
+  renameReferences: (content) => content,
+};
+
+export const RESOURCE_KINDS: readonly ResourceKind[] = [iconKind, colorKind];

@@ -7,8 +7,10 @@ import { rangeForOffsets } from "@/components/sheet/text-range";
 import type { CompletionListItem } from "@/components/ui/CompletionList.vue";
 import type { FloatingAnchor } from "@/components/ui/FloatingListbox.vue";
 import { useRenderedColor } from "@/composables/use-rendered-color";
+import { BUILT_IN_ICONS } from "@/model/built-in-icons";
 import { complete, type Completion, type CompletionKind, type CompletionMode, type CompletionResources, type CompletionVariable } from "@/script/completion";
 import { formatValue, type StylePlace } from "@/script";
+import { useIconStore } from "@/stores/icon-store";
 import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import IconBraces from "~icons/lucide/braces";
@@ -18,6 +20,7 @@ import IconHash from "~icons/lucide/hash";
 import IconList from "~icons/lucide/list";
 import IconPaintbrush from "~icons/lucide/paintbrush";
 import IconPalette from "~icons/lucide/palette";
+import IconShapes from "~icons/lucide/shapes";
 import IconSlidersHorizontal from "~icons/lucide/sliders-horizontal";
 import IconSquareFunction from "~icons/lucide/square-function";
 import IconToggleLeft from "~icons/lucide/toggle-left";
@@ -54,7 +57,8 @@ const kindIcons: Record<CompletionKind, Component> = {
   styleProperty: IconPaintbrush,
   styleValue: IconPaintbrush,
   resourceTab: IconHash,
-  reference: IconPalette,
+  color: IconPalette,
+  icon: IconShapes,
   display: IconLayoutTemplate,
   variable: IconVariable,
   function: IconSquareFunction,
@@ -123,6 +127,7 @@ export function useTemplateCompletion(target: () => CompletionTarget | undefined
   const { t } = useI18n();
   const script = useScriptStore();
   const sheetStore = useSheetStore();
+  const icons = useIconStore();
   const { renderedColor } = useRenderedColor();
   const listId = useId();
 
@@ -149,7 +154,8 @@ export function useTemplateCompletion(target: () => CompletionTarget | undefined
   );
 
   const resources = computed((): CompletionResources => ({
-    color: sheetStore.colors.map((color) => ({ key: color.key, swatch: renderedColor(color) })),
+    color: sheetStore.colors.map((color) => ({ key: color.key, preview: { kind: "color", color: renderedColor(color) } })),
+    icon: [...sheetStore.icons, ...BUILT_IN_ICONS].map((icon) => ({ key: icon.key, preview: { kind: "icon", image: icons.imageOf(icon.key) ?? "none" } })),
   }));
 
   const items = computed((): CompletionListItem[] =>
@@ -159,7 +165,7 @@ export function useTemplateCompletion(target: () => CompletionTarget | undefined
       detail: item.detail,
       description: t(`completion.kinds.${item.kind}`),
       icon: kindIcons[item.kind],
-      swatch: item.swatch,
+      preview: item.preview,
     })),
   );
 

@@ -134,4 +134,15 @@ describe("resource rename store", () => {
 
     expect(sheet.findElement(text.id)).toMatchObject({ content: "${#color.red} ${#color.blue}", style: "{color: #color.red}" });
   });
+
+  it("renames the references of an unknown icon, also to a built-in icon", () => {
+    const { sheet, renames, add } = setup();
+    const text = add("text", { content: "${#icon.hart} ${#icon.sword}", y: 0 });
+
+    renames.start("icons", "hart");
+    renames.name = "heart";
+    renames.confirm();
+
+    expect(sheet.findElement(text.id)).toMatchObject({ content: "${#icon.heart} ${#icon.sword}" });
+  });
 });

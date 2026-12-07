@@ -22,7 +22,7 @@ export type CompletionKind =
   | "styleProperty"
   | "styleValue"
   | "resourceTab"
-  | "reference"
+  | ReferenceTab
   | "display"
   | "variable"
   | "function"
@@ -37,14 +37,16 @@ export interface CompletionVariable {
   value?: Value;
 }
 
+export type CompletionPreview = { kind: "color"; color: string } | { kind: "icon"; image: string };
+
 export interface CompletionResource {
   key: string;
-  swatch?: string;
+  preview?: CompletionPreview;
 }
 
 export type CompletionResources = Readonly<Record<ReferenceTab, readonly CompletionResource[]>>;
 
-const NO_RESOURCES: CompletionResources = { color: [] };
+const NO_RESOURCES: CompletionResources = { color: [], icon: [] };
 
 export interface CompletionRequest {
   source: string;
@@ -63,7 +65,7 @@ export interface CompletionItem {
   insert: string;
   caret: number;
   reopen?: boolean;
-  swatch?: string;
+  preview?: CompletionPreview;
 }
 
 export interface Completion {
@@ -145,6 +147,8 @@ const CONTROL_TEMPLATES: readonly CompletionItem[] = [
   { kind: "choice", label: '@{… = "a"; options: {a, b}}', insert: '@{ = "a"; options: {a, b}}', caret: 2 },
 ];
 
+const ICON_ITEM: CompletionItem = { kind: "icon", label: "${#icon.…}", insert: "${#icon.}", caret: "${#icon.".length, reopen: true };
+
 export function complete(
   request: CompletionRequest,
   variables: readonly CompletionVariable[],
@@ -173,7 +177,7 @@ function completeText(request: CompletionRequest, variables: readonly Completion
   }
 
   const prefix = IDENTIFIER_BEFORE.exec(source.slice(0, caret))?.[0] ?? "";
-  const brackets = prefix === "" ? [bracketItem("$"), ...(allowDeclarations ? [bracketItem("@"), ...CONTROL_TEMPLATES] : [])] : [];
+  const brackets = prefix === "" ? [bracketItem("$"), ICON_ITEM, ...(allowDeclarations ? [bracketItem("@"), ...CONTROL_TEMPLATES] : [])] : [];
   const wrapped = variables.map((variable): CompletionItem => {
     const insert = `\${${variable.name}}`;
     return { kind: "variable", label: variable.name, detail: variable.detail, insert, caret: insert.length };
@@ -233,7 +237,7 @@ function styleList(start: number, place: StylePlace, context: Context): EntryLis
     names: () => stylePropertyNames(place),
     valueContext: (name) => {
       if (name === "color") {
-        return { keys: { kind: "reference", keys: [], before: OPTION_VALUE_BEFORE, outsideString: true, items: referenceItems("color", context, true) } };
+        return { keys: { kind: "color", keys: [], before: OPTION_VALUE_BEFORE, outsideString: true, items: referenceItems("color", context, true) } };
       }
       const values = name === undefined ? undefined : STYLE_VALUES[name];
       return values === undefined ? {} : { keys: { kind: "styleValue", keys: values, before: OPTION_VALUE_BEFORE, outsideString: true } };
@@ -387,7 +391,7 @@ function completeReference(request: CompletionRequest, content: string, context:
 function referenceItems(tab: ReferenceTab, context: Context, withTab: boolean): CompletionItem[] {
   return context.resources[tab].map((resource): CompletionItem => {
     const insert = withTab ? referenceLiteral({ tab, key: resource.key }) : resource.key;
-    return { kind: "reference", label: insert, insert, caret: insert.length, ...(resource.swatch === undefined ? {} : { swatch: resource.swatch }) };
+    return { kind: tab, label: insert, insert, caret: insert.length, ...(resource.preview === undefined ? {} : { preview: resource.preview }) };
   });
 }
 

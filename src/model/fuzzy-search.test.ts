@@ -25,6 +25,26 @@ describe("fuzzy search", () => {
     expect(names("hp")).toContain("bar_hp");
   });
 
+  it("also finds items by the start of a tag, an exact tag first", () => {
+    const icons = [
+      { key: "chevron_up", tags: ["up"] },
+      { key: "question", tags: ["help", "unknown"] },
+      { key: "heart", tags: ["health", "life", "hp"] },
+      { key: "sword", tags: ["weapon", "attack"] },
+    ];
+    const search = (query: string) =>
+      fuzzySearch(
+        icons,
+        query,
+        (icon) => icon.key,
+        (icon) => icon.tags,
+      );
+    expect(search("hp").map((match) => match.item.key)).toEqual(["heart", "chevron_up"]);
+    expect(search("hp")[0]?.highlights).toEqual([]);
+    expect(search("weap").map((match) => match.item.key)).toEqual(["sword"]);
+    expect(search("swo")[0]?.highlights).toEqual([{ start: 0, end: 3 }]);
+  });
+
   it("ignores case", () => {
     expect(names("GOLD")).toEqual(["gold"]);
   });
