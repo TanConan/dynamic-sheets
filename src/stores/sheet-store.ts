@@ -24,8 +24,8 @@ import { i18n } from "@/i18n";
 import { moveItem } from "@/model/reorder";
 import { createPage, createSheet, type Page, type PageSize, type Sheet, type SheetValue } from "@/model/sheet";
 import { customColors, isThemeColorKey, sheetColor, themeColors, type SheetColor } from "@/model/sheet-colors";
-import { serializeSheet } from "@/model/sheet-file";
 import type { SheetIcon } from "@/model/sheet-icons";
+import type { SheetImage } from "@/model/sheet-images";
 import { declaredNames, renameInExpressionField, renameInTemplate, sourceLiteral, type Rename, type Span, type Value } from "@/script";
 
 export const useSheetStore = defineStore("sheet", () => {
@@ -37,6 +37,7 @@ export const useSheetStore = defineStore("sheet", () => {
   const grid = computed(() => gridSize(sheet.value.layout.page, sheet.value.layout.grid));
   const colors = computed(() => sheet.value.resources.colors);
   const icons = computed(() => sheet.value.resources.icons);
+  const images = computed(() => sheet.value.resources.images);
   const elementNames = computed(() => elements.value.filter(isNamedElement).map((element) => element.name));
 
   function findElement(elementId: string) {
@@ -57,10 +58,6 @@ export const useSheetStore = defineStore("sheet", () => {
 
   function reset() {
     sheet.value = createSheet(defaultPageName(1));
-  }
-
-  function serialize() {
-    return serializeSheet(sheet.value);
   }
 
   function snapshot() {
@@ -126,7 +123,7 @@ export const useSheetStore = defineStore("sheet", () => {
   }
 
   function addIcons(added: readonly SheetIcon[]) {
-    icons.value.push(...added.map(({ key, svg }) => ({ key, svg })));
+    icons.value.push(...added.map(({ key, file }) => ({ key, file })));
   }
 
   function updateIcon(key: string, next: SheetIcon) {
@@ -134,7 +131,7 @@ export const useSheetStore = defineStore("sheet", () => {
     if (index === -1) {
       return;
     }
-    icons.value.splice(index, 1, { key: next.key, svg: next.svg });
+    icons.value.splice(index, 1, { key: next.key, file: next.file });
     if (next.key !== key) {
       renameReferences({ kind: "references", tab: "icon", names: new Map([[key, next.key]]) });
     }
@@ -148,6 +145,36 @@ export const useSheetStore = defineStore("sheet", () => {
     const icon = findIcon(key);
     if (icon !== undefined) {
       moveItem(icons.value, icon, index);
+    }
+  }
+
+  function findImage(key: string) {
+    return images.value.find((image) => image.key === key);
+  }
+
+  function addImages(added: readonly SheetImage[]) {
+    images.value.push(...added.map(({ key, source, description }) => ({ key, source: { ...source }, description })));
+  }
+
+  function updateImage(key: string, next: SheetImage) {
+    const index = images.value.findIndex((image) => image.key === key);
+    if (index === -1) {
+      return;
+    }
+    images.value.splice(index, 1, { key: next.key, source: { ...next.source }, description: next.description });
+    if (next.key !== key) {
+      renameReferences({ kind: "references", tab: "image", names: new Map([[key, next.key]]) });
+    }
+  }
+
+  function removeImage(key: string) {
+    sheet.value.resources.images = images.value.filter((image) => image.key !== key);
+  }
+
+  function moveImage(key: string, index: number) {
+    const image = findImage(key);
+    if (image !== undefined) {
+      moveItem(images.value, image, index);
     }
   }
 
@@ -473,6 +500,7 @@ export const useSheetStore = defineStore("sheet", () => {
     values,
     colors,
     icons,
+    images,
     grid,
     elementNames,
     findElement,
@@ -480,7 +508,6 @@ export const useSheetStore = defineStore("sheet", () => {
     findPageOfElement,
     load,
     reset,
-    serialize,
     snapshot,
     restore,
     rename,
@@ -492,6 +519,11 @@ export const useSheetStore = defineStore("sheet", () => {
     removeColor,
     moveColor,
     findIcon,
+    findImage,
+    addImages,
+    updateImage,
+    removeImage,
+    moveImage,
     addIcons,
     updateIcon,
     removeIcon,
@@ -542,6 +574,9 @@ function renameInLayout(element: SheetElement, rename: Rename) {
       for (const option of element.options) {
         option.label = renameInTemplate(option.label, { allowDeclarations: false }, rename);
       }
+      break;
+    case "image":
+      element.source = renameInExpressionField(element.source, rename);
       break;
     case "textarea":
     case "checkbox":

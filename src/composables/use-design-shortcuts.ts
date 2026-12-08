@@ -4,11 +4,20 @@ import { ignoresEditorShortcuts } from "@/components/ui/interactive";
 import { hasCommandModifier } from "@/components/ui/shortcut-keys";
 import { useElementClipboard } from "@/composables/use-element-clipboard";
 import type { Position } from "@/model/layout";
+import { insertSourcesOf } from "@/model/sheet-images";
 import { useDesignStore } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
 import { useEditorStore } from "@/stores/editor-store";
 
 const LARGE_STEP = 5;
+
+function carriesFiles(event: DragEvent) {
+  return event.dataTransfer?.types.includes("Files") ?? false;
+}
+
+function carriesLink(event: DragEvent) {
+  return event.dataTransfer?.types.includes("text/uri-list") ?? false;
+}
 
 export function useDesignShortcuts() {
   const editor = useEditorStore();
@@ -26,6 +35,10 @@ export function useDesignShortcuts() {
       ArrowDown: { x: 0, y: step },
     };
     return deltas[event.key];
+  }
+
+  function isDropOnPage(event: DragEvent) {
+    return isActiveFor(event) && clipboard.targetAt({ x: event.clientX, y: event.clientY }) !== undefined;
   }
 
   function isActiveFor(event: Event) {
@@ -51,12 +64,35 @@ export function useDesignShortcuts() {
 
   useEventListener(document, "paste", (event: ClipboardEvent) => {
     const text = event.clipboardData?.getData("text/plain");
-    if (!isActiveFor(event) || design.gesture !== null || text === undefined) {
+    const sources = insertSourcesOf(event.clipboardData);
+    if (!isActiveFor(event) || design.gesture !== null) {
       return;
     }
     const target = mouse === undefined ? undefined : clipboard.targetAt(mouse);
-    if (clipboard.pasteText(text, target)) {
+    if (sources.length > 0) {
       event.preventDefault();
+      clipboard.pasteImages(sources, target);
+    } else if (text !== undefined && clipboard.pasteText(text, target)) {
+      event.preventDefault();
+    }
+  });
+
+  useEventListener(document, "dragover", (event: DragEvent) => {
+    if (carriesFiles(event) || (carriesLink(event) && isDropOnPage(event))) {
+      event.preventDefault();
+    }
+  });
+
+  useEventListener(document, "drop", (event: DragEvent) => {
+    if (event.defaultPrevented || !(carriesFiles(event) || isDropOnPage(event))) {
+      return;
+    }
+    const sources = insertSourcesOf(event.dataTransfer);
+    const target = clipboard.targetAt({ x: event.clientX, y: event.clientY });
+    const active = isActiveFor(event) && design.gesture === null;
+    event.preventDefault();
+    if (active && target !== undefined) {
+      clipboard.pasteImages(sources, target);
     }
   });
 

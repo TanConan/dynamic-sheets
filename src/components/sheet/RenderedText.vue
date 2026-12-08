@@ -4,6 +4,7 @@ import { computed } from "vue";
 import PresentedValue from "@/components/sheet/PresentedValue.vue";
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
 import { stringParts, type InlineControl, type RenderedPart, type Span, type StringPart, type Value, type ValueStyle } from "@/script";
+import type { ImageSize } from "@/script/image-size";
 
 const props = defineProps<{
   parts: readonly RenderedPart[];
@@ -13,7 +14,15 @@ const props = defineProps<{
 
 type Segment = { start: number } & (
   | { kind: "text" | "code" | "error"; text: string; title?: string }
-  | { kind: "value"; content: readonly StringPart[]; control?: InlineControl; style?: ValueStyle; tag?: true; tooltip?: readonly StringPart[] }
+  | {
+      kind: "value";
+      content: readonly StringPart[];
+      control?: InlineControl;
+      style?: ValueStyle;
+      tag?: true;
+      tooltip?: readonly StringPart[];
+      imageSize?: ImageSize;
+    }
 );
 
 const emit = defineEmits<{
@@ -43,6 +52,7 @@ const segments = computed(() =>
           style: part.style,
           tag: part.tag,
           tooltip: part.tooltip === undefined ? undefined : stringParts(part.tooltip),
+          imageSize: part.imageSize,
         };
       case "error":
         return { start, kind: "error", text: props.raw ? source : "?", title: errorMessage(part.error) };
@@ -62,6 +72,7 @@ const segments = computed(() =>
         :control="segment.control"
         :tag="segment.tag"
         :tooltip="segment.tooltip"
+        :image-size="segment.imageSize"
         @control-change="(span, value) => emit('controlChange', span, value)"
         @control-preview="(span, value) => emit('controlPreview', span, value)"
         @control-cancel="emit('controlCancel')"

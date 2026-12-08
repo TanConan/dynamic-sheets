@@ -21,13 +21,18 @@ describe("element clipboard format", () => {
 
   it("accepts elements without values", () => {
     const elements = [createElement("checkbox", { x: 0, y: 0 })];
-    expect(parseElements(JSON.stringify({ format: "dynamic-sheet-elements", version: 1, elements }))).toEqual({ elements, values: {}, resources: {} });
+    expect(parseElements(JSON.stringify({ format: "dynamic-sheet-elements", version: 1, elements }))).toEqual({
+      elements,
+      values: {},
+      resources: {},
+      files: {},
+    });
   });
 
   it("ignores text that is not a list of elements", () => {
     expect(parseElements("hello")).toBeUndefined();
     expect(parseElements('{"format":"dynamic-sheet"}')).toBeUndefined();
-    expect(parseElements(serializeElements({ elements: [], values: {}, resources: {} }))).toBeUndefined();
+    expect(parseElements(serializeElements({ elements: [], values: {}, resources: {}, files: {} }))).toBeUndefined();
     expect(parseElements(JSON.stringify({ format: "dynamic-sheet-elements", version: 1, elements: [{ type: "unknown" }] }))).toBeUndefined();
   });
 });

@@ -1,10 +1,11 @@
 import { builtins } from "@/script/builtins";
 import { controlKindOf, declarationChoiceKeys } from "@/script/controls";
+import { IMAGE_FITS } from "@/script/image-size";
 import { optionNames, SUBJECT_DISPLAYS, type OptionSubject } from "@/script/options";
 import { isValidIdentifier } from "@/script/identifiers";
 import { FONT_STYLES, FONT_WEIGHTS, isStylePropertyName, STYLE_PROPERTIES, stylePropertyNames, TEXT_ALIGNS, type StylePlace } from "@/script/style";
 import { parseTemplate, tagAt } from "@/script/template";
-import { isMapValue, isReferenceTab, REFERENCE_TABS, referenceLiteral, type ReferenceTab, type Value } from "@/script/values";
+import { isMapValue, isReferenceTab, REFERENCE_TABS, referenceLiteral, typeOf, type ReferenceTab, type Value, type ValueType } from "@/script/values";
 
 export type CompletionMode = "template" | "expression";
 
@@ -24,6 +25,7 @@ export type CompletionKind =
   | "resourceTab"
   | ReferenceTab
   | "display"
+  | "fit"
   | "variable"
   | "function"
   | "boolean"
@@ -37,7 +39,7 @@ export interface CompletionVariable {
   value?: Value;
 }
 
-export type CompletionPreview = { kind: "color"; color: string } | { kind: "icon"; image: string };
+export type CompletionPreview = { kind: "color"; color: string } | { kind: "icon"; image: string } | { kind: "image"; url: string };
 
 export interface CompletionResource {
   key: string;
@@ -46,7 +48,7 @@ export interface CompletionResource {
 
 export type CompletionResources = Readonly<Record<ReferenceTab, readonly CompletionResource[]>>;
 
-const NO_RESOURCES: CompletionResources = { color: [], icon: [] };
+const NO_RESOURCES: CompletionResources = { color: [], icon: [], image: [] };
 
 export interface CompletionRequest {
   source: string;
@@ -106,6 +108,7 @@ const IDENTIFIER_CHAR = /^[A-Za-z0-9_]$/;
 const COMPARISON_BEFORE = /([A-Za-z_][A-Za-z0-9_]*)\s*[!=]=\s*$/;
 const DECLARED_VALUE_BEFORE = /^\s*[A-Za-z_][A-Za-z0-9_]*\s*=\s*$/;
 const OPTION_VALUE_BEFORE = /^\s*$/;
+const IMAGE_REFERENCE = /^#image\.[A-Za-z0-9_]+$/;
 const ACCESS_PATH_BEFORE = /([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\.([A-Za-z_][A-Za-z0-9_]*)?$/;
 const FIXED_VALUE_AT_END = /=\s*(-?\d+(?:\.\d+)?|true|false|"(?:[^"\\]|\\.)*")\s*$/;
 const FIXED_NUMBER_AT_END = /=\s*-?\d+(?:\.\d+)?\s*$/;
@@ -193,7 +196,11 @@ function completeInterpolation(request: CompletionRequest, contentStart: number,
   const semicolon = topLevelIndexOf(request.source.slice(contentStart, request.caret), ";");
   return semicolon === undefined
     ? completeExpression(request, contentStart, context, { stylePlace })
-    : completeEntries(request, context, optionList(contentStart + semicolon + 1, "value", context));
+    : completeEntries(
+        request,
+        context,
+        optionList(contentStart + semicolon + 1, "value", context, expressionType(request.source.slice(contentStart, contentStart + semicolon), context)),
+      );
 }
 
 function completeDeclaration(request: CompletionRequest, contentStart: number, context: Context): Completion | undefined {
@@ -202,8 +209,10 @@ function completeDeclaration(request: CompletionRequest, contentStart: number, c
   const semicolon = topLevelIndexOf(content, ";");
 
   if (semicolon !== undefined) {
-    const subject = fixedControlKind(content.slice(0, semicolon)) ?? "value";
-    return completeEntries(request, context, optionList(contentStart + semicolon + 1, subject, context));
+    const declarationStart = content.slice(0, semicolon);
+    const subject = fixedControlKind(declarationStart) ?? "value";
+    const valueType = expressionType(declarationStart.slice(declarationStart.indexOf("=") + 1), context);
+    return completeEntries(request, context, optionList(contentStart + semicolon + 1, subject, context, valueType));
   }
   if (!hasAssignment(content)) {
     return undefined;
@@ -217,7 +226,16 @@ function completeDeclaration(request: CompletionRequest, contentStart: number, c
   });
 }
 
-function optionList(start: number, subject: OptionSubject, context: Context): EntryList {
+function expressionType(expression: string, context: Context): ValueType | undefined {
+  const trimmed = expression.trim();
+  if (IMAGE_REFERENCE.test(trimmed)) {
+    return "image";
+  }
+  const value = context.variables.find((variable) => variable.name === trimmed)?.value;
+  return value === undefined ? undefined : typeOf(value);
+}
+
+function optionList(start: number, subject: OptionSubject, context: Context, valueType?: ValueType): EntryList {
   const optionMaps = context.variables.filter((variable) => variable.value !== undefined && isMapValue(variable.value));
   return {
     start,
@@ -231,11 +249,14 @@ function optionList(start: number, subject: OptionSubject, context: Context): En
     })),
     names: (previous) => {
       const display = previous.map((entry) => DISPLAY_ENTRY.exec(entry)?.[1]).find((value) => value !== undefined);
-      return optionNames(subject, display);
+      return optionNames(subject, display, valueType);
     },
     valueContext: (name) => {
       if (name === "display") {
         return { keys: { kind: "display", keys: SUBJECT_DISPLAYS[subject], before: OPTION_VALUE_BEFORE, outsideString: true } };
+      }
+      if (name === "fit") {
+        return { keys: { kind: "fit", keys: IMAGE_FITS, before: OPTION_VALUE_BEFORE, outsideString: true } };
       }
       return name === "style" ? { stylePlace: "value" } : {};
     },

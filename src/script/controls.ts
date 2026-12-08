@@ -15,9 +15,10 @@ import {
   writtenOptionSet,
   type OptionSet,
 } from "@/script/option-set";
-import { writtenOptionsError, type InlineControlKind, type OptionCheckSpans, type OptionSubject } from "@/script/options";
+import { DEFAULT_IMAGE_FIT, IMAGE_FITS, isImageFit, type ImageFit, type ImageSize } from "@/script/image-size";
+import { typeBoundOption, writtenOptionsError, type InlineControlKind, type OptionCheckSpans, type OptionSubject } from "@/script/options";
 import type { ValueStyle } from "@/script/style";
-import { isMapValue, typeOf, type Value } from "@/script/values";
+import { isImageReference, isMapValue, sourceLiteral, typeOf, type Value } from "@/script/values";
 
 export type { InlineControlKind } from "@/script/options";
 
@@ -55,6 +56,7 @@ export interface ValuePresentation {
   style?: ValueStyle;
   tag?: true;
   tooltip?: Value;
+  imageSize?: ImageSize;
   errors: ScriptError[];
 }
 
@@ -149,7 +151,7 @@ function declarationCheckSpans({ expression }: Declaration): OptionCheckSpans {
 
 function presentValue(presented: Presented, scope: Scope): ValuePresentation {
   const style = styleOf(presented.options, scope);
-  const control = readOnlyControl(presented, scope);
+  const control = isImageReference(presented.value) ? imagePresentation(presented, scope) : readOnlyControl(presented, scope);
   return { ...control, ...style, errors: [...control.errors, ...style.errors] };
 }
 
@@ -175,9 +177,62 @@ function controlOf(kind: InlineControlKind, presented: Presented, fixed: { value
   return { errors: [] };
 }
 
+function imagePresentation({ value, options }: Presented, scope: Scope): ValuePresentation {
+  const display = displayIn(options);
+  if (display !== undefined) {
+    return { errors: [displayNotForType(display, value, optionSpanOf(options, "display"))] };
+  }
+  const width = imageLength(options, "width", scope);
+  const height = imageLength(options, "height", scope);
+  const fit = imageFit(options, scope);
+  const errors = [width, height, fit].flatMap((result) => (result.ok ? [] : [result.error]));
+  if (!width.ok || !height.ok || !fit.ok) {
+    return { errors };
+  }
+  if (width.value === undefined && height.value === undefined && !options.options.has("fit")) {
+    return { errors: [] };
+  }
+  const imageSize: ImageSize = {
+    ...(width.value === undefined ? {} : { width: width.value }),
+    ...(height.value === undefined ? {} : { height: height.value }),
+    fit: fit.value,
+  };
+  return { imageSize, errors: [] };
+}
+
+function imageLength(options: OptionSet, name: string, scope: Scope): Result<number | undefined> {
+  const option = options.options.get(name);
+  if (option === undefined) {
+    return success(undefined);
+  }
+  const length = typedOption(options, name, "number", 0, scope);
+  if (!length.ok) {
+    return length;
+  }
+  return length.value > 0 ? length : failure(scriptError("sizeNotPositive", { name }, optionValueSpan(option)));
+}
+
+function imageFit(options: OptionSet, scope: Scope): Result<ImageFit> {
+  const option = options.options.get("fit");
+  const result = option === undefined ? undefined : evaluateOption(option, scope);
+  if (option === undefined || result === undefined) {
+    return success(DEFAULT_IMAGE_FIT);
+  }
+  if (!result.ok) {
+    return result;
+  }
+  return isImageFit(result.value)
+    ? success(result.value)
+    : failure(scriptError("invalidFit", { fits: IMAGE_FITS.map((fit) => sourceLiteral(fit)).join(", ") }, optionValueSpan(option)));
+}
+
 function readOnlyControl({ name, value, options }: Presented, scope: Scope): ValuePresentation {
   const display = displayIn(options);
   const displaySpan = optionSpanOf(options, "display");
+  const typeBound = typeBoundOption(options.options.keys(), display, typeOf(value));
+  if (typeBound !== undefined) {
+    return { errors: [scriptError("optionNotForType", { name: typeBound, type: typeOf(value) }, optionSpanOf(options, typeBound))] };
+  }
   if (typeof value === "boolean") {
     if (display !== undefined && !isDisplayOf("checkbox", display)) {
       return { errors: [displayNotForType(display, value, displaySpan)] };
@@ -266,7 +321,7 @@ function numberControl(name: string, value: number, valueSpan: Span | undefined,
 }
 
 function positiveWidth(width: Result<number>, span: Span | undefined): Result<number> {
-  return !width.ok || width.value > 0 ? width : failure(scriptError("widthNotPositive", {}, span));
+  return !width.ok || width.value > 0 ? width : failure(scriptError("sizeNotPositive", { name: "width" }, span));
 }
 
 function typedOption<Type extends "number" | "boolean">(

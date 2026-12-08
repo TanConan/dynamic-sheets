@@ -7,7 +7,7 @@ import { createPage, createSheet, type Sheet } from "@/model/sheet";
 import type { SheetColor } from "@/model/sheet-colors";
 
 function sheetWith(colors: SheetColor[]): Sheet {
-  return { ...createSheet("Page 1"), resources: { colors, icons: [] } };
+  return { ...createSheet("Page 1"), resources: { colors, icons: [], images: [] } };
 }
 
 const red = { key: "red", light: "#ff0000" };
@@ -49,9 +49,9 @@ describe("sheet changes", () => {
   });
 
   it("finds the changes of custom icons", () => {
-    const shield = { key: "shield_2", svg: "<svg></svg>" };
-    const before = { ...sheetWith([]), resources: { colors: [], icons: [shield] } };
-    const replaced = { ...before, resources: { colors: [], icons: [{ ...shield, svg: '<svg viewBox="0 0 1 1"></svg>' }] } };
+    const shield = { key: "shield_2", file: "a".repeat(64) };
+    const before = { ...sheetWith([]), resources: { colors: [], icons: [shield], images: [] } };
+    const replaced = { ...before, resources: { colors: [], icons: [{ ...shield, file: "b".repeat(64) }], images: [] } };
     expect(resourceChanges(before, replaced, {}, [iconKind])).toEqual([{ subject: "icons", key: "shield_2", effect: "changed" }]);
     expect(resourceChanges(before, sheetWith([]), {}, [iconKind])).toEqual([{ subject: "icons", key: "shield_2", effect: "removed" }]);
   });

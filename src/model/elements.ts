@@ -3,6 +3,7 @@ import { z } from "zod";
 import { uniqueName } from "@/model/names";
 import type { ThemeColorKey } from "@/model/sheet-colors";
 import { DEFAULT_DISPLAYS, DISPLAYS, type DisplayKind } from "@/script/displays";
+import { DEFAULT_IMAGE_FIT, IMAGE_FITS } from "@/script/image-size";
 import { NO_SEGMENTS } from "@/script/number-range";
 import { withMapEntry } from "@/script/map-literal";
 import type { FontStyle, FontWeight, TextAlign } from "@/script/style";
@@ -72,6 +73,12 @@ export const choiceElementSchema = baseElementSchema.extend({
   orientation: orientationSchema,
 });
 
+export const imageElementSchema = baseElementSchema.extend({
+  type: z.literal("image"),
+  source: z.string(),
+  fit: z.enum(IMAGE_FITS),
+});
+
 export const elementSchema = z.discriminatedUnion("type", [
   textElementSchema,
   labelElementSchema,
@@ -79,6 +86,7 @@ export const elementSchema = z.discriminatedUnion("type", [
   numberElementSchema,
   checkboxElementSchema,
   choiceElementSchema,
+  imageElementSchema,
 ]);
 
 export type Option = z.infer<typeof optionSchema>;
@@ -93,9 +101,9 @@ export type OrientedElement = ElementOfType<"choice" | "number">;
 export type DisplayElement = Extract<SheetElement, { type: DisplayKind }>;
 export type OptionKeyProblem = "required" | "duplicate";
 export type InputElement = ElementOfType<"number" | "checkbox" | "choice">;
-export type ElementField = "name" | "content" | "min" | "max" | "step" | "segments" | "style" | `option:${string}`;
+export type ElementField = "name" | "content" | "min" | "max" | "step" | "segments" | "style" | "source" | `option:${string}`;
 
-export const ELEMENT_DIALOG_TABS = ["content", "variable", "options", "style", "layout"] as const;
+export const ELEMENT_DIALOG_TABS = ["content", "variable", "options", "image", "style", "layout"] as const;
 
 export type ElementDialogTab = (typeof ELEMENT_DIALOG_TABS)[number];
 
@@ -106,10 +114,10 @@ export interface ElementStyleDefaults {
   textAlign: TextAlign;
 }
 
-export const elementTypes = ["text", "label", "textarea", "number", "checkbox", "choice"] as const satisfies readonly ElementType[];
+export const elementTypes = ["text", "label", "image", "textarea", "number", "checkbox", "choice"] as const satisfies readonly ElementType[];
 
 export const elementTypeGroups = [
-  { kind: "static", types: ["text", "label"] },
+  { kind: "static", types: ["text", "label", "image"] },
   { kind: "fillable", types: ["textarea", "number", "checkbox", "choice"] },
 ] as const satisfies readonly { kind: string; types: readonly ElementType[] }[];
 
@@ -120,6 +128,7 @@ export const defaultElementSizes: Record<ElementType, { w: number; h: number }> 
   number: { w: 3, h: 2 },
   checkbox: { w: 1, h: 1 },
   choice: { w: 8, h: 2 },
+  image: { w: 10, h: 10 },
 };
 
 const defaultNameBases: Partial<Record<ElementType, string>> = {
@@ -158,6 +167,9 @@ export function optionKeyProblem(options: readonly Option[], optionId: string, k
 }
 
 export function elementDialogTabs(type: ElementType): ElementDialogTab[] {
+  if (type === "image") {
+    return ["image", "layout"];
+  }
   const own: ElementDialogTab[] = type === "text" || type === "label" ? ["content"] : type === "choice" ? ["variable", "options"] : ["variable"];
   return [...own, "style", "layout"];
 }
@@ -165,6 +177,9 @@ export function elementDialogTabs(type: ElementType): ElementDialogTab[] {
 export function elementDialogTabOf(field: ElementField): ElementDialogTab {
   if (field === "content" || field === "style") {
     return field;
+  }
+  if (field === "source") {
+    return "image";
   }
   return field.startsWith("option:") ? "options" : "variable";
 }
@@ -236,6 +251,7 @@ export function createElement<Type extends ElementType>(
     }),
     checkbox: () => ({ ...base, type: "checkbox", name, display: DEFAULT_DISPLAYS.checkbox }),
     choice: () => ({ ...base, type: "choice", name, options: [], display: DEFAULT_DISPLAYS.choice, orientation: "vertical" }),
+    image: () => ({ ...base, type: "image", source: "", fit: DEFAULT_IMAGE_FIT }),
   };
 
   return elements[type]() as ElementOfType<Type>;

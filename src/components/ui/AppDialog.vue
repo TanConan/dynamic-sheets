@@ -299,8 +299,9 @@ onMounted(() => syncOpenState(open.value));
   }
 }
 
-// Below the resize handle, the header needs no padding of its own at the top.
-.app-dialog--resizable .app-dialog__header {
+// Below the resize handle, the header needs no padding of its own at the top. Only its own header: a dialog nested
+// in a resizable one (e.g. Edit image in the Resources dialog) keeps its padding.
+.app-dialog--resizable > .app-dialog__header {
   padding-block-start: 0;
 }
 

@@ -10,16 +10,21 @@ import {
   iconKeys,
   iconMaskImage,
   iconSvg,
+  maskImageOfUrl,
   MAX_ICON_BYTES,
+  svgBlob,
   type IconFileProblem,
   type SheetIcon,
 } from "@/model/sheet-icons";
 import { pickFileWithInput } from "@/persistence/disk-files";
 import { referenceTarget } from "@/script";
+import { useFileStore } from "@/stores/file-store";
 import { useHistoryStore } from "@/stores/history-store";
 import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import { useToastStore } from "@/stores/toast-store";
+
+const MISSING_FILE_ICON = "warning";
 
 const BUILT_IN_IMAGES: ReadonlyMap<string, string> = new Map(BUILT_IN_ICONS.map((icon) => [icon.key, iconMaskImage(icon.svg)]));
 
@@ -28,71 +33,86 @@ export const useIconStore = defineStore("icon", () => {
   const history = useHistoryStore();
   const script = useScriptStore();
   const toasts = useToastStore();
+  const files = useFileStore();
 
   const isEditing = ref(false);
   const editedKey = ref<string | null>(null);
   const key = ref("");
-  const svg = ref("");
+  const file = ref("");
   const confirmingRemoval = ref(false);
 
-  const customImages = computed(() => new Map(sheetStore.icons.map((icon) => [icon.key, iconMaskImage(icon.svg)])));
+  const customFiles = computed(() => new Map(sheetStore.icons.map((icon) => [icon.key, icon.file])));
   const isAdding = computed(() => editedKey.value === null);
   const editedUses = computed(() => (editedKey.value === null ? [] : usesOf(editedKey.value)));
   const problem = computed(() => (isEditing.value ? iconKeyProblem(sheetStore.icons, key.value, editedKey.value ?? undefined) : undefined));
-  const image = computed(() => (svg.value === "" ? undefined : iconMaskImage(svg.value)));
+  const image = computed(() => (file.value === "" ? undefined : fileImage(file.value)));
+
+  function fileImage(id: string) {
+    const state = files.stateOf(id);
+    if (state.status === "missing") {
+      return BUILT_IN_IMAGES.get(MISSING_FILE_ICON);
+    }
+    return state.status === "ready" ? maskImageOfUrl(state.url) : undefined;
+  }
 
   function imageOf(iconKey: string) {
-    return customImages.value.get(iconKey) ?? BUILT_IN_IMAGES.get(iconKey);
+    const custom = customFiles.value.get(iconKey);
+    return custom === undefined ? BUILT_IN_IMAGES.get(iconKey) : fileImage(custom);
+  }
+
+  function isMissing(iconKey: string) {
+    const custom = customFiles.value.get(iconKey);
+    return custom !== undefined && files.stateOf(custom).status === "missing";
   }
 
   function usesOf(iconKey: string) {
     return script.usesOf(referenceTarget("icon", iconKey));
   }
 
-  async function readFile(file: File): Promise<string | undefined> {
-    const content = file.size > MAX_ICON_BYTES ? undefined : iconSvg(await file.text());
+  async function readFile(picked: File): Promise<string | undefined> {
+    const content = picked.size > MAX_ICON_BYTES ? undefined : iconSvg(await picked.text());
     const fileProblem: IconFileProblem | undefined = content === undefined ? "tooLarge" : iconFileProblem(content);
-    if (fileProblem !== undefined) {
-      toasts.showError(i18n.global.t(`iconsTab.fileProblems.${fileProblem}`, { file: file.name }));
+    if (content === undefined || fileProblem !== undefined) {
+      toasts.showError(i18n.global.t(`iconsTab.fileProblems.${fileProblem ?? "tooLarge"}`, { file: picked.name }));
       return undefined;
     }
-    return content;
+    return files.add(svgBlob(content));
   }
 
-  async function add(file: File, requestedKey?: string) {
-    const content = await readFile(file);
-    if (content === undefined) {
+  async function add(picked: File, requestedKey?: string) {
+    const id = await readFile(picked);
+    if (id === undefined) {
       return;
     }
     isEditing.value = true;
     editedKey.value = null;
-    key.value = requestedKey ?? iconKeyFromFileName(file.name, iconKeys(sheetStore.icons));
-    svg.value = content;
+    key.value = requestedKey ?? iconKeyFromFileName(picked.name, iconKeys(sheetStore.icons));
+    file.value = id;
   }
 
   async function pickNew(requestedKey?: string) {
-    const file = await pickFileWithInput("svg");
-    if (file !== undefined) {
-      await add(file, requestedKey);
+    const picked = await pickFileWithInput("svg");
+    if (picked !== undefined) {
+      await add(picked, requestedKey);
     }
   }
 
   async function pickReplacement() {
-    const file = await pickFileWithInput("svg");
-    if (file !== undefined) {
-      await replaceFile(file);
+    const picked = await pickFileWithInput("svg");
+    if (picked !== undefined) {
+      await replaceFile(picked);
     }
   }
 
-  async function addFiles(files: readonly File[]) {
+  async function addFiles(dropped: readonly File[]) {
     const taken = iconKeys(sheetStore.icons);
     const added: SheetIcon[] = [];
-    for (const file of files) {
-      const content = await readFile(file);
-      if (content !== undefined) {
-        const iconKey = iconKeyFromFileName(file.name, taken);
+    for (const picked of dropped) {
+      const id = await readFile(picked);
+      if (id !== undefined) {
+        const iconKey = iconKeyFromFileName(picked.name, taken);
         taken.push(iconKey);
-        added.push({ key: iconKey, svg: content });
+        added.push({ key: iconKey, file: id });
       }
     }
     if (added.length > 0) {
@@ -110,13 +130,13 @@ export const useIconStore = defineStore("icon", () => {
     isEditing.value = true;
     editedKey.value = icon.key;
     key.value = icon.key;
-    svg.value = icon.svg;
+    file.value = icon.file;
   }
 
-  async function replaceFile(file: File) {
-    const content = await readFile(file);
-    if (content !== undefined && isEditing.value) {
-      svg.value = content;
+  async function replaceFile(picked: File) {
+    const id = await readFile(picked);
+    if (id !== undefined && isEditing.value) {
+      file.value = id;
     }
   }
 
@@ -130,7 +150,7 @@ export const useIconStore = defineStore("icon", () => {
     if (!isEditing.value || problem.value !== undefined) {
       return;
     }
-    const icon = { key: key.value, svg: svg.value };
+    const icon = { key: key.value, file: file.value };
     if (current === null) {
       sheetStore.addIcons([icon]);
       history.commit();
@@ -173,13 +193,14 @@ export const useIconStore = defineStore("icon", () => {
     isEditing,
     editedKey,
     key,
-    svg,
+    file,
     confirmingRemoval,
     isAdding,
     editedUses,
     problem,
     image,
     imageOf,
+    isMissing,
     usesOf,
     add,
     pickNew,

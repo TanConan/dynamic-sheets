@@ -1,7 +1,7 @@
 import { writtenOptions, type OptionEntry, type Span, type ValueOption } from "@/script/ast";
 import { DISPLAYS, TAG_DISPLAY, VALUE_DISPLAYS } from "@/script/displays";
 import { scriptError, type ScriptError } from "@/script/errors";
-import { sourceLiteral } from "@/script/values";
+import { sourceLiteral, type ValueType } from "@/script/values";
 
 export type InlineControlKind = "checkbox" | "number" | "choice";
 
@@ -16,11 +16,15 @@ interface OptionDefinition {
   value: OptionValue;
   subjects: Partial<Record<OptionSubject, DisplayCondition>>;
   required?: readonly OptionSubject[];
+  valueTypes?: readonly ValueType[];
 }
+
+type TypeCondition = ValueType | "any" | undefined;
 
 const EVERY_SUBJECT = { checkbox: "any", number: "any", choice: "any", value: "any" } as const;
 const PROGRESS = ["progress"] as const;
 const TAG = [TAG_DISPLAY] as const;
+const IMAGE = ["image"] as const;
 
 export const OPTIONS: readonly OptionDefinition[] = [
   { name: "display", value: "display", subjects: EVERY_SUBJECT },
@@ -28,7 +32,9 @@ export const OPTIONS: readonly OptionDefinition[] = [
   { name: "max", value: "expression", subjects: { number: "any", value: PROGRESS } },
   { name: "step", value: "expression", subjects: { number: "any" } },
   { name: "buttons", value: "switch", subjects: { number: "any" } },
-  { name: "width", value: "expression", subjects: { number: PROGRESS, value: PROGRESS } },
+  { name: "width", value: "expression", subjects: { number: PROGRESS, value: PROGRESS }, valueTypes: IMAGE },
+  { name: "height", value: "expression", subjects: {}, valueTypes: IMAGE },
+  { name: "fit", value: "expression", subjects: {}, valueTypes: IMAGE },
   { name: "segments", value: "expression", subjects: { number: PROGRESS, value: PROGRESS } },
   { name: "options", value: "expression", subjects: { choice: "any" }, required: ["choice"] },
   { name: "tooltip", value: "expression", subjects: { value: TAG } },
@@ -46,8 +52,19 @@ export function isOptionName(name: string) {
   return OPTIONS.some((option) => option.name === name);
 }
 
-export function optionNames(subject: OptionSubject, display: string | undefined): string[] {
-  return OPTIONS.filter((option) => appliesTo(option, subject, display)).map((option) => option.name);
+export function optionNames(subject: OptionSubject, display: string | undefined, valueType?: ValueType): string[] {
+  return namesFor(subject, display, valueType);
+}
+
+export function typeBoundOption(names: Iterable<string>, display: string | undefined, valueType: ValueType): string | undefined {
+  return [...names].find((name) => {
+    const definition = OPTIONS.find((option) => option.name === name);
+    return definition?.valueTypes !== undefined && !appliesTo(definition, "value", display, valueType);
+  });
+}
+
+function namesFor(subject: OptionSubject, display: string | undefined, valueType: TypeCondition) {
+  return OPTIONS.filter((option) => appliesTo(option, subject, display, valueType)).map((option) => option.name);
 }
 
 export function literalDisplay(option: ValueOption | undefined): string | undefined {
@@ -100,7 +117,7 @@ export function optionFactsError(subject: OptionSubject, facts: readonly OptionF
   if (spans.fixedValue !== undefined && subject === "value" && facts.some((fact) => needsControl(fact.name, display))) {
     return scriptError("optionsNeedFixedValue", {}, spans.fixedValue);
   }
-  const allowed = optionNames(subject, display);
+  const allowed = namesFor(subject, display, "any");
   const error = facts.map((fact) => optionError(fact, subject, allowed)).find((candidate) => candidate !== undefined);
   if (error !== undefined) {
     return error;
@@ -112,12 +129,16 @@ export function optionFactsError(subject: OptionSubject, facts: readonly OptionF
 function needsControl(name: string, display: string | undefined) {
   const definition = OPTIONS.find((option) => option.name === name);
   const controls: readonly OptionSubject[] = ["checkbox", "number", "choice"];
-  return definition !== undefined && !appliesTo(definition, "value", display) && controls.some((subject) => definition.subjects[subject] !== undefined);
+  return definition !== undefined && !appliesTo(definition, "value", display, "any") && controls.some((subject) => definition.subjects[subject] !== undefined);
 }
 
-function appliesTo(option: OptionDefinition, subject: OptionSubject, display: string | undefined) {
+function appliesTo(option: OptionDefinition, subject: OptionSubject, display: string | undefined, valueType: TypeCondition) {
   const condition = option.subjects[subject];
-  return condition === "any" || (condition !== undefined && display !== undefined && condition.includes(display));
+  if (condition === "any" || (condition !== undefined && display !== undefined && condition.includes(display))) {
+    return true;
+  }
+  const types = option.valueTypes;
+  return subject === "value" && display === undefined && types !== undefined && valueType !== undefined && (valueType === "any" || types.includes(valueType));
 }
 
 function optionError(fact: OptionFact, subject: OptionSubject, allowed: readonly string[]): ScriptError | undefined {

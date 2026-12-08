@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import ElementDialog from "@/components/dialogs/ElementDialog.vue";
+import EditImageDialog from "@/components/dialogs/resources/EditImageDialog.vue";
 import LeaveSheetDialog from "@/components/dialogs/LeaveSheetDialog.vue";
 import OpenSheetDialog from "@/components/dialogs/OpenSheetDialog.vue";
 import PasteResourcesDialog from "@/components/dialogs/PasteResourcesDialog.vue";
@@ -18,7 +19,6 @@ import { useUnsavedChangesGuard } from "@/composables/use-unsaved-changes-guard"
 import { devSheetFor } from "@/model/dev-sheets";
 import { useEditorStore } from "@/stores/editor-store";
 import { usePersistenceStore } from "@/stores/persistence-store";
-import { useSheetStore } from "@/stores/sheet-store";
 
 const persistence = usePersistenceStore();
 
@@ -31,9 +31,8 @@ useUnsavedChangesGuard();
 const devSheet = import.meta.env.DEV ? devSheetFor(location.search) : undefined;
 
 if (devSheet !== undefined) {
-  useSheetStore().load(devSheet);
   useEditorStore().setMode("fill");
-  persistence.skipRestore();
+  void persistence.showDevSheet(devSheet);
 } else {
   void persistence.start();
 }
@@ -45,6 +44,7 @@ if (devSheet !== undefined) {
     <ReopenPrompt v-if="persistence.reopening" :file="persistence.reopening" />
     <SheetView v-else-if="persistence.ready" />
     <ElementDialog />
+    <EditImageDialog host="sheet" />
     <SettingsDialog />
     <ResourcesDialog />
     <PasteResourcesDialog />

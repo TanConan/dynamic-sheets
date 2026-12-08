@@ -1,5 +1,6 @@
 import { createElement, createOption, isLabelable, type ElementOfType, type ElementType, type SheetElement, styleSource } from "@/model/elements";
 import type { FontWeight, TextAlign } from "@/script/style";
+import type { EmbeddedFiles } from "@/model/files";
 import { createPage, createSheet, type Sheet, type SheetValue } from "@/model/sheet";
 
 const MARGIN = 2;
@@ -41,8 +42,8 @@ function group(caption: string, width: number, height: number, place: Example["p
   return { caption, width, height, place };
 }
 
-function inline(caption: string, text: string, width = 18): Example {
-  return show(`${caption}\n${code(text)}`, "textarea", { w: width, h: 2, style: style(10) }, { value: text });
+function inline(caption: string, text: string, width = 18, height = 2): Example {
+  return show(`${caption}\n${code(text)}`, "textarea", { w: width, h: height, style: style(10) }, { value: text });
 }
 
 function expression(caption: string, content: string, width = 11): Example {
@@ -659,13 +660,28 @@ function addOptionLabelPage(sheet: Sheet) {
 
 const SHOWCASE_ICON =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#7c3aed" d="M12 1 3 12l9 11 9-11z"/><path fill="#f59e0b" d="M12 6l-4 6 4 6 4-6z"/></svg>';
+const SHOWCASE_ICON_FILE = "aca054237813fb1b29a75b3476fbcee12b00e71033732d72ecef4928f9ebeae0";
+
+const SHOWCASE_CREST =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><path fill="#b91c1c" d="M16 2 4 6v9c0 7 5 12 12 15 7-3 12-8 12-15V6z"/><path fill="#facc15" d="M16 8l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z"/></svg>';
+const SHOWCASE_CREST_FILE = "dd4e0eb49bae25152c1d6a8cffbcea410136b30515db87aef7af52f98c0b4506";
+const SHOWCASE_MAP =
+  "iVBORw0KGgoAAAANSUhEUgAAABgAAAAQCAIAAACDRijCAAAAVElEQVR42mOYfPSvddM3ZESeCANVTAGKMFDFFBQXUehHBqqYAjUIlwqlbiVMhMtcBqymYDUCGREbawQNIjbWSDIIX6wRbxCBWCPSIDrG2mheQxYBANnGcLXIsxtRAAAAAElFTkSuQmCC";
+const SHOWCASE_MAP_FILE = "c0875689a859a35899bee980c97beccf6abf8cd57e9a6b85757adf3cbc8fc7d6";
+const SHOWCASE_LOST_FILE = "0".repeat(64);
+
+export const SHOWCASE_FILES: EmbeddedFiles = {
+  [SHOWCASE_ICON_FILE]: `data:image/svg+xml;base64,${btoa(SHOWCASE_ICON)}`,
+  [SHOWCASE_CREST_FILE]: `data:image/svg+xml;base64,${btoa(SHOWCASE_CREST)}`,
+  [SHOWCASE_MAP_FILE]: `data:image/png;base64,${SHOWCASE_MAP}`,
+};
 
 function iconOptions() {
   return [createOption("a", "${#icon.sword} Attack"), createOption("d", "${#icon.shield} Defend"), createOption("h", "${#icon.potion} Heal")];
 }
 
 function addIconPage(sheet: Sheet) {
-  sheet.resources.icons.push({ key: "ico_gem", svg: SHOWCASE_ICON });
+  sheet.resources.icons.push({ key: "ico_gem", file: SHOWCASE_ICON_FILE });
   const page = addPage(sheet, "Icons");
   page.heading("Icons");
   page.note(
@@ -707,6 +723,93 @@ function addIconPage(sheet: Sheet) {
   );
 }
 
+function addImagePage(sheet: Sheet) {
+  sheet.resources.images.push(
+    { key: "img_map", source: { kind: "file", file: SHOWCASE_MAP_FILE }, description: "A lake in a meadow" },
+    { key: "img_crest", source: { kind: "file", file: SHOWCASE_CREST_FILE }, description: "A red crest with a golden star" },
+    { key: "img_link", source: { kind: "link", url: "https://images.invalid/dragon.png" }, description: "" },
+    { key: "img_lost", source: { kind: "file", file: SHOWCASE_LOST_FILE }, description: "" },
+  );
+  const page = addPage(sheet, "Images");
+  page.heading("Images");
+  page.note(
+    "#image.key is an image of the sheet: a file stored with it (PNG, JPEG, WebP, GIF, AVIF or SVG) or an https link. The Images tab of the Resources dialog lists them; drop or paste image files on the sheet in design mode to add image elements.",
+    3,
+  );
+
+  page.subheading("Image element");
+  page.row(
+    show("fit: contain (default)", "image", { w: 8, h: 6, source: "#image.img_map", fit: "contain" }),
+    show("fit: cover", "image", { w: 8, h: 6, source: "#image.img_map", fit: "cover" }),
+    show("fit: stretch", "image", { w: 8, h: 6, source: "#image.img_map", fit: "stretch" }),
+    show("An SVG image", "image", { w: 8, h: 6, source: "#image.img_crest" }),
+  );
+  page.row(
+    group("Source chosen by an expression", 18, 6, (canvas, x, y) => {
+      canvas.add("checkbox", x, y, { w: 1, h: 1, name: "img_show_crest" }, true);
+      canvas.add("label", x + 1, y, { w: 8, h: 1, content: "Show the crest", style: style(9) });
+      return canvas.add("image", x + 10, y, { w: 8, h: 6, source: "img_show_crest ? #image.img_crest : #image.img_map" });
+    }),
+    show("Empty: only a placeholder in design mode", "image", { w: 18, h: 6, source: "" }),
+  );
+
+  page.subheading("Errors");
+  page.row(
+    show("A link that does not load", "image", { w: 8, h: 4, source: "#image.img_link" }),
+    show("A missing file", "image", { w: 8, h: 4, source: "#image.img_lost" }),
+    show("Unknown image", "image", { w: 8, h: 4, source: "#image.img_unknown" }),
+    show("Source that is no image", "image", { w: 8, h: 4, source: "1 + 1" }),
+  );
+}
+
+function addInlineImagePage(sheet: Sheet) {
+  const page = addPage(sheet, "Inline images");
+  page.heading("Inline images");
+  page.note(
+    `${code("${#image.key}")} shows an image in running text, at its natural size (never wider than the text) or sized with width and height in em. An image taller than the line makes the line grow to the next half grid line.`,
+    3,
+  );
+
+  page.row(
+    inline("Natural size", "Crest ${#image.img_crest} and map ${#image.img_map}", 18, 4),
+    inline("width in em", "${#image.img_map; width: 6} Map", 18, 4),
+  );
+  page.row(
+    inline("height in em, keeping the aspect ratio", "${#image.img_crest; height: 1} Crest ${#image.img_map; height: 1} Map"),
+    inline(
+      "Both, with fit",
+      '${#image.img_map; width: 3, height: 3, fit: "cover"} cover ${#image.img_map; width: 3, height: 3, fit: "stretch"} stretch',
+      18,
+      4,
+    ),
+  );
+  page.row(
+    inline("In a tooltip", '${"Crest"; display: "tag", tooltip: #image.img_crest} (tap the tag)'),
+    inline("Stored in a variable and compared", "@{img_mark = #image.img_crest}${img_mark; height: 1} ${img_mark == #image.img_crest}"),
+  );
+  page.row(
+    show(
+      "Images as option labels",
+      "choice",
+      { w: 18, h: 4, name: "img_choice", display: "radio", options: [createOption("map", "${#image.img_map}"), createOption("crest", "${#image.img_crest}")] },
+      { value: "crest" },
+    ),
+    inline("Chosen inline, as segments", '@{img_pick = "map"; display: "segment", options: {map: #image.img_map, crest: #image.img_crest}}'),
+  );
+
+  page.subheading("Errors");
+  page.row(
+    expression("An image cannot be joined", '${#image.img_map + " Map"}'),
+    expression("Sizes must be positive", "${#image.img_map; width: 0}"),
+    expression("Unknown fit", '${#image.img_map; fit: "fill"}'),
+  );
+  page.row(
+    expression("No display for images", '${#image.img_map; display: "tag"}'),
+    expression("height is for images", "${1; height: 2}"),
+    expression("Unknown image", "${#image.img_unknown}"),
+  );
+}
+
 function addErrorPage(sheet: Sheet) {
   const page = addPage(sheet, "Errors");
   page.heading("Errors");
@@ -733,7 +836,7 @@ function addErrorPage(sheet: Sheet) {
   );
   page.row(
     expression("Unknown color", "${#color.crimson}"),
-    expression("Unknown tab", "${#image.portrait}"),
+    expression("Unknown tab", "${#sound.horn}"),
     expression("Color as a key", '${ {a: 1}[#color.red + "a"] }'),
   );
   page.row(
@@ -789,6 +892,8 @@ export function createShowcaseSheet(): Sheet {
   addOptionMapPage(sheet);
   addOptionLabelPage(sheet);
   addIconPage(sheet);
+  addImagePage(sheet);
+  addInlineImagePage(sheet);
   addErrorPage(sheet);
   addLayoutPage(sheet);
 

@@ -11,6 +11,7 @@ import { BUILT_IN_ICONS } from "@/model/built-in-icons";
 import { complete, type Completion, type CompletionKind, type CompletionMode, type CompletionResources, type CompletionVariable } from "@/script/completion";
 import { formatValue, type StylePlace } from "@/script";
 import { useIconStore } from "@/stores/icon-store";
+import { useImageStore } from "@/stores/image-store";
 import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import IconBraces from "~icons/lucide/braces";
@@ -20,6 +21,8 @@ import IconHash from "~icons/lucide/hash";
 import IconList from "~icons/lucide/list";
 import IconPaintbrush from "~icons/lucide/paintbrush";
 import IconPalette from "~icons/lucide/palette";
+import IconImage from "~icons/lucide/image";
+import IconScaling from "~icons/lucide/scaling";
 import IconShapes from "~icons/lucide/shapes";
 import IconSlidersHorizontal from "~icons/lucide/sliders-horizontal";
 import IconSquareFunction from "~icons/lucide/square-function";
@@ -51,7 +54,9 @@ const kindIcons: Record<CompletionKind, Component> = {
   resourceTab: IconHash,
   color: IconPalette,
   icon: IconShapes,
+  image: IconImage,
   display: IconLayoutTemplate,
+  fit: IconScaling,
   variable: IconVariable,
   function: IconSquareFunction,
   boolean: IconToggleLeft,
@@ -64,6 +69,7 @@ export function useTemplateCompletion(target: () => TemplateTarget | undefined, 
   const script = useScriptStore();
   const sheetStore = useSheetStore();
   const icons = useIconStore();
+  const images = useImageStore();
   const { renderedColor } = useRenderedColor();
   const listId = useId();
 
@@ -92,6 +98,10 @@ export function useTemplateCompletion(target: () => TemplateTarget | undefined, 
   const resources = computed((): CompletionResources => ({
     color: sheetStore.colors.map((color) => ({ key: color.key, preview: { kind: "color", color: renderedColor(color) } })),
     icon: [...sheetStore.icons, ...BUILT_IN_ICONS].map((icon) => ({ key: icon.key, preview: { kind: "icon", image: icons.imageOf(icon.key) ?? "none" } })),
+    image: sheetStore.images.map((image) => {
+      const url = images.urlOf(image.key);
+      return { key: image.key, ...(url === undefined ? {} : { preview: { kind: "image", url } }) };
+    }),
   }));
 
   const items = computed((): CompletionListItem[] =>

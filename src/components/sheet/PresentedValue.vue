@@ -6,6 +6,7 @@ import RenderedValue from "@/components/sheet/RenderedValue.vue";
 import { styleProperties } from "@/components/sheet/sheet-style";
 import SheetTag from "@/components/sheet/SheetTag.vue";
 import type { InlineControl as Control, Span, StringPart, Value, ValueStyle } from "@/script";
+import type { ImageSize } from "@/script/image-size";
 
 const props = defineProps<{
   content: readonly StringPart[];
@@ -13,6 +14,7 @@ const props = defineProps<{
   control?: Control;
   tag?: boolean;
   tooltip?: readonly StringPart[];
+  imageSize?: ImageSize;
 }>();
 
 const emit = defineEmits<{
@@ -41,7 +43,7 @@ const style = computed(() => (props.styleValue === undefined ? undefined : style
       @cancel="emit('controlCancel')"
     />
     <SheetTag v-else-if="tag" :tooltip="tooltip"><RenderedValue :parts="content" /></SheetTag>
-    <RenderedValue v-else :parts="content" />
+    <RenderedValue v-else :parts="content" :image-size="imageSize" />
   </span>
 </template>
 

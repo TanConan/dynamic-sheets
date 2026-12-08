@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { declarationChoiceKeys } from "@/script/controls";
 import { scopeOf } from "@/script/test-scope";
-import { parseTemplate, renderTemplate, templateDeclarations } from "@/script/template";
+import { parseTemplate, renderTemplate, renderTemplateToValue, templateDeclarations } from "@/script/template";
 import type { Value } from "@/script/values";
 
 function renderedPart(source: string, values: Record<string, Value>) {
@@ -153,7 +153,7 @@ describe("inline controls", () => {
       ["@{amount = 3; buttons: 1}", { amount: 3 }, "expectedType"],
       ['@{amount = 3; display: "progress", segments: -1}', { amount: 3 }, "segmentsNegative"],
       ['@{amount = 3; display: "progress", segments: "a"}', { amount: 3 }, "expectedType"],
-      ['@{amount = 3; display: "progress", width: 0}', { amount: 3 }, "widthNotPositive"],
+      ['@{amount = 3; display: "progress", width: 0}', { amount: 3 }, "sizeNotPositive"],
       ['@{amount = 3; display: "progress", width: missing}', { amount: 3 }, "unknownVariable"],
       ['@{size = "x"; options: {a, b}}', { size: "x" }, "notAnOption"],
       ['@{size = "a"; options: {a: missing}}', { size: "a" }, "unknownVariable"],
@@ -165,6 +165,36 @@ describe("inline controls", () => {
       expect(part).toMatchObject({ kind: "value", errors: [expect.objectContaining({ code })] });
       expect(part).not.toHaveProperty("control");
     }
+  });
+
+  it("sizes an image with width and height in em and a fit", () => {
+    expect(renderedPart("${#image.portrait}", {})).not.toHaveProperty("imageSize");
+    expect(renderedPart("${#image.portrait; width: 4}", {})).toMatchObject({ imageSize: { width: 4, fit: "contain" } });
+    expect(renderedPart('${#image.portrait; width: 4, height: 2, fit: "cover"}', {})).toMatchObject({ imageSize: { width: 4, height: 2, fit: "cover" } });
+    expect(renderedPart('@{pic = #image.portrait; height: 3, fit: "stretch"}', { pic: { tab: "image", key: "portrait" } })).toMatchObject({
+      imageSize: { height: 3, fit: "stretch" },
+    });
+    expect(renderTemplateToValue(parseTemplate("a ${#image.portrait; width: 2} b", { allowDeclarations: false }), scopeOf({}))).toMatchObject({
+      ok: true,
+      value: { parts: ["a ", { content: [{ tab: "image", key: "portrait" }], imageSize: { width: 2, fit: "contain" } }, " b"] },
+    });
+  });
+
+  it("reports wrong image sizes and options that do not fit the value", () => {
+    const cases: [string, Record<string, Value>, string][] = [
+      ["${#image.portrait; width: 0}", {}, "sizeNotPositive"],
+      ["${#image.portrait; height: -1}", {}, "sizeNotPositive"],
+      ['${#image.portrait; width: "big"}', {}, "expectedType"],
+      ['${#image.portrait; fit: "fill"}', {}, "invalidFit"],
+      ['${#image.portrait; display: "tag"}', {}, "displayNotForType"],
+      ["${hp; height: 2}", { hp: 3 }, "optionNotForType"],
+      ['${name; fit: "cover"}', { name: "Ann" }, "optionNotForType"],
+      ["${hp; width: 2}", { hp: 3 }, "optionNotForType"],
+    ];
+    for (const [source, values, code] of cases) {
+      expect(renderedPart(source, values)).toMatchObject({ kind: "value", errors: [expect.objectContaining({ code })] });
+    }
+    expect(syntaxError('${hp; display: "progress", height: 2}')).toBe("unknownOption");
   });
 
   it("lists the keys of a selection, from its literal or from the evaluated options", () => {

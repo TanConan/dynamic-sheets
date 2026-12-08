@@ -209,6 +209,16 @@ describe("resource references", () => {
     expect(errorOf("{a: 1}[#icon.heart]")).toMatchObject({ code: "referenceAsText", params: { reference: "#icon.heart" } });
   });
 
+  it("keeps images whole: comparable and selectable, never joined with other values", () => {
+    const portrait = { tab: "image", key: "portrait" };
+    expect(valueOf("#image.portrait")).toEqual(portrait);
+    expect(valueOf("#image.portrait == #image.portrait")).toBe(true);
+    expect(valueOf("false ? #image.map : #image.portrait")).toEqual(portrait);
+    expect(valueOf("{a: #image.portrait}.a")).toEqual(portrait);
+    expect(errorOf('#image.portrait + " Hero"')).toMatchObject({ code: "imageNotJoinable" });
+    expect(errorOf('"Hero " + #image.portrait')).toMatchObject({ code: "imageNotJoinable" });
+  });
+
   it("evaluates icons like colors, as a type of their own", () => {
     const heart = { tab: "icon", key: "heart" };
     expect(valueOf("#icon.heart")).toEqual(heart);

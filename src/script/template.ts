@@ -9,6 +9,7 @@ import {
 } from "@/script/controls";
 import { failure, scriptError, success, type Result, type ScriptError } from "@/script/errors";
 import { evaluateExpression, type Scope } from "@/script/evaluator";
+import type { ImageSize } from "@/script/image-size";
 import { parseDeclaration, parseExpression, parseInterpolation } from "@/script/parser";
 import type { ValueStyle } from "@/script/style";
 import { formatValue, joinParts, presentedPart, stringParts, type StringPart, type Value } from "@/script/values";
@@ -30,7 +31,18 @@ export interface TemplateOptions {
 
 export type RenderedPart =
   | { kind: "text"; text: string; span: Span }
-  | { kind: "value"; text: string; value: Value; span: Span; control?: InlineControl; style?: ValueStyle; tag?: true; tooltip?: Value; errors?: ScriptError[] }
+  | {
+      kind: "value";
+      text: string;
+      value: Value;
+      span: Span;
+      control?: InlineControl;
+      style?: ValueStyle;
+      tag?: true;
+      tooltip?: Value;
+      imageSize?: ImageSize;
+      errors?: ScriptError[];
+    }
   | { kind: "error"; source: string; error: ScriptError; span: Span };
 
 export type TagSigil = "$" | "@";
@@ -164,9 +176,9 @@ export function renderTemplateToValue(template: Template, scope: Scope): Result<
   return success(joinParts(parts));
 }
 
-function presentedParts({ value, control, style, tag, tooltip }: Extract<RenderedPart, { kind: "value" }>): readonly StringPart[] {
+function presentedParts({ value, control, style, tag, tooltip, imageSize }: Extract<RenderedPart, { kind: "value" }>): readonly StringPart[] {
   const shown = control === undefined ? { content: stringParts(value) } : shownControl(control);
-  if (style === undefined && tag === undefined && shown.control === undefined) {
+  if (style === undefined && tag === undefined && imageSize === undefined && shown.control === undefined) {
     return shown.content;
   }
   return [
@@ -175,6 +187,7 @@ function presentedParts({ value, control, style, tag, tooltip }: Extract<Rendere
       ...(style === undefined ? {} : { style }),
       ...(tag === undefined ? {} : { tag }),
       ...(tooltip === undefined ? {} : { tooltip: stringParts(tooltip) }),
+      ...(imageSize === undefined ? {} : { imageSize }),
     }),
   ];
 }
@@ -267,7 +280,7 @@ function renderDeclaration(template: Template, part: Extract<TemplatePart, { kin
   return withPresentation(renderResult(template, part.span, result), presentDeclaration(part.declaration, result, scope));
 }
 
-function withPresentation(rendered: RenderedPart, { control, style, tag, tooltip, errors }: ValuePresentation): RenderedPart {
+function withPresentation(rendered: RenderedPart, { control, style, tag, tooltip, imageSize, errors }: ValuePresentation): RenderedPart {
   if (rendered.kind !== "value") {
     return rendered;
   }
@@ -277,6 +290,7 @@ function withPresentation(rendered: RenderedPart, { control, style, tag, tooltip
     ...(style === undefined ? {} : { style }),
     ...(tag === undefined ? {} : { tag }),
     ...(tooltip === undefined ? {} : { tooltip }),
+    ...(imageSize === undefined ? {} : { imageSize }),
     ...(errors.length === 0 ? {} : { errors }),
   };
 }

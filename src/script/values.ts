@@ -1,8 +1,9 @@
 import type { InlineControl } from "@/script/controls";
+import type { ImageSize } from "@/script/image-size";
 import { isValidIdentifier } from "@/script/identifiers";
 import type { ValueStyle } from "@/script/style";
 
-export const REFERENCE_TABS = ["color", "icon"] as const;
+export const REFERENCE_TABS = ["color", "icon", "image"] as const;
 
 export type ReferenceTab = (typeof REFERENCE_TABS)[number];
 
@@ -19,6 +20,7 @@ export interface PresentedPart {
   readonly control?: InlineControl;
   readonly tag?: true;
   readonly tooltip?: readonly StringPart[];
+  readonly imageSize?: ImageSize;
 }
 
 export type StringPart = string | ReferenceValue | PresentedPart;
@@ -67,6 +69,18 @@ export function presentedPart(part: PresentedPart): PresentedPart {
     content: Object.freeze([...part.content]),
     ...(part.tooltip === undefined ? {} : { tooltip: Object.freeze([...part.tooltip]) }),
   });
+}
+
+export function isImageReference(part: StringPart | Value): part is ReferenceValue {
+  return typeof part === "object" && "tab" in part && part.tab === "image";
+}
+
+export function containsImage(value: Value): boolean {
+  return isImageReference(value) || (isRichString(value) && value.parts.some(partContainsImage));
+}
+
+function partContainsImage(part: StringPart): boolean {
+  return isImageReference(part) || (isPresentedPart(part) && part.content.some(partContainsImage));
 }
 
 export function hasMarkup(value: Value) {
@@ -187,7 +201,8 @@ function partEqual(a: StringPart, b: StringPart): boolean {
       partsEqual(a.content, b.content) &&
       partsEqual(a.tooltip ?? [], b.tooltip ?? []) &&
       dataEqual(a.style, b.style) &&
-      dataEqual(a.control, b.control)
+      dataEqual(a.control, b.control) &&
+      dataEqual(a.imageSize, b.imageSize)
     );
   }
   return valuesEqual(a, b);

@@ -11,41 +11,41 @@ Work happens in phases: one phase is finished before the next one starts. When a
 
 ### Done
 
-| Phase | Scope                                                                                                                       | Spec                                                                                                                                            |
-| ----- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0     | Foundation: cleanup, dependencies, structure, tokens, i18n, docs                                                            | [9](docs/spec.md#9-architecture)                                                                                                                |
-| 1     | Script language with tests                                                                                                  | [3](docs/spec.md#3-template-and-expression-language)                                                                                            |
-| 2     | Model (zod, migrations) and `sheet` / `script` stores                                                                       | [8.1](docs/spec.md#81-file-format), [9.2](docs/spec.md#92-stores-pinia-setup-stores)                                                            |
-| 3     | UI component library                                                                                                        | [9.1](docs/spec.md#91-folder-structure)                                                                                                         |
-| 4     | Rendering and fill mode                                                                                                     | [2](docs/spec.md#2-modes), [4](docs/spec.md#4-elements)                                                                                         |
-| 5     | Design mode and sheet settings (page size, grid cell size, pages)                                                           | [5](docs/spec.md#5-layout), [6](docs/spec.md#6-editor-ux)                                                                                       |
-| 6     | History and clipboard                                                                                                       | [6.6](docs/spec.md#66-undoredo), [6.7](docs/spec.md#67-clipboard-and-shortcuts)                                                                 |
-| 7     | Local persistence (draft, browser, disk, recent, autosave)                                                                  | [8](docs/spec.md#8-persistence)                                                                                                                 |
-| 8     | Choice element (dropdown, radio, segment), `display` for elements and inline controls, map values                           | [3.2](docs/spec.md#32-values-and-types), [3.10](docs/spec.md#310-inline-controls), [4.2](docs/spec.md#42-element-types)                         |
-| 9     | Progress bar display for numbers (element and inline)                                                                       | [3.10](docs/spec.md#310-inline-controls), [4.2](docs/spec.md#42-element-types)                                                                  |
-| 10    | Resources dialog with the Variables tab (replaces the Variables dialog), uses of variables, paste dialog for resources      | [6.9](docs/spec.md#69-resources)                                                                                                                |
-| 11    | Colors tab (the palette becomes part of it), undo toast for resources, `ReorderHandle`                                      | [6.9.4](docs/spec.md#694-colors-tab), [6.6](docs/spec.md#66-undoredo)                                                                           |
-| 12    | Resource references `#color.key`, options and `style` for rendered values, element Style field, color uses                  | [3.11](docs/spec.md#311-resource-references), [3.12](docs/spec.md#312-options-of-rendered-values-and-style), [6.9](docs/spec.md#69-resources)   |
-| 13    | Settings dialog (Page, Pages, App tabs), themes (sheet in dark mode), element dialog with tabs                              | [6.5](docs/spec.md#65-dialogs), [6.10](docs/spec.md#610-settings), [7](docs/spec.md#7-theming)                                                  |
-| 14    | Icons: built-in and custom icons (Icons tab, Edit icon dialog), `#icon.key` drawn as silhouettes in the text or style color | [3.11](docs/spec.md#311-resource-references), [6.9.5](docs/spec.md#695-icons-tab)                                                               |
-| 15    | Text markup: italic, background (marker), tag display, one color model, markup toolbar, named textareas keep their markup   | [3.2](docs/spec.md#32-values-and-types), [3.12](docs/spec.md#312-options-of-rendered-values-and-style), [3.13](docs/spec.md#313-markup-toolbar) |
+| Phase | Scope                                                                                                                       | Spec                                                                                                                                                        |
+| ----- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0     | Foundation: cleanup, dependencies, structure, tokens, i18n, docs                                                            | [9](docs/spec.md#9-architecture)                                                                                                                            |
+| 1     | Script language with tests                                                                                                  | [3](docs/spec.md#3-template-and-expression-language)                                                                                                        |
+| 2     | Model (zod, migrations) and `sheet` / `script` stores                                                                       | [8.1](docs/spec.md#81-file-format), [9.2](docs/spec.md#92-stores-pinia-setup-stores)                                                                        |
+| 3     | UI component library                                                                                                        | [9.1](docs/spec.md#91-folder-structure)                                                                                                                     |
+| 4     | Rendering and fill mode                                                                                                     | [2](docs/spec.md#2-modes), [4](docs/spec.md#4-elements)                                                                                                     |
+| 5     | Design mode and sheet settings (page size, grid cell size, pages)                                                           | [5](docs/spec.md#5-layout), [6](docs/spec.md#6-editor-ux)                                                                                                   |
+| 6     | History and clipboard                                                                                                       | [6.6](docs/spec.md#66-undoredo), [6.7](docs/spec.md#67-clipboard-and-shortcuts)                                                                             |
+| 7     | Local persistence (draft, browser, disk, recent, autosave)                                                                  | [8](docs/spec.md#8-persistence)                                                                                                                             |
+| 8     | Choice element (dropdown, radio, segment), `display` for elements and inline controls, map values                           | [3.2](docs/spec.md#32-values-and-types), [3.10](docs/spec.md#310-inline-controls), [4.2](docs/spec.md#42-element-types)                                     |
+| 9     | Progress bar display for numbers (element and inline)                                                                       | [3.10](docs/spec.md#310-inline-controls), [4.2](docs/spec.md#42-element-types)                                                                              |
+| 10    | Resources dialog with the Variables tab (replaces the Variables dialog), uses of variables, paste dialog for resources      | [6.9](docs/spec.md#69-resources)                                                                                                                            |
+| 11    | Colors tab (the palette becomes part of it), undo toast for resources, `ReorderHandle`                                      | [6.9.4](docs/spec.md#694-colors-tab), [6.6](docs/spec.md#66-undoredo)                                                                                       |
+| 12    | Resource references `#color.key`, options and `style` for rendered values, element Style field, color uses                  | [3.11](docs/spec.md#311-resource-references), [3.12](docs/spec.md#312-options-of-rendered-values-and-style), [6.9](docs/spec.md#69-resources)               |
+| 13    | Settings dialog (Page, Pages, App tabs), themes (sheet in dark mode), element dialog with tabs                              | [6.5](docs/spec.md#65-dialogs), [6.10](docs/spec.md#610-settings), [7](docs/spec.md#7-theming)                                                              |
+| 14    | Icons: built-in and custom icons (Icons tab, Edit icon dialog), `#icon.key` drawn as silhouettes in the text or style color | [3.11](docs/spec.md#311-resource-references), [6.9.5](docs/spec.md#695-icons-tab)                                                                           |
+| 15    | Text markup: italic, background (marker), tag display, one color model, markup toolbar, named textareas keep their markup   | [3.2](docs/spec.md#32-values-and-types), [3.12](docs/spec.md#312-options-of-rendered-values-and-style), [3.13](docs/spec.md#313-markup-toolbar)             |
+| 16    | File store, images: Images tab, image element, inline images with width/height/fit, inserting files by drop and paste       | [3.11](docs/spec.md#311-resource-references), [4.2](docs/spec.md#42-element-types), [6.9.6](docs/spec.md#696-images-tab), [8.4](docs/spec.md#84-file-store) |
 
 ### Next
 
-| Phase | Scope                                          | Todo                                          |
-| ----- | ---------------------------------------------- | --------------------------------------------- |
-| 16    | File store, images (image element, Images tab) | [5](docs/todo.md#5-images)                    |
-| 17    | Tables and lookups                             | [7](docs/todo.md#7-tables)                    |
-| 18    | Anonymous inline controls                      | [8](docs/todo.md#8-anonymous-inline-controls) |
-| 19    | Visibility conditions and groups               | [10](docs/todo.md#10-visibility-and-groups)   |
-| 20    | Functions and buttons                          | [12](docs/todo.md#12-functions-and-buttons)   |
-| 21    | Number formatting                              | [16](docs/todo.md#16-number-formatting)       |
-| 22    | Element styling (border, background, …)        | [19](docs/todo.md#19-element-styling)         |
-| 23    | Boxes and dividers                             | [18](docs/todo.md#18-boxes-and-dividers)      |
-| 24    | Google Drive                                   | [13](docs/todo.md#13-google-drive)            |
-| 25    | PWA                                            | [14](docs/todo.md#14-pwa)                     |
-| 26    | More languages                                 | [17](docs/todo.md#17-more-languages)          |
-| 27    | Printing and PDF export                        | [15](docs/todo.md#15-printing-and-pdf-export) |
+| Phase | Scope                                   | Todo                                          |
+| ----- | --------------------------------------- | --------------------------------------------- |
+| 17    | Tables and lookups                      | [7](docs/todo.md#7-tables)                    |
+| 18    | Anonymous inline controls               | [8](docs/todo.md#8-anonymous-inline-controls) |
+| 19    | Visibility conditions and groups        | [10](docs/todo.md#10-visibility-and-groups)   |
+| 20    | Functions and buttons                   | [12](docs/todo.md#12-functions-and-buttons)   |
+| 21    | Number formatting                       | [16](docs/todo.md#16-number-formatting)       |
+| 22    | Element styling (border, background, …) | [19](docs/todo.md#19-element-styling)         |
+| 23    | Boxes and dividers                      | [18](docs/todo.md#18-boxes-and-dividers)      |
+| 24    | Google Drive                            | [13](docs/todo.md#13-google-drive)            |
+| 25    | PWA                                     | [14](docs/todo.md#14-pwa)                     |
+| 26    | More languages                          | [17](docs/todo.md#17-more-languages)          |
+| 27    | Printing and PDF export                 | [15](docs/todo.md#15-printing-and-pdf-export) |
 
 ## Development
 

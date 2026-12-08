@@ -3,6 +3,7 @@ import { builtins } from "@/script/builtins";
 import { capture, raise, type Result } from "@/script/errors";
 import {
   concatenate,
+  containsImage,
   hasMarkup,
   isMapValue,
   isReferenceTab,
@@ -120,6 +121,8 @@ function evaluateBinary(expression: BinaryExpression, scope: Scope): Value {
       return !valuesEqual(left, right);
     case "+":
       if (concatenates(left) || concatenates(right)) {
+        rejectImage(left, leftExpression.span);
+        rejectImage(right, rightExpression.span);
         return concatenate(left, right);
       }
       return arithmetic(expression, left, right, (a, b) => a + b);
@@ -182,6 +185,12 @@ function evaluateCall(expression: Extract<Expression, { kind: "call" }>, scope: 
     return raise("invalidArgumentCount", { name, expected: 1 }, span);
   }
   return builtin.evaluate(value);
+}
+
+function rejectImage(value: Value, span: Span) {
+  if (containsImage(value)) {
+    raise("imageNotJoinable", {}, span);
+  }
 }
 
 function concatenates(value: Value) {

@@ -42,6 +42,7 @@ describe("default colors", () => {
     expect(elementTypes.map((type) => [type, defaultColorKey(type)])).toEqual([
       ["text", "ink"],
       ["label", "ink"],
+      ["image", "ink"],
       ["textarea", "ink"],
       ["number", "primary"],
       ["checkbox", undefined],
@@ -53,6 +54,7 @@ describe("default colors", () => {
     expect(elementTypes.map((type) => [type, defaultBackgroundKey(type)])).toEqual([
       ["text", undefined],
       ["label", undefined],
+      ["image", undefined],
       ["textarea", undefined],
       ["number", "primary"],
       ["checkbox", "primary"],
@@ -66,6 +68,7 @@ describe("element dialog tabs", () => {
     expect(elementTypes.map((type) => [type, elementDialogTabs(type)])).toEqual([
       ["text", ["content", "style", "layout"]],
       ["label", ["content", "style", "layout"]],
+      ["image", ["image", "layout"]],
       ["textarea", ["variable", "style", "layout"]],
       ["number", ["variable", "style", "layout"]],
       ["checkbox", ["variable", "style", "layout"]],
@@ -77,6 +80,7 @@ describe("element dialog tabs", () => {
     expect(elementDialogTabOf("content")).toBe("content");
     expect(elementDialogTabOf("style")).toBe("style");
     expect(elementDialogTabOf("option:abc")).toBe("options");
+    expect(elementDialogTabOf("source")).toBe("image");
     expect(["name", "min", "max", "step", "segments"].map((field) => elementDialogTabOf(field as "name"))).toEqual(Array(5).fill("variable"));
   });
 });

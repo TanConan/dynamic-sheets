@@ -11,6 +11,7 @@ defineProps<{
   highlights: readonly Span[];
   uses: readonly Use[];
   tags?: readonly string[];
+  problem?: string;
   openLabel?: string;
 }>();
 
@@ -30,7 +31,8 @@ defineSlots<{
     <MaskedIcon class="icon-row__preview" :image="image" :label="iconKey" />
     <span class="icon-row__name">
       <HighlightedText class="icon-row__key" :title="iconKey" :text="iconKey" :highlights="highlights" />
-      <span v-if="tags?.length" class="icon-row__tags">{{ tags.join(", ") }}</span>
+      <span v-if="problem" class="icon-row__problem">{{ problem }}</span>
+      <span v-else-if="tags?.length" class="icon-row__tags">{{ tags.join(", ") }}</span>
     </span>
     <template v-if="$slots.actions" #actions>
       <slot name="actions" />
@@ -56,6 +58,13 @@ defineSlots<{
   flex-shrink: 0;
   max-width: 100%;
   font-family: var(--font-family-mono);
+}
+
+.icon-row__problem {
+  @include truncate;
+  min-width: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-xs);
 }
 
 .icon-row__tags {

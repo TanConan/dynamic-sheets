@@ -17,7 +17,20 @@ function sampleSheet(): Sheet {
 describe("sheet files", () => {
   it("round-trips a sheet through serialization", () => {
     const sheet = sampleSheet();
-    expect(parseSheetFile(serializeSheet(sheet))).toEqual({ ok: true, sheet });
+    expect(parseSheetFile(serializeSheet(sheet))).toEqual({ ok: true, sheet, files: {} });
+  });
+
+  it("writes the embedded files after the sheet and reads them separately", () => {
+    const sheet = sampleSheet();
+    const files = { ["a".repeat(64)]: "data:image/png;base64,AAAA" };
+    const text = serializeSheet(sheet, files);
+    expect(JSON.parse(text)).toMatchObject({ files });
+    expect(parseSheetFile(text)).toEqual({ ok: true, sheet, files });
+    expect(serializeSheet(sheet)).not.toContain('"files"');
+    expect(readSheet({ ...sheet, files: { nope: "data:," } })).toMatchObject({
+      ok: false,
+      error: { code: "invalidSheet", issues: [expect.stringContaining("files")] },
+    });
   });
 
   it("creates new sheets with an A4 page", () => {
@@ -60,7 +73,7 @@ describe("sheet files", () => {
 
   it("reads sheets without icons and rejects duplicate, built-in or invalid custom icons", () => {
     const sheet = sampleSheet();
-    const icon = { key: "aura", svg: "<svg></svg>" };
+    const icon = { key: "aura", file: "a".repeat(64) };
     expect(readSheet({ ...sheet, resources: { colors: sheet.resources.colors } })).toMatchObject({ ok: true, sheet: { resources: { icons: [] } } });
     expect(readSheet({ ...sheet, resources: { ...sheet.resources, icons: [icon, icon] } })).toMatchObject({
       ok: false,
@@ -70,7 +83,7 @@ describe("sheet files", () => {
       ok: false,
       error: { code: "invalidSheet", issues: [expect.stringContaining("built in")] },
     });
-    expect(readSheet({ ...sheet, resources: { ...sheet.resources, icons: [{ ...icon, svg: "<png>" }] } })).toMatchObject({ ok: false });
+    expect(readSheet({ ...sheet, resources: { ...sheet.resources, icons: [{ ...icon, file: "aura.svg" }] } })).toMatchObject({ ok: false });
   });
 
   it("rejects duplicate ids", () => {

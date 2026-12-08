@@ -97,6 +97,7 @@ useHighlight(root, () => props.highlight);
           :image="icons.imageOf(icon.key)"
           :highlights="highlights"
           :uses="icons.usesOf(icon.key)"
+          :problem="icons.isMissing(icon.key) ? t('iconsTab.missingFile') : undefined"
           :open-label="t('iconsTab.edit', { key: icon.key })"
           :expanded="isExpanded(icon.key)"
           :data-highlight-key="icon.key"

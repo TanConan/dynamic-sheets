@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { BUILT_IN_ICONS, isBuiltInIconKey } from "@/model/built-in-icons";
+import { fileIdSchema } from "@/model/files";
 import { copyName } from "@/model/names";
 import { isValidIdentifier } from "@/script/identifiers";
 
@@ -20,18 +21,20 @@ export function iconFileProblem(svg: string): IconFileProblem | undefined {
   if (svgBytes(svg) > MAX_ICON_BYTES) {
     return "tooLarge";
   }
-  return SVG_DOCUMENT.test(svg) ? undefined : "invalid";
+  return isSvgDocument(svg) ? undefined : "invalid";
 }
 
-export const iconSvgSchema = z.string().refine((svg) => iconFileProblem(svg) === undefined);
+export function isSvgDocument(svg: string) {
+  return SVG_DOCUMENT.test(svg);
+}
 
 export const iconContentSchema = z.object({
-  svg: iconSvgSchema,
+  file: fileIdSchema,
 });
 
 export const sheetIconSchema = z.object({
   key: z.string().refine(isValidIdentifier),
-  svg: iconSvgSchema,
+  file: fileIdSchema,
 });
 
 export type IconContent = z.infer<typeof iconContentSchema>;
@@ -75,7 +78,18 @@ export function iconKeyProblem(icons: readonly SheetIcon[], key: string, current
 
 const SVG_ROOT_WITHOUT_NAMESPACE = /<svg(?![^>]*\sxmlns\s*=)(?=[\s>/])/i;
 
+export function svgDocument(svg: string) {
+  return svg.replace(SVG_ROOT_WITHOUT_NAMESPACE, '<svg xmlns="http://www.w3.org/2000/svg"');
+}
+
+export function svgBlob(svg: string) {
+  return new Blob([svgDocument(svg)], { type: "image/svg+xml" });
+}
+
 export function iconMaskImage(svg: string) {
-  const document = svg.replace(SVG_ROOT_WITHOUT_NAMESPACE, '<svg xmlns="http://www.w3.org/2000/svg"');
-  return `url("data:image/svg+xml,${encodeURIComponent(document)}")`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svgDocument(svg))}")`;
+}
+
+export function maskImageOfUrl(url: string) {
+  return `url("${url}")`;
 }

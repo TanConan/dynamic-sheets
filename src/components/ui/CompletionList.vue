@@ -34,6 +34,7 @@ const emit = defineEmits<{
     <template #item="{ item }">
       <ColorSwatch v-if="item.preview?.kind === 'color'" class="completion-list__icon" :color="item.preview.color" />
       <MaskedIcon v-else-if="item.preview?.kind === 'icon'" class="completion-list__icon completion-list__icon--preview" :image="item.preview.image" />
+      <img v-else-if="item.preview?.kind === 'image'" class="completion-list__icon completion-list__icon--image" :src="item.preview.url" alt="" />
       <component :is="item.icon" v-else-if="item.icon" class="completion-list__icon" aria-hidden="true" />
       <span class="completion-list__label">{{ item.label }}</span>
       <span v-if="item.detail" class="completion-list__detail">{{ item.detail }}</span>
@@ -56,6 +57,11 @@ const emit = defineEmits<{
   // An icon resource shows itself in the text color, as on the sheet.
   &--preview {
     color: var(--color-text);
+  }
+
+  // An image resource shows a thumbnail of itself.
+  &--image {
+    object-fit: contain;
   }
 }
 

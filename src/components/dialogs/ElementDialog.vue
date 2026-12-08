@@ -4,12 +4,14 @@ import { useI18n } from "vue-i18n";
 
 import DisplayField from "@/components/dialogs/element/DisplayField.vue";
 import ElementProblems from "@/components/dialogs/element/ElementProblems.vue";
+import ImageSettings from "@/components/dialogs/element/ImageSettings.vue";
 import LayoutSettings from "@/components/dialogs/element/LayoutSettings.vue";
 import NameField from "@/components/dialogs/element/NameField.vue";
 import NumberRangeSettings from "@/components/dialogs/element/NumberRangeSettings.vue";
 import OrientedDisplaySettings from "@/components/dialogs/element/OrientedDisplaySettings.vue";
 import OptionsEditor from "@/components/dialogs/element/OptionsEditor.vue";
 import StyleSettings from "@/components/dialogs/element/StyleSettings.vue";
+import EditImageDialog from "@/components/dialogs/resources/EditImageDialog.vue";
 import TextContentSettings from "@/components/dialogs/element/TextContentSettings.vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import AppDialog from "@/components/ui/AppDialog.vue";
@@ -21,6 +23,7 @@ import { useDesignStore } from "@/stores/design-store";
 import { useDialogStore, type FieldFocus } from "@/stores/dialog-store";
 import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
+import IconImage from "~icons/lucide/image";
 import IconLayoutGrid from "~icons/lucide/layout-grid";
 import IconList from "~icons/lucide/list";
 import IconPalette from "~icons/lucide/palette";
@@ -28,7 +31,7 @@ import IconTrash from "~icons/lucide/trash";
 import IconType from "~icons/lucide/type";
 import IconVariable from "~icons/lucide/variable";
 
-const TAB_ICONS = { content: IconType, variable: IconVariable, options: IconList, style: IconPalette, layout: IconLayoutGrid } as const;
+const TAB_ICONS = { content: IconType, image: IconImage, variable: IconVariable, options: IconList, style: IconPalette, layout: IconLayoutGrid } as const;
 
 const { t } = useI18n();
 const dialogs = useDialogStore();
@@ -125,6 +128,10 @@ function remove() {
         <TextContentSettings :element="element" />
       </FieldGroup>
 
+      <FieldGroup v-else-if="tab === 'image' && element.type === 'image'">
+        <ImageSettings :element="element" />
+      </FieldGroup>
+
       <FieldGroup v-else-if="tab === 'variable' && isNamedElement(element)">
         <NameField :element="element" data-field="name" />
         <OrientedDisplaySettings v-if="element.type === 'number' || element.type === 'choice'" :element="element" />
@@ -149,6 +156,7 @@ function remove() {
       <AppButton class="element-dialog__delete" variant="ghost" :icon="IconTrash" @click="remove">{{ t("design.delete") }}</AppButton>
       <AppButton variant="primary" @click="dialogs.close">{{ t("common.done") }}</AppButton>
     </template>
+    <EditImageDialog host="element" />
   </AppDialog>
 </template>
 

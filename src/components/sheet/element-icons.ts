@@ -7,6 +7,7 @@ import IconBatteryMedium from "~icons/lucide/battery-medium";
 import IconCircleCheck from "~icons/lucide/circle-check";
 import IconCircleDot from "~icons/lucide/circle-dot";
 import IconHash from "~icons/lucide/hash";
+import IconImage from "~icons/lucide/image";
 import IconListChecks from "~icons/lucide/list-checks";
 import IconSquareCheck from "~icons/lucide/square-check";
 import IconSquareChevronDown from "~icons/lucide/square-chevron-down";
@@ -22,6 +23,7 @@ export const elementIcons: Record<ElementType, Component> = {
   number: IconHash,
   checkbox: IconSquareCheck,
   choice: IconListChecks,
+  image: IconImage,
 };
 
 export const displayIcons: { [Kind in DisplayKind]: Record<Display<Kind>, Component> } = {

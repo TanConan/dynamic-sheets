@@ -1,11 +1,12 @@
 import { z } from "zod";
 
+import { embeddedFilesSchema, type EmbeddedFiles } from "@/model/files";
 import { CURRENT_SHEET_VERSION, SHEET_FORMAT, sheetSchema, type Sheet } from "@/model/sheet";
 
 export type SheetFileError =
   { code: "invalidJson" } | { code: "notASheet" } | { code: "unsupportedVersion"; version: number } | { code: "invalidSheet"; issues: string[] };
 
-export type SheetFileResult = { ok: true; sheet: Sheet } | { ok: false; error: SheetFileError };
+export type SheetFileResult = { ok: true; sheet: Sheet; files: EmbeddedFiles } | { ok: false; error: SheetFileError };
 
 export type SheetData = Record<string, unknown>;
 
@@ -20,8 +21,9 @@ const headerSchema = z.looseObject({
   version: z.int().positive(),
 });
 
-export function serializeSheet(sheet: Sheet) {
-  return `${JSON.stringify(sheet, null, 2)}\n`;
+export function serializeSheet(sheet: Sheet, files: EmbeddedFiles = {}) {
+  const data = Object.keys(files).length === 0 ? sheet : { ...sheet, files };
+  return `${JSON.stringify(data, null, 2)}\n`;
 }
 
 export function parseSheetFile(text: string): SheetFileResult {
@@ -45,12 +47,15 @@ export function readSheet(data: unknown): SheetFileResult {
     return { ok: false, error: { code: "unsupportedVersion", version } };
   }
 
-  const parsed = sheetSchema.safeParse(migrateSheet(header.data, version, CURRENT_SHEET_VERSION));
-  if (!parsed.success) {
-    return { ok: false, error: { code: "invalidSheet", issues: parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`) } };
+  const { files: embedded = {}, ...sheetData } = migrateSheet(header.data, version, CURRENT_SHEET_VERSION);
+  const parsed = sheetSchema.safeParse(sheetData);
+  const files = embeddedFilesSchema.safeParse(embedded);
+  if (!parsed.success || !files.success) {
+    const issues = [...(parsed.error?.issues ?? []), ...(files.error?.issues.map((issue) => ({ ...issue, path: ["files", ...issue.path] })) ?? [])];
+    return { ok: false, error: { code: "invalidSheet", issues: issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`) } };
   }
 
-  return { ok: true, sheet: parsed.data };
+  return { ok: true, sheet: parsed.data, files: files.data };
 }
 
 export function migrateSheet(data: SheetData, fromVersion: number, toVersion: number, migrations: ReadonlyMap<number, Migration> = sheetMigrations): SheetData {

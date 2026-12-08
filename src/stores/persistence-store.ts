@@ -3,6 +3,8 @@ import { ref, watch } from "vue";
 
 import { i18n } from "@/i18n";
 
+import type { DevSheet } from "@/model/dev-sheets";
+import { sheetFileIds } from "@/model/resource-kinds";
 import type { Sheet } from "@/model/sheet";
 import { parseSheetFile, serializeSheet, type SheetFileError } from "@/model/sheet-file";
 import { deleteBrowserSheet, listBrowserSheets, readBrowserSheet, touchBrowserSheet, writeBrowserSheet } from "@/persistence/browser-sheets";
@@ -22,6 +24,7 @@ import { sameLocation, type SheetLocation } from "@/persistence/locations";
 import { debounce } from "@/stores/debounce";
 import { useDialogStore } from "@/stores/dialog-store";
 import { useEditorStore } from "@/stores/editor-store";
+import { useFileStore } from "@/stores/file-store";
 import { useHistoryStore } from "@/stores/history-store";
 import { useRecentStore, type RecentFile } from "@/stores/recent-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -54,6 +57,7 @@ export const usePersistenceStore = defineStore("persistence", () => {
   const recent = useRecentStore();
   const toasts = useToastStore();
   const settings = useSettingsStore();
+  const files = useFileStore();
 
   const location = ref<SheetLocation | null>(null);
   const status = ref<SaveStatus>("draft");
@@ -97,10 +101,30 @@ export const usePersistenceStore = defineStore("persistence", () => {
     }
     ready.value = true;
     active = true;
+    void cleanUpFiles().catch(() => undefined);
   }
 
-  function skipRestore() {
+  async function showDevSheet({ sheet, files: embedded }: DevSheet) {
+    await files.importFiles(embedded);
+    sheetStore.load(sheet);
     ready.value = true;
+  }
+
+  async function cleanUpFiles() {
+    const referenced = new Set(sheetFileIds(sheetStore.sheet));
+    const browserSheets = await listBrowserSheets();
+    const texts = [await readDraft(), ...(await Promise.all(browserSheets.map((sheet) => readBrowserSheet(sheet.id))))];
+    for (const text of texts) {
+      if (text === undefined) {
+        continue;
+      }
+      const parsed = parseSheetFile(text);
+      if (!parsed.ok) {
+        return;
+      }
+      sheetFileIds(parsed.sheet).forEach((id) => referenced.add(id));
+    }
+    await files.cleanUp(referenced);
   }
 
   async function restoreCurrent() {
@@ -188,7 +212,7 @@ export const usePersistenceStore = defineStore("persistence", () => {
     const sheet = JSON.parse(snapshot) as Sheet;
     status.value = "saving";
     try {
-      await writeTo(target, serializeSheet(sheet), sheet.name, askPermission);
+      await writeTo(target, await sheetText(sheet, target.kind === "disk"), sheet.name, askPermission);
     } catch {
       if (sameLocation(target, location.value)) {
         status.value = "error";
@@ -220,9 +244,14 @@ export const usePersistenceStore = defineStore("persistence", () => {
     recent.rememberFile({ id: target.id, name, fileName: handle.name, usedAt });
   }
 
+  async function sheetText(sheet: Sheet, embedFiles: boolean) {
+    return serializeSheet(sheet, embedFiles ? await files.exportFiles(sheetFileIds(sheet)) : {});
+  }
+
   function show(sheet: Sheet, nextLocation: SheetLocation | null) {
     pendingSave.cancel();
     sheetStore.load(sheet);
+    void files.touch(sheetFileIds(sheet));
     location.value = nextLocation;
     reopening.value = null;
     savedSnapshot = history.committed;
@@ -259,7 +288,7 @@ export const usePersistenceStore = defineStore("persistence", () => {
   async function readSheetAt(target: SheetLocation, askPermission: boolean): Promise<ReadResult> {
     if (target.kind === "browser") {
       const text = await readBrowserSheet(target.id);
-      return text === undefined ? { ok: false, error: { code: "notFound" } } : parseText(text);
+      return text === undefined ? { ok: false, error: { code: "notFound" } } : readText(text);
     }
     const handle = await readFileHandle(target.id);
     if (handle === undefined) {
@@ -273,7 +302,7 @@ export const usePersistenceStore = defineStore("persistence", () => {
 
   async function readHandle(handle: FileSystemFileHandle): Promise<ReadResult> {
     const text = await readFileText(handle).catch(() => undefined);
-    return text === undefined ? { ok: false, error: { code: "readFailed" } } : parseText(text, handle.name);
+    return text === undefined ? { ok: false, error: { code: "readFailed" } } : readText(text, handle.name);
   }
 
   async function markUsed(target: SheetLocation, name: string, fileName: string | undefined) {
@@ -447,7 +476,7 @@ export const usePersistenceStore = defineStore("persistence", () => {
     if (file === undefined) {
       return;
     }
-    const result = parseText(await file.text());
+    const result = await readText(await file.text());
     if (!result.ok) {
       failOpening(result.error);
       return;
@@ -488,9 +517,18 @@ export const usePersistenceStore = defineStore("persistence", () => {
     await refreshOpenable();
   }
 
-  function downloadCopy() {
+  async function downloadCopy() {
     editor.finishEditing();
-    downloadText(fileNameFor(sheetStore.sheet.name, "sheet"), sheetStore.serialize());
+    downloadText(fileNameFor(sheetStore.sheet.name, "sheet"), await sheetText(sheetStore.sheet, true));
+  }
+
+  async function readText(text: string, fileName?: string): Promise<ReadResult> {
+    const parsed = parseSheetFile(text);
+    if (!parsed.ok) {
+      return parsed;
+    }
+    await files.importFiles(parsed.files);
+    return { ok: true, sheet: parsed.sheet, fileName };
   }
 
   function hasUnsavedChanges() {
@@ -509,7 +547,7 @@ export const usePersistenceStore = defineStore("persistence", () => {
     openable,
     canUseFiles,
     start,
-    skipRestore,
+    showDevSheet,
     newSheet,
     save,
     saveAs,
@@ -527,9 +565,4 @@ export const usePersistenceStore = defineStore("persistence", () => {
 
 function openErrorMessage(error: OpenError) {
   return i18n.global.t(`sheetFile.errors.${error.code}`, "version" in error ? { version: error.version } : {});
-}
-
-function parseText(text: string, fileName?: string): ReadResult {
-  const parsed = parseSheetFile(text);
-  return parsed.ok ? { ok: true, sheet: parsed.sheet, fileName } : parsed;
 }

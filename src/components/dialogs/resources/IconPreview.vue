@@ -2,16 +2,20 @@
 import { computed } from "vue";
 
 import MaskedIcon from "@/components/ui/MaskedIcon.vue";
-import { iconContentSchema, iconMaskImage } from "@/model/sheet-icons";
+import { iconContentSchema, maskImageOfUrl } from "@/model/sheet-icons";
+import { useFileStore } from "@/stores/file-store";
 
 const props = defineProps<{
   content: unknown;
   title: string;
 }>();
 
+const files = useFileStore();
+
 const image = computed(() => {
   const icon = iconContentSchema.safeParse(props.content).data;
-  return icon === undefined ? undefined : iconMaskImage(icon.svg);
+  const url = icon === undefined ? undefined : files.urlOf(icon.file);
+  return url === undefined ? undefined : maskImageOfUrl(url);
 });
 </script>
 

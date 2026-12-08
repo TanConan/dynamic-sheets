@@ -4,6 +4,7 @@ import { isBuiltInIconKey } from "@/model/built-in-icons";
 import { elementSchema, type SheetElement } from "@/model/elements";
 import { defaultColors, sheetColorSchema, THEME_COLOR_KEYS } from "@/model/sheet-colors";
 import { sheetIconSchema } from "@/model/sheet-icons";
+import { sheetImageSchema } from "@/model/sheet-images";
 
 export const SHEET_FORMAT = "dynamic-sheet";
 export const CURRENT_SHEET_VERSION = 1;
@@ -43,6 +44,7 @@ export const sheetSchema = z
     resources: z.object({
       colors: z.array(sheetColorSchema),
       icons: z.array(sheetIconSchema).default([]),
+      images: z.array(sheetImageSchema).default([]),
     }),
     values: z.record(z.string(), valueSchema),
   })
@@ -64,6 +66,9 @@ export const sheetSchema = z
     }
     for (const key of iconKeys.filter(isBuiltInIconKey)) {
       context.addIssue({ code: "custom", message: `Icon "${key}" is built in`, path: ["resources", "icons"] });
+    }
+    for (const key of duplicates(sheet.resources.images.map((image) => image.key))) {
+      context.addIssue({ code: "custom", message: `Duplicate image "${key}"`, path: ["resources", "images"] });
     }
   });
 
@@ -116,7 +121,7 @@ export function createSheet(firstPageName: string): Sheet {
       grid: { cellSize: 5 },
       pages: [createPage(firstPageName)],
     },
-    resources: { colors: defaultColors(), icons: [] },
+    resources: { colors: defaultColors(), icons: [], images: [] },
     values: {},
   };
 }

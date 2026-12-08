@@ -48,6 +48,24 @@ describe("script store", () => {
     expect(text(script.contentOf(total.id))).toBe("Total: 27");
   });
 
+  it("evaluates the source of an image element to an image", () => {
+    const { sheet, script, add } = setup();
+    sheet.addImages([{ key: "map", source: { kind: "link", url: "https://example.com/map.png" }, description: "" }]);
+    const choice = add("checkbox", { name: "detailed" });
+    const image = add("image", { source: "detailed ? #image.map : #image.sketch" });
+    const empty = add("image");
+
+    expect(script.imageOf(image.id)).toMatchObject({ ok: false, error: { code: "unknownResource" } });
+    sheet.setValue(choice.id, true);
+    expect(script.imageOf(image.id)).toEqual({ ok: true, value: { tab: "image", key: "map" } });
+    expect(script.imageOf(empty.id)).toBeUndefined();
+
+    sheet.updateElement(image.id, { source: "detailed" });
+    expect(script.fieldErrorsOf(image.id).source).toMatchObject([{ code: "expectedType", params: { expected: "image", actual: "boolean" } }]);
+    expect(script.errorsOf(image.id)).toHaveLength(1);
+    expect(script.usesOf("detailed")).toMatchObject([{ elementId: image.id, field: "source" }]);
+  });
+
   it("uses textarea declarations and exposes the rendered textarea as a variable", () => {
     const { sheet, script, add } = setup();
     const notes = add("textarea", { name: "notes" });

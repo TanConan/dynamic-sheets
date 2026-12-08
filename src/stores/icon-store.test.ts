@@ -1,7 +1,8 @@
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MAX_ICON_BYTES } from "@/model/sheet-icons";
+import { fileIdOf } from "@/model/files";
+import { MAX_ICON_BYTES, svgBlob } from "@/model/sheet-icons";
 import { useHistoryStore } from "@/stores/history-store";
 import { useIconStore } from "@/stores/icon-store";
 import { useScriptStore } from "@/stores/script-store";
@@ -10,6 +11,20 @@ import { useToastStore } from "@/stores/toast-store";
 
 const SHIELD = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2 4 6v6c0 5 8 10 8 10s8-5 8-10V6z"/></svg>';
 const STAR = '<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>\n';
+
+vi.mock("@/persistence/stored-files", () => {
+  const files = new Map<string, unknown>();
+  return {
+    readStoredFile: (id: string) => Promise.resolve(files.get(id)),
+    writeStoredFile: (id: string, file: unknown) => Promise.resolve(void files.set(id, file)),
+    touchStoredFiles: () => Promise.resolve(),
+    staleStoredFileIds: () => Promise.resolve([]),
+    deleteStoredFiles: () => Promise.resolve(),
+  };
+});
+
+const SHIELD_FILE = await fileIdOf(svgBlob(SHIELD));
+const STAR_FILE = await fileIdOf(svgBlob(STAR.trim()));
 
 function svgFile(name: string, content = SHIELD) {
   return new File([content], name, { type: "image/svg+xml" });
@@ -37,7 +52,7 @@ describe("icon store", () => {
     expect(icons.isAdding).toBe(true);
     expect(icons.key).toBe("tower_shield");
     icons.save();
-    expect(sheet.icons).toEqual([{ key: "tower_shield", svg: SHIELD }]);
+    expect(sheet.icons).toEqual([{ key: "tower_shield", file: SHIELD_FILE }]);
     expect(icons.isEditing).toBe(false);
     history.undo();
     expect(sheet.icons).toEqual([]);
@@ -82,7 +97,7 @@ describe("icon store", () => {
     ]);
     expect(added).toEqual(["aura", "aura_2", "icon_2_swords", "star_2"]);
     expect(sheet.icons.map((icon) => icon.key)).toEqual(added);
-    expect(sheet.findIcon("aura")?.svg).toBe(STAR.trim());
+    expect(sheet.findIcon("aura")?.file).toBe(STAR_FILE);
     expect(toasts.toasts).toHaveLength(1);
     history.undo();
     expect(sheet.icons).toEqual([]);
@@ -90,7 +105,7 @@ describe("icon store", () => {
 
   it("renames an icon with every reference and replaces its file, keeping the key", async () => {
     const { sheet, icons, history } = setup();
-    sheet.addIcons([{ key: "shield_2", svg: SHIELD }]);
+    sheet.addIcons([{ key: "shield_2", file: SHIELD_FILE }]);
     const textId = addText(sheet, "${#icon.shield_2} Block");
     history.commit();
 
@@ -103,17 +118,17 @@ describe("icon store", () => {
     icons.edit("bulwark");
     await icons.replaceFile(svgFile("star.svg", STAR));
     icons.save();
-    expect(sheet.icons).toEqual([{ key: "bulwark", svg: STAR.trim() }]);
+    expect(sheet.icons).toEqual([{ key: "bulwark", file: STAR_FILE }]);
 
     history.undo();
     history.undo();
-    expect(sheet.icons).toEqual([{ key: "shield_2", svg: SHIELD }]);
+    expect(sheet.icons).toEqual([{ key: "shield_2", file: SHIELD_FILE }]);
     expect(sheet.findElement(textId)).toMatchObject({ content: "${#icon.shield_2} Block" });
   });
 
   it("asks before removing a used icon", () => {
     const { sheet, icons } = setup();
-    sheet.addIcons([{ key: "aura", svg: SHIELD }]);
+    sheet.addIcons([{ key: "aura", file: SHIELD_FILE }]);
     addText(sheet, "${#icon.aura}");
 
     icons.edit("aura");
@@ -128,8 +143,8 @@ describe("icon store", () => {
   it("moves custom icons as undo steps", () => {
     const { sheet, icons, history } = setup();
     sheet.addIcons([
-      { key: "a", svg: SHIELD },
-      { key: "b", svg: STAR },
+      { key: "a", file: SHIELD_FILE },
+      { key: "b", file: STAR_FILE },
     ]);
     history.commit();
     icons.move("b", 0);
@@ -138,12 +153,13 @@ describe("icon store", () => {
     expect(sheet.icons.map((icon) => icon.key)).toEqual(["a", "b"]);
   });
 
-  it("knows the image of built-in and custom icons and their unknown references", () => {
+  it("knows the image of built-in and custom icons and their unknown references", async () => {
     const { sheet, icons, script } = setup();
-    sheet.addIcons([{ key: "aura", svg: SHIELD }]);
+    sheet.addIcons([{ key: "aura", file: SHIELD_FILE }]);
     const textId = addText(sheet, "${#icon.heart} ${#icon.aura} ${#icon.nope}");
     expect(icons.imageOf("heart")).toMatch(/^url\("data:image\/svg\+xml,/);
-    expect(icons.imageOf("aura")).toContain(encodeURIComponent("<path"));
+    icons.imageOf("aura");
+    await vi.waitFor(() => expect(icons.imageOf("aura")).toMatch(/^url\("blob:/));
     expect(icons.imageOf("nope")).toBeUndefined();
     expect(script.unknownResources.icon).toMatchObject([{ key: "nope", uses: [{ elementId: textId }] }]);
     expect(script.errorsOf(textId)).toMatchObject([{ code: "unknownResource", params: { tab: "icon", key: "nope" } }]);

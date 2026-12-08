@@ -1,9 +1,11 @@
 <script lang="ts" setup>
 import { onMounted, useTemplateRef } from "vue";
 
-import { rangeForOffsets } from "@/components/sheet/text-range";
+import { pointOffsetIn, rangeForOffsets, selectionOffsetIn } from "@/components/sheet/text-range";
 import { useTemplateHighlights } from "@/composables/use-template-highlights";
+import { insertSourcesOf, type ImageInsertSource } from "@/model/sheet-images";
 import { useEditorStore } from "@/stores/editor-store";
+import { useImageStore } from "@/stores/image-store";
 
 const props = defineProps<{
   elementId: string;
@@ -11,6 +13,7 @@ const props = defineProps<{
 }>();
 
 const editor = useEditorStore();
+const images = useImageStore();
 const input = useTemplateRef("input");
 const highlights = useTemplateHighlights(input, { allowDeclarations: props.allowDeclarations });
 
@@ -23,6 +26,28 @@ function finishUnlessWindowLostFocus() {
   if (document.hasFocus()) {
     editor.finishEditing();
   }
+}
+
+function pasteImages(event: ClipboardEvent) {
+  const sources = insertSourcesOf(event.clipboardData);
+  if (sources.length > 0 && input.value !== null) {
+    event.preventDefault();
+    insertImages(sources, selectionOffsetIn(input.value));
+  }
+}
+
+function dropImages(event: DragEvent) {
+  const sources = insertSourcesOf(event.dataTransfer);
+  if (sources.length > 0 && input.value !== null) {
+    event.preventDefault();
+    insertImages(sources, pointOffsetIn(input.value, { x: event.clientX, y: event.clientY }) ?? selectionOffsetIn(input.value));
+  }
+}
+
+function insertImages(sources: readonly ImageInsertSource[], offset: number | undefined) {
+  const text = input.value?.textContent ?? "";
+  editor.finishEditing();
+  images.insertImages(sources, { kind: "textarea", elementId: props.elementId, offset: offset ?? text.length }, "sheet");
 }
 
 defineExpose({ element: input });
@@ -71,6 +96,8 @@ function scrollCaretIntoView(element: HTMLElement, range: Range) {
     spellcheck="false"
     @input="handleInput"
     @blur="finishUnlessWindowLostFocus"
+    @paste="pasteImages"
+    @drop="dropImages"
   />
 </template>
 

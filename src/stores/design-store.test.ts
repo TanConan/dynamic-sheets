@@ -124,7 +124,7 @@ describe("design store", () => {
   it("pastes into the most visible page, at the copied position when it is in view", () => {
     const { sheet, design, pageId } = setup();
     const second = sheet.addPage();
-    const copied = { elements: [createElement("checkbox", { x: 20, y: 30 })], values: {}, resources: {} };
+    const copied = { elements: [createElement("checkbox", { x: 20, y: 30 })], values: {}, resources: {}, files: {} };
     const areas = [
       { pageId, area: { x: 0, y: 50, w: 42, h: 9 } },
       { pageId: second.id, area: { x: 0, y: 0, w: 42, h: 40 } },
@@ -146,7 +146,10 @@ describe("design store", () => {
     const textarea = sheet.addElement(pageId, "textarea", { x: 0, y: 0 });
     sheet.setValue(textarea?.id ?? "", "@{amount = 1}");
 
-    design.paste({ elements: [{ ...createElement("number", { x: 0, y: 20 }), name: "amount" }], values: {}, resources: {} }, { kind: "view", areas: [] });
+    design.paste(
+      { elements: [{ ...createElement("number", { x: 0, y: 20 }), name: "amount" }], values: {}, resources: {}, files: {} },
+      { kind: "view", areas: [] },
+    );
     expect(design.selectedElements).toMatchObject([{ name: "amount_2" }]);
   });
 

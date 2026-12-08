@@ -37,7 +37,7 @@ function setup() {
   stored.set(sheet.sheet, { red: { value: "#e00" }, blue: { value: "#00f" } });
   const paste = (resources: Record<string, Record<string, unknown>>, content = "") =>
     design.paste(
-      { elements: [{ ...createElement("text", { x: 0, y: 0 }), content }], values: {}, resources },
+      { elements: [{ ...createElement("text", { x: 0, y: 0 }), content }], values: {}, resources, files: {} },
       { kind: "cell", pageId, position: { x: 2, y: 2 } },
     );
   return { sheet, dialogs, history, resourcePaste, paste };

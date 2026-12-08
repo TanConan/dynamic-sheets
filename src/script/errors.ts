@@ -40,7 +40,10 @@ export interface ScriptErrorParams {
   maxBelowMin: { min: string };
   stepNotPositive: NoParams;
   segmentsNegative: NoParams;
-  widthNotPositive: NoParams;
+  sizeNotPositive: { name: string };
+  invalidFit: { fits: string };
+  optionNotForType: { name: string; type: ValueType };
+  imageNotJoinable: NoParams;
   divisionByZero: NoParams;
   invalidNumber: NoParams;
   invalidName: { name: string };

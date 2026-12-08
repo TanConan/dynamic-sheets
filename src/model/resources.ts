@@ -22,6 +22,11 @@ export interface ResourceKind {
   resourcesOf(sheet: Sheet): Readonly<Record<string, unknown>>;
   add(sheet: Sheet, key: string, content: unknown): void;
   renameReferences(content: unknown, renames: ResourceRenames): unknown;
+  filesOf?(content: unknown): string[];
+}
+
+export function resourceFiles(resources: ResourceContents, kinds: readonly ResourceKind[]): string[] {
+  return kinds.flatMap((kind) => Object.values(resources[kind.tab] ?? {}).flatMap((content) => kind.filesOf?.(content) ?? []));
 }
 
 export function sheetResources(sheet: Sheet, kinds: readonly ResourceKind[]): ResourceContents {

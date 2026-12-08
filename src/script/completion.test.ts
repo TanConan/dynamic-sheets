@@ -21,6 +21,7 @@ const variables: CompletionVariable[] = [
 ];
 
 const resources: CompletionResources = {
+  image: [{ key: "portrait" }],
   color: [
     { key: "red", preview: { kind: "color", color: "#ef4444" } },
     { key: "blue", preview: { kind: "color", color: "#3b82f6" } },
@@ -250,6 +251,7 @@ describe("complete", () => {
       items: [
         { kind: "resourceTab", label: "color", insert: "color.", caret: 6, reopen: true },
         { kind: "resourceTab", label: "icon", insert: "icon.", caret: 5, reopen: true },
+        { kind: "resourceTab", label: "image", insert: "image.", caret: 6, reopen: true },
       ],
     });
     expect(at("${#col|}", { typed: "l" })).toMatchObject({ from: 3, to: 6, items: [{ label: "color" }] });
@@ -276,6 +278,9 @@ describe("complete", () => {
     expect(labels(at("${hp;|}", { typed: ";" }))).toEqual(["display", "style", "sizes"]);
     expect(labels(at('${hp; display: "progress", |}', { typed: " " }))).toEqual(["min", "max", "width", "segments", "style", "sizes"]);
     expect(labels(at('${hp; display: "tag", |}', { typed: " " }))).toEqual(["tooltip", "style", "sizes"]);
+    expect(labels(at("${#image.portrait; |}", { typed: " " }))).toEqual(["display", "width", "height", "fit", "style", "sizes"]);
+    expect(labels(at("@{pic = #image.portrait; |}", { typed: " " }))).toEqual(["display", "width", "height", "fit", "style", "sizes"]);
+    expect(labels(at("${#image.portrait; fit: |}", { typed: " " }))).toEqual(['"contain"', '"cover"', '"stretch"']);
     expect(labels(at("${gift; display: |}", { typed: " " }))).toEqual([
       '"square-checkmark"',
       '"square"',

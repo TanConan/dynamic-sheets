@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { iconFileProblem, iconKeyFromFileName, iconKeyProblem, iconMaskImage, iconSvg, MAX_ICON_BYTES } from "@/model/sheet-icons";
 
-const ICONS = [{ key: "aura", svg: "<svg></svg>" }];
+const ICONS = [{ key: "aura", file: "a".repeat(64) }];
 
 describe("sheet icons", () => {
   it("accepts SVG documents, also with an XML declaration, comments and a doctype", () => {

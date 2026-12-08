@@ -8,17 +8,21 @@ import type { Sheet } from "@/model/sheet";
 import { iconKeys } from "@/model/sheet-icons";
 import {
   declarationChoiceKeys,
+  evaluateExpression,
   evaluateStyle,
   evaluateVariables,
   expressionOccurrences,
+  failure,
   parseExpressionField,
   parseTemplate,
   referenceTarget,
   renderTemplate,
   scriptError,
   scriptErrorKey,
+  success,
   templateDeclarations,
   templateOccurrences,
+  typeOf,
   type ControlOptionPlace,
   type Expression,
   type Occurrence,
@@ -26,6 +30,7 @@ import {
   type ReferenceValue,
   type RenderedPart,
   type Result,
+  type Scope,
   type ScriptError,
   type Span,
   type Template,
@@ -42,6 +47,7 @@ import {
   type NumberFieldResults,
   type NumberSettings,
 } from "@/script/number-range";
+import { isImageReference } from "@/script/values";
 import { useSheetStore } from "@/stores/sheet-store";
 
 export type VariableOrigin = { kind: "element"; elementId: string } | { kind: "declaration"; elementId: string; span: Span; valueSpan: Span };
@@ -78,6 +84,7 @@ export interface ElementFieldErrors {
   max: ScriptError[];
   step: ScriptError[];
   segments: ScriptError[];
+  source: ScriptError[];
   style: ScriptError[];
 }
 
@@ -87,6 +94,7 @@ interface ParsedElement {
   content?: Template;
   optionLabels?: Template[];
   numberFields?: NumberFieldExpressions;
+  source?: Result<Expression>;
 }
 
 type Values = Sheet["values"];
@@ -103,6 +111,7 @@ export const useScriptStore = defineStore("script", () => {
   const resourceKeys = computed((): Record<ReferenceTab, ReadonlySet<string>> => ({
     color: new Set(sheetStore.colors.map((color) => color.key)),
     icon: new Set(iconKeys(sheetStore.icons)),
+    image: new Set(sheetStore.images.map((image) => image.key)),
   }));
 
   const evaluation = computed(() => evaluateVariables(definitions.value, hasResource));
@@ -146,6 +155,7 @@ export const useScriptStore = defineStore("script", () => {
   const unknownResources = computed((): Record<ReferenceTab, UnknownResourceEntry[]> => ({
     color: unknownResourcesOf("color"),
     icon: unknownResourcesOf("icon"),
+    image: unknownResourcesOf("image"),
   }));
 
   function unknownResourcesOf(tab: ReferenceTab) {
@@ -210,6 +220,16 @@ export const useScriptStore = defineStore("script", () => {
     return fields;
   });
 
+  const imageSources = computed(() => {
+    const sources = new Map<string, Result<ReferenceValue>>();
+    for (const { element, source } of parsedElements.value) {
+      if (source !== undefined) {
+        sources.set(element.id, evaluateImage(source, evaluation.value));
+      }
+    }
+    return sources;
+  });
+
   const numberSettings = computed(() => new Map([...numberFields.value].map(([elementId, fields]) => [elementId, combineNumberFields(fields)])));
 
   const inputValues = computed(() => {
@@ -242,9 +262,9 @@ export const useScriptStore = defineStore("script", () => {
         .flat()
         .forEach((error) => add(elementId, error));
     }
-    for (const [elementId, style] of elementStyles.value) {
-      if (!style.ok) {
-        add(elementId, style.error);
+    for (const [elementId, result] of [...elementStyles.value, ...imageSources.value]) {
+      if (!result.ok) {
+        add(elementId, result.error);
       }
     }
     for (const variable of variables.value) {
@@ -300,6 +320,10 @@ export const useScriptStore = defineStore("script", () => {
     return numberSettings.value.get(elementId);
   }
 
+  function imageOf(elementId: string): Result<ReferenceValue> | undefined {
+    return imageSources.value.get(elementId);
+  }
+
   function valueOf(elementId: string): Value | undefined {
     return inputValues.value.get(elementId);
   }
@@ -331,10 +355,12 @@ export const useScriptStore = defineStore("script", () => {
   function fieldErrorsOf(elementId: string): ElementFieldErrors {
     const fields = numberFields.value.get(elementId);
     const style = elementStyles.value.get(elementId);
+    const source = imageSources.value.get(elementId);
     return {
       content: partErrors(contentOf(elementId)),
       optionLabels: optionLabelsOf(elementId).map(partErrors),
       ...(fields === undefined ? { min: [], max: [], step: [], segments: [] } : numberFieldErrors(fields)),
+      source: source === undefined || source.ok ? [] : [source.error],
       style: style === undefined || style.ok ? [] : [style.error],
     };
   }
@@ -374,6 +400,7 @@ export const useScriptStore = defineStore("script", () => {
     valueOf,
     errorsOf,
     fieldErrorsOf,
+    imageOf,
     errorFieldsOf,
     isNameTakenByOthers,
     isDeclared,
@@ -407,6 +434,8 @@ function parseElementContent(element: SheetElement, values: Values): ParsedEleme
       return { element, optionLabels: element.options.map((option) => parseTemplate(option.label, { allowDeclarations: false })) };
     case "checkbox":
       return { element };
+    case "image":
+      return element.source.trim() === "" ? { element } : { element, source: parseExpressionField(element.source) };
   }
 }
 
@@ -416,6 +445,7 @@ function definitionsOf({ element, content, numberFields: fields }: ParsedElement
   switch (element.type) {
     case "text":
     case "label":
+    case "image":
       return [];
     case "textarea": {
       if (content === undefined) {
@@ -453,7 +483,7 @@ function referencedKey(tab: ReferenceTab, target: string) {
   return target.startsWith(prefix) ? target.slice(prefix.length) : undefined;
 }
 
-function usesIn({ element, content, optionLabels, numberFields: fields, style }: ParsedElement): Use[] {
+function usesIn({ element, content, optionLabels, numberFields: fields, source, style }: ParsedElement): Use[] {
   const toUse =
     (field: ElementField, source: string) =>
     (occurrence: Occurrence): Use => ({
@@ -480,14 +510,16 @@ function usesIn({ element, content, optionLabels, numberFields: fields, style }:
           const parsed = fields[field];
           return parsed.ok ? expressionOccurrences(parsed.value).map(toUse(field, element[field])) : [];
         });
+  const sourceUses = element.type === "image" && source?.ok ? expressionOccurrences(source.value).map(toUse("source", element.source)) : [];
   const styleUses = style?.ok ? expressionOccurrences(style.value).map(toUse("style", element.style)) : [];
-  return [...contentUses, ...optionUses, ...fieldUses, ...styleUses];
+  return [...contentUses, ...optionUses, ...fieldUses, ...sourceUses, ...styleUses];
 }
 
 function inputValueOf(element: SheetElement, values: Values, min: Result<number> | undefined): Value | undefined {
   switch (element.type) {
     case "text":
     case "label":
+    case "image":
       return undefined;
     case "textarea":
       return storedString(values, element.id) ?? "";
@@ -498,6 +530,19 @@ function inputValueOf(element: SheetElement, values: Values, min: Result<number>
     case "choice":
       return selectedKey(element, values);
   }
+}
+
+function evaluateImage(parsed: Result<Expression>, scope: Scope): Result<ReferenceValue> {
+  if (!parsed.ok) {
+    return parsed;
+  }
+  const result = evaluateExpression(parsed.value, scope);
+  if (!result.ok) {
+    return result;
+  }
+  return isImageReference(result.value)
+    ? success(result.value)
+    : failure(scriptError("expectedType", { expected: "image", actual: typeOf(result.value) }, parsed.value.span));
 }
 
 function selectedKey(element: ElementOfType<"choice">, values: Values) {

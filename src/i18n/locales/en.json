@@ -52,7 +52,8 @@
       "textarea": "Textarea",
       "number": "Number",
       "checkbox": "Checkbox",
-      "choice": "Choice"
+      "choice": "Choice",
+      "image": "Image"
     },
     "groups": {
       "static": "Static",
@@ -128,10 +129,20 @@
     "tabList": "Element settings",
     "tabs": {
       "content": "Content",
+      "image": "Image",
       "variable": "Variable",
       "options": "Options",
       "style": "Style",
       "layout": "Layout"
+    },
+    "imageSource": "Image",
+    "imageSourceHint": "An image like {example}, or an expression that results in one.",
+    "addImage": "Add image…",
+    "fit": "Fit",
+    "fits": {
+      "contain": "Contain",
+      "cover": "Cover",
+      "stretch": "Stretch"
     }
   },
   "displays": {
@@ -245,6 +256,7 @@
     "noMatches": "No icon matches \"{query}\".",
     "unknown": "Unknown icons",
     "addUnknown": "Add an icon as {key}",
+    "missingFile": "File missing – replace it",
     "attribution": "Icons from {gameIcons} ({gameIconsLicense}) and {lucide} ({lucideLicense})",
     "fileProblems": {
       "invalid": "{file} is not an SVG file",
@@ -266,6 +278,59 @@
     "add": "Add",
     "removeUsedTitle": "Remove a used icon?",
     "removeUsedMessage": "The icon {key} is used once. Its reference becomes an error. | The icon {key} is used {count} times. Its references become errors.",
+    "removeAnyway": "Remove anyway"
+  },
+  "imagesTab": {
+    "hint": "Add images from files or links, or drop image files on this tab. Show one with an image element or inline with {example}.",
+    "add": "Add image",
+    "edit": "Edit image {key}",
+    "noMatches": "No image matches \"{query}\".",
+    "empty": "There are no images yet.",
+    "unknown": "Unknown images",
+    "addUnknown": "Add an image as {key}",
+    "missingFile": "File missing – replace it",
+    "brokenLink": "The link does not load",
+    "pixels": "{width} × {height} px",
+    "kilobytes": "{size} KB",
+    "fileProblems": {
+      "unsupported": "{file} is not a PNG, JPEG, WebP, GIF, AVIF or SVG image",
+      "invalid": "{file} cannot be read as an image",
+      "tooLarge": "{file} is too large, even scaled down",
+      "animatedTooLarge": "{file} is an animation larger than 2048 pixels or 1 MB"
+    }
+  },
+  "editImageDialog": {
+    "title": "Edit image",
+    "addTitle": "Add image",
+    "key": "Key",
+    "description": "Description",
+    "descriptionHint": "Read aloud by screen readers in place of the image. Without one, the key is read.",
+    "source": "Source",
+    "file": "File",
+    "link": "Link",
+    "url": "Address",
+    "urlHint": "An https address of an image. The image is loaded from there every time the sheet opens.",
+    "chooseFile": "Choose file",
+    "replaceFile": "Replace file",
+    "fileHint": "PNG, JPEG, WebP, GIF, AVIF or SVG. Large images are scaled down to 2048 pixels and 1 MB.",
+    "noPreview": "No image yet",
+    "missing": "The file of this image is missing",
+    "broken": "The image cannot be loaded from this address",
+    "keyProblems": {
+      "required": "A key is required",
+      "invalid": "A key may only contain letters, digits and underscores, and must not start with a digit",
+      "taken": "There already is an image named \"{key}\""
+    },
+    "urlProblems": {
+      "required": "An address is required",
+      "invalid": "This is not a valid address",
+      "notHttps": "Only https addresses can be used"
+    },
+    "remove": "Remove",
+    "save": "Save",
+    "add": "Add",
+    "removeUsedTitle": "Remove a used image?",
+    "removeUsedMessage": "The image {key} is used once. Its reference becomes an error. | The image {key} is used {count} times. Its references become errors.",
     "removeAnyway": "Remove anyway"
   },
   "colorsTab": {
@@ -312,13 +377,15 @@
       "value": "Value of {element}",
       "pageSize": "Page size",
       "cellSize": "Cell size",
-      "sheetName": "Sheet name"
+      "sheetName": "Sheet name",
+      "images": "Image {name}"
     },
     "quoted": "“{name}”",
     "order": {
       "colors": "Color",
       "icons": "Icon",
-      "pages": "Page"
+      "pages": "Page",
+      "images": "Image"
     },
     "count": {
       "colors": "{count} color | {count} colors",
@@ -329,7 +396,8 @@
       "pages": "{count} page | {count} pages",
       "pageSize": "page size",
       "cellSize": "cell size",
-      "sheetName": "sheet name"
+      "sheetName": "sheet name",
+      "images": "{count} image | {count} images"
     },
     "restored": "{subject} restored",
     "removed": "{subject} removed",
@@ -372,6 +440,10 @@
     "icons": {
       "title": "Rename icon references",
       "hint": "Every reference to the unknown icon {name} gets the new key, which may also be an existing icon."
+    },
+    "images": {
+      "title": "Rename image references",
+      "hint": "Every reference to the unknown image {name} gets the new key, which may also be an existing image."
     }
   },
   "uses": {
@@ -389,6 +461,7 @@
       "max": "Maximum",
       "step": "Step",
       "segments": "Segments",
+      "source": "Image",
       "style": "Style"
     },
     "none": "Not used",
@@ -453,7 +526,10 @@
       "maxBelowMin": "The maximum must not be below the minimum ({min})",
       "stepNotPositive": "The step must be greater than 0",
       "segmentsNegative": "Segments must not be negative",
-      "widthNotPositive": "The width must be greater than 0",
+      "sizeNotPositive": "{name} must be greater than 0",
+      "invalidFit": "fit must be one of {fits}",
+      "optionNotForType": "The option \"{name}\" does not fit a {type}",
+      "imageNotJoinable": "An image cannot be joined with other values – show it on its own",
       "divisionByZero": "Division by zero",
       "invalidNumber": "The result is not a valid number",
       "invalidName": "\"{name}\" is not a valid variable name",
@@ -517,6 +593,7 @@
       "checkboxOption": "Checkbox option",
       "choiceOption": "Choice option",
       "display": "Display",
+      "fit": "Fit",
       "variable": "Variable",
       "function": "Function",
       "boolean": "Boolean",
@@ -527,7 +604,8 @@
       "styleValue": "Style value",
       "resourceTab": "Resource",
       "color": "Color",
-      "icon": "Icon"
+      "icon": "Icon",
+      "image": "Image"
     }
   },
   "file": {
