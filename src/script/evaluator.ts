@@ -3,6 +3,7 @@ import { builtins } from "@/script/builtins";
 import { capture, raise, type Result } from "@/script/errors";
 import {
   concatenate,
+  hasMarkup,
   isMapValue,
   isReferenceTab,
   isReferenceValue,
@@ -55,6 +56,9 @@ function evaluate(expression: Expression, scope: Scope): Value {
 function evaluateAccess(expression: Extract<Expression, { kind: "access" }>, scope: Scope): Value {
   const target = expectMap(evaluate(expression.target, scope), expression.target.span);
   const key = evaluate(expression.key, scope);
+  if (hasMarkup(key)) {
+    return raise("markupAsKey", {}, expression.key.span);
+  }
   const reference = referenceIn(key);
   if (reference !== undefined) {
     return raise("referenceAsText", { reference: referenceLiteral(reference) }, expression.key.span);

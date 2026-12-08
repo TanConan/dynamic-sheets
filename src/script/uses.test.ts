@@ -29,6 +29,17 @@ describe("occurrences of variables", () => {
     ]);
   });
 
+  it("counts option maps as options of the control without an option name", () => {
+    const source = '@{rolls = 1; meter, max: dice} ${"A"; loud ? my_tag : {style: {color: #color.red}}}';
+    expect(templateOccurrences(parseTemplate(source, { allowDeclarations: true })).map(({ target, controlOption }) => ({ target, controlOption }))).toEqual([
+      { target: "meter", controlOption: { control: "rolls" } },
+      { target: "dice", controlOption: { control: "rolls", option: "max" } },
+      { target: "loud", controlOption: { control: '"A"' } },
+      { target: "my_tag", controlOption: { control: '"A"' } },
+      { target: "#color.red", controlOption: { control: '"A"' } },
+    ]);
+  });
+
   it("ignores strings, map keys, access keys and function names", () => {
     const source = '${"hp" + fees.small + {hp: 1}.hp + floor(level)}';
     expect(templateOccurrences(parseTemplate(source, { allowDeclarations: false })).map((occurrence) => occurrence.target)).toEqual(["fees", "level"]);

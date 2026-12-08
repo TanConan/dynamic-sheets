@@ -3,6 +3,7 @@ import { computed } from "vue";
 
 import { renderedPartsToText } from "@/components/sheet/rendered-parts";
 import RenderedText from "@/components/sheet/RenderedText.vue";
+import { provideStaticTags } from "@/components/sheet/tag-tooltips";
 import { controlId } from "@/components/sheet/sheet-ids";
 import type { ListboxOption } from "@/components/ui/ListboxSelect.vue";
 import SheetChoice from "@/components/ui/SheetChoice.vue";
@@ -34,6 +35,8 @@ function labelOf(key: string) {
 }
 
 const value = computed(() => String(script.valueOf(props.element.id) ?? ""));
+
+provideStaticTags();
 </script>
 
 <template>

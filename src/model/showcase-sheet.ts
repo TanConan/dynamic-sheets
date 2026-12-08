@@ -441,7 +441,7 @@ function addStylePage(sheet: Sheet) {
   const page = addPage(sheet, "Style & colors");
   page.heading("Style & colors");
   page.note(
-    "The colors of the Colors tab are values: #color.key. A style map sets color, fontSize, fontWeight and (elements only) textAlign – for an element in its Style field, for a rendered value with the style option. The color of an element is the main color of everything in it.",
+    "The colors of the Colors tab are values: #color.key. A style map sets color, background, fontSize, fontWeight, fontStyle and (elements only) textAlign – for an element in its Style field, for a rendered value with the style option. color is always the foreground, background always the fill: behind text it is a marker.",
     3,
   );
 
@@ -449,32 +449,62 @@ function addStylePage(sheet: Sheet) {
   page.row(
     show("style: {color: #color.red}", "text", { w: 8, h: 2, content: "Red text", style: "{color: #color.red}" }),
     show("A theme color, bold", "text", { w: 8, h: 2, content: "Accent", style: '{color: #color.accent, fontWeight: "bold"}' }),
-    show("The number's text", "number", { w: 4, h: 2, name: "sty_number", stepButtons: true, style: "{color: #color.green}" }, { width: 8, value: 7 }),
-    show("The filled part of a bar", "number", { w: 8, h: 2, name: "sty_bar", display: "progress", style: "{color: #color.orange}" }, { value: 12 }),
+    show("Italic", "text", { w: 8, h: 2, content: "Whispered", style: '{fontStyle: "italic"}' }),
+    show("background: a marker", "text", { w: 8, h: 2, content: "Marked text", style: "{background: #color.yellow}" }),
   );
   page.row(
-    show("The checked fill", "checkbox", { w: 1, h: 1, name: "sty_check", style: "{color: #color.teal}" }, { width: 8, value: true }),
+    show("color: text and −/+", "number", { w: 4, h: 2, name: "sty_number", stepButtons: true, style: "{color: #color.green}" }, { width: 8, value: 7 }),
+    show("background: a marker", "number", { w: 4, h: 2, name: "sty_marked_number", style: "{background: #color.yellow}" }, { width: 8, value: 4 }),
+    show("background: the filled part", "number", { w: 8, h: 2, name: "sty_bar", display: "progress", style: "{background: #color.orange}" }, { value: 12 }),
+    show("A light fill", "number", { w: 8, h: 2, name: "sty_light_bar", display: "progress", style: "{background: #color.yellow}" }, { value: 5 }),
+  );
+  page.row(
+    show("background: the checked fill", "checkbox", { w: 1, h: 1, name: "sty_check", style: "{background: #color.teal}" }, { width: 8, value: true }),
+    show("Contrast on a light fill", "checkbox", { w: 1, h: 1, name: "sty_light_check", style: "{background: #color.yellow}" }, { width: 8, value: true }),
+    show("color: the checkmark", "checkbox", { w: 1, h: 1, name: "sty_mark_check", style: "{color: #color.red}" }, { width: 8, value: true }),
     show(
-      "The selected segment",
+      "A circle: background is the dot",
+      "checkbox",
+      { w: 1, h: 1, name: "sty_dot_check", display: "circle", style: "{background: #color.red}" },
+      { width: 8, value: true },
+    ),
+  );
+  page.row(
+    show(
+      "background: the segment",
       "choice",
-      { w: 8, h: 2, name: "sty_segment", display: "segment", options: sizeOptions(), style: "{color: #color.purple}" },
+      { w: 8, h: 2, name: "sty_segment", display: "segment", options: sizeOptions(), style: "{background: #color.purple}" },
       { value: "m" },
     ),
     show(
-      "The dot of the chosen radio button",
+      "background: the dot, color: labels",
       "choice",
-      { w: 12, h: 2, name: "sty_radio", display: "radio", orientation: "horizontal", options: sizeOptions(), style: "{color: #color.pink}" },
+      {
+        w: 12,
+        h: 2,
+        name: "sty_radio",
+        display: "radio",
+        orientation: "horizontal",
+        options: sizeOptions(),
+        style: "{background: #color.pink, color: #color.ink}",
+      },
       { value: "l" },
     ),
-    show("The selected label", "choice", { w: 6, h: 2, name: "sty_dropdown", options: sizeOptions(), style: "{color: #color.blue}" }, { value: "s" }),
+    show("color: the label", "choice", { w: 6, h: 2, name: "sty_dropdown", options: sizeOptions(), style: "{color: #color.blue}" }, { value: "s" }),
+    show(
+      "background: a marker",
+      "choice",
+      { w: 6, h: 2, name: "sty_marked_dropdown", options: sizeOptions(), style: "{background: #color.yellow}" },
+      { width: 6, value: "s" },
+    ),
   );
   page.row(
     show("sty_hp, used below", "number", { w: 4, h: 2, name: "sty_hp", max: "10", stepButtons: true }, { width: 8, value: 3 }),
     show("A style from an expression", "text", { w: 12, h: 2, content: "HP ${sty_hp}", style: "sty_hp < 5 ? {color: #color.red} : {}" }),
     show(
-      "Inline controls take the element's color",
+      "Inline controls take the element's style",
       "textarea",
-      { w: 14, h: 2, style: "{color: #color.green}" },
+      { w: 14, h: 2, style: "{background: #color.green}" },
       { value: "Rested @{sty_rested = true}, food @{sty_food = 3; buttons}" },
     ),
   );
@@ -497,11 +527,105 @@ function addStylePage(sheet: Sheet) {
   );
   page.row(
     inline("style of a declaration", "Twice: @{sty_twice = sty_hp * 2; style: {color: #color.blue}}"),
-    inline("A swatch in its style color", "${#color.red; style: {color: #color.blue}}"),
+    inline("A swatch keeps its own color", "${#color.red; style: {color: #color.blue}}"),
+  );
+}
+
+function markupOptions() {
+  return [
+    createOption("s", "Small"),
+    createOption("m", '${"Medium"; style: {fontStyle: "italic"}}'),
+    createOption("l", '${"Large"; display: "tag", style: {background: #color.green}}'),
+  ];
+}
+
+function addMarkupPage(sheet: Sheet) {
+  const page = addPage(sheet, "Markup & tags");
+  page.heading("Markup & tags");
+  page.note(
+    'Select text in a textarea or template field: the toolbar above it (or Ctrl+B / Ctrl+I) wraps it in a styled value or styles the value at the caret. A tag is the display "tag" of a string or number.',
+  );
+
+  page.subheading("Markup");
+  page.row(
+    inline("Bold, italic and color", '${"Bold"; style: {fontWeight: "bold"}}, ${"italic"; style: {fontStyle: "italic"}}, ${"red"; style: {color: #color.red}}'),
+    inline("A marker never makes a line taller", 'Some ${"marked words"; style: {background: #color.yellow}} in a line'),
   );
   page.row(
-    inline("+ joins colors and text", '${#color.red + " Red, " + #color.green + " Green"}'),
-    inline("Joined colors in a style", '${#color.red + #color.blue + " cold"; style: {fontWeight: "bold"}}'),
+    show(
+      "A marker continues across lines",
+      "textarea",
+      { w: 18, h: 3, style: style(10) },
+      { value: 'Text ${"with a long marked passage that wraps onto the next line"; style: {background: #color.lime}} and more' },
+    ),
+    show("Markup in a text element", "text", {
+      w: 18,
+      h: 3,
+      content: 'A ${"bold"; style: {fontWeight: "bold"}} and ${"marked"; style: {background: #color.cyan}} word',
+      style: style(10),
+    }),
+  );
+
+  page.subheading("Tags");
+  page.row(
+    inline("A string as a tag", 'Race ${"Elf"; display: "tag"}, level ${3; display: "tag"}'),
+    inline(
+      "background: the tag",
+      '${"Fire"; display: "tag", style: {background: #color.red}} ${"Ice"; display: "tag", style: {background: #color.cyan}} ${"Gold"; display: "tag", style: {background: #color.yellow}}',
+    ),
+  );
+  page.row(
+    inline("color: the text of the tag", '${"Rare"; display: "tag", style: {background: #color.ink, color: #color.amber}}'),
+    inline("With icons and swatches", '${#icon.heart + " 12"; display: "tag", style: {background: #color.pink}} ${#color.blue + " Blue"; display: "tag"}'),
+  );
+  page.row(
+    inline("tooltip: tap the tag", '${"Bonus"; display: "tag", tooltip: "One bonus action per turn."}'),
+    inline("A rich tooltip from a textarea", '${"Quest"; display: "tag", style: {background: #color.amber}, tooltip: mku_quest}'),
+  );
+  page.row(
+    show("Markup in option labels", "choice", { w: 18, h: 2, name: "mku_size", display: "segment", options: markupOptions() }, { value: "m" }),
+    show("As a dropdown", "choice", { w: 8, h: 2, name: "mku_size_dropdown", options: markupOptions() }, { width: 18, value: "l" }),
+  );
+
+  page.subheading("Named textareas keep their markup");
+  page.row(
+    show(
+      "The textarea mku_quest",
+      "textarea",
+      { w: 38, h: 2, name: "mku_quest", style: style(10) },
+      {
+        value:
+          'Quest ${"Find the gem"; style: {fontWeight: "bold"}} ${"urgent"; display: "tag", style: {background: #color.red}} @{mku_done = true} @{mku_steps = 2; display: "progress", max: 5, buttons} @{mku_dice = 2; buttons}',
+      },
+    ),
+  );
+  page.row(show(`${code("${mku_quest}")} in a text: controls are read-only`, "text", { w: 38, h: 2, content: "${mku_quest}", style: style(10) }));
+  page.row(expression("+ keeps the markup", '${mku_quest + "!"}', 18), expression("Compared part by part", "${mku_quest == mku_quest}", 18));
+}
+
+function addOptionMapPage(sheet: Sheet) {
+  const page = addPage(sheet, "Option maps");
+  page.heading("Option maps");
+  page.note(
+    code(
+      "Besides name: value entries, the options of ${…} and @{…} take maps: any entry that is no option name is an expression whose map supplies options. Entries apply from left to right, later ones win, and styles merge by property.",
+    ),
+  );
+
+  page.subheading("Maps in variables");
+  page.row(
+    inline("Declared once", '@{opt_tag = {display: "tag", style: {background: #color.purple}}} @{opt_meter = {display: "progress", max: 5, segments: 1}}', 38),
+  );
+  page.row(inline("A value with an option map", '${"Arcane"; opt_tag}'), inline("A control with an option map", "@{opt_hp = 3; opt_meter, buttons}"));
+
+  page.subheading("Combining");
+  page.row(
+    inline("Written options after the map", '${"Bold"; opt_tag, style: {fontWeight: "bold"}}'),
+    inline("Later entries win", '${"Red"; opt_tag, style: {background: #color.red}}'),
+  );
+  page.row(
+    inline("A condition picks the map", '${"Low"; opt_hp < 3 ? opt_tag : {}} ${"High"; opt_hp >= 3 ? opt_tag : {}}'),
+    inline("A map literal", '${"Literal"; {display: "tag", tooltip: "From a map literal."}}'),
   );
 }
 
@@ -526,6 +650,10 @@ function addOptionLabelPage(sheet: Sheet) {
   page.row(
     inline("Colors with text as labels", '@{sty_joined = "r"; options: {r: #color.red + " Red!", g: #color.green, b: #color.blue}}'),
     inline("Colors with text as segments", '@{sty_seg = "g"; display: "segment", options: {r: #color.red + " Red", g: #color.green + " Green"}}'),
+  );
+  page.row(
+    inline("+ joins colors and text", '${#color.red + " Red, " + #color.green + " Green"}'),
+    inline("Joined colors in a style", '${#color.red + #color.blue + " cold"; style: {fontWeight: "bold"}}'),
   );
 }
 
@@ -598,7 +726,11 @@ function addErrorPage(sheet: Sheet) {
     inline("Declared twice", "@{err_twice = 1} @{err_twice = 2}", 11),
     inline("Cycle", "@{err_a = err_b + 1} @{err_b = err_a + 1}", 11),
   );
-  page.row(inline("The broken dependency", "@{err_broken = 1 / 0}", 11), inline("Duplicate option", "@{err_option = 1; min: 0, min: 1}", 11));
+  page.row(
+    inline("The broken dependency", "@{err_broken = 1 / 0}", 11),
+    inline("Duplicate option", "@{err_option = 1; min: 0, min: 1}", 11),
+    expression("Unknown option in an option map", '${"x"; {colour: 1}}'),
+  );
   page.row(
     expression("Unknown color", "${#color.crimson}"),
     expression("Unknown tab", "${#image.portrait}"),
@@ -610,14 +742,20 @@ function addErrorPage(sheet: Sheet) {
     expression("Display that does not fit", '${"x"; display: "progress"}'),
   );
   page.row(
+    expression("A boolean is no tag", '${true; display: "tag"}'),
+    expression("A map is no tag", '${ {a: 1}; display: "tag"}'),
+    expression("A tooltip needs a tag", '${"x"; tooltip: "y"}'),
+  );
+
+  page.row(
     show("Element style that is no map", "text", { w: 11, h: 2, content: "Styled", style: "#color.red" }),
-    show("A color as text of a named textarea", "textarea", { w: 11, h: 2, name: "err_color_text" }, { value: "${#color.red}" }),
+    show("Text with markup as a key", "text", { w: 11, h: 2, content: "${ {a: 1}[err_marked] }" }),
     show("Unknown color in the Style field", "text", { w: 11, h: 2, content: "Styled", style: "{color: #color.crimson}" }),
   );
   page.row(
     expression("Unknown icon", "${#icon.dragon_egg}"),
     expression("An icon is no color", "${1; style: {color: #icon.heart}}"),
-    show("An icon as text of a named textarea", "textarea", { w: 11, h: 2, name: "err_icon_text" }, { value: "${#icon.heart}" }),
+    show("err_marked, used as a key", "textarea", { w: 11, h: 2, name: "err_marked" }, { value: '${"a"; style: {fontWeight: "bold"}}' }),
   );
 }
 
@@ -647,6 +785,8 @@ export function createShowcaseSheet(): Sheet {
   addChoicePage(sheet);
   addTextareaPage(sheet);
   addStylePage(sheet);
+  addMarkupPage(sheet);
+  addOptionMapPage(sheet);
   addOptionLabelPage(sheet);
   addIconPage(sheet);
   addErrorPage(sheet);

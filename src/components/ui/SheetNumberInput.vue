@@ -205,6 +205,7 @@ const style = computed(() => [rootStyle.value, props.barWidth === undefined ? {}
 }
 
 .sheet-number-input__input {
+  @include sheet-marker;
   width: 3em;
   appearance: textfield;
 
@@ -219,7 +220,7 @@ const style = computed(() => [rootStyle.value, props.barWidth === undefined ? {}
   flex-shrink: 0;
   width: var(--sheet-number-input-step-size, 1.25em);
   border-radius: 1mm;
-  color: var(--sheet-main, var(--sheet-primary));
+  color: $sheet-accent;
 
   &:disabled {
     opacity: 0.3;

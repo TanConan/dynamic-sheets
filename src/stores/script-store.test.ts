@@ -254,10 +254,21 @@ describe("script store", () => {
     it("evaluates the element style over its defaults and reports its errors on the Style field", () => {
       const { sheet, script, add } = setup();
       const amount = add("number", { name: "amount", style: "{fontSize: 14, color: #color.red}" });
-      expect(script.elementStyleOf(amount)).toEqual({ fontSize: 14, fontWeight: "regular", textAlign: "center", color: { tab: "color", key: "red" } });
+      expect(script.elementStyleOf(amount)).toEqual({
+        fontSize: 14,
+        fontWeight: "regular",
+        fontStyle: "normal",
+        textAlign: "center",
+        color: { tab: "color", key: "red" },
+      });
 
       sheet.updateElement(amount.id, { style: "{fontSize: 14, color: #color.nope}" });
-      expect(script.elementStyleOf(sheet.findElement(amount.id) ?? amount)).toEqual({ fontSize: 10, fontWeight: "regular", textAlign: "center" });
+      expect(script.elementStyleOf(sheet.findElement(amount.id) ?? amount)).toEqual({
+        fontSize: 10,
+        fontWeight: "regular",
+        fontStyle: "normal",
+        textAlign: "center",
+      });
       expect(script.fieldErrorsOf(amount.id).style).toMatchObject([{ code: "unknownResource" }]);
       expect(script.errorsOf(amount.id)).toMatchObject([{ code: "unknownResource" }]);
     });

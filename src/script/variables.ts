@@ -3,7 +3,7 @@ import { failure, scriptError, success, type Result, type ScriptError } from "@/
 import { evaluateExpression, type Scope } from "@/script/evaluator";
 import { stronglyConnectedComponents } from "@/script/graph";
 import { isReservedName, isValidIdentifier } from "@/script/identifiers";
-import { renderTemplateToString, templateDependencies, type Template } from "@/script/template";
+import { renderTemplateToValue, templateDependencies, type Template } from "@/script/template";
 import type { ReferenceTab, Value } from "@/script/values";
 
 export type VariableSource = { kind: "value"; value: Value } | { kind: "expression"; expression: Expression } | { kind: "template"; template: Template };
@@ -110,6 +110,6 @@ function evaluateSource(source: VariableSource, scope: Scope): Result<Value> {
     case "expression":
       return evaluateExpression(source.expression, scope);
     case "template":
-      return renderTemplateToString(source.template, scope);
+      return renderTemplateToValue(source.template, scope);
   }
 }

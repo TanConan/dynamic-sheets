@@ -3,10 +3,11 @@ import { computed } from "vue";
 
 import { valueLabel } from "@/components/sheet/rendered-parts";
 import RenderedValue from "@/components/sheet/RenderedValue.vue";
+import { provideStaticTags } from "@/components/sheet/tag-tooltips";
 import SheetCheckbox from "@/components/ui/SheetCheckbox.vue";
 import SheetChoice from "@/components/ui/SheetChoice.vue";
 import SheetNumberInput from "@/components/ui/SheetNumberInput.vue";
-import type { InlineControl, Span, Value } from "@/script";
+import { stringParts, type InlineControl, type Span, type Value } from "@/script";
 
 const props = defineProps<{
   control: InlineControl;
@@ -27,6 +28,8 @@ function toggle(checked: boolean) {
 
 const choices = computed(() => (props.control.kind === "choice" ? props.control.choices : []));
 const options = computed(() => choices.value.map((choice) => ({ value: choice.key, label: valueLabel(choice.label) })));
+
+provideStaticTags();
 
 function choiceLabel(key: string) {
   return choices.value.find((choice) => choice.key === key)?.label ?? key;
@@ -97,7 +100,7 @@ function choose(key: string) {
     @change="choose"
   >
     <template #label="{ option }">
-      <RenderedValue :value="choiceLabel(option.value)" />
+      <RenderedValue :parts="stringParts(choiceLabel(option.value))" />
     </template>
   </SheetChoice>
 </template>

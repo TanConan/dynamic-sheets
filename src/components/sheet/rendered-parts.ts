@@ -1,9 +1,7 @@
-import { stringParts, type RenderedPart, type Value } from "@/script";
+import { partsText, stringParts, type RenderedPart, type Value } from "@/script";
 
 export function valueLabel(value: Value) {
-  return stringParts(value)
-    .map((part) => (typeof part === "string" ? part : part.key))
-    .join("");
+  return partsText(stringParts(value), (reference) => reference.key);
 }
 
 export function renderedPartsToText(parts: readonly RenderedPart[]) {

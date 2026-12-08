@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { concatenate, formatValue, referenceValue, sourceLiteral, stringParts, typeOf, valuesEqual, type Value } from "@/script/values";
+import { concatenate, formatValue, presentedPart, referenceValue, sourceLiteral, stringParts, typeOf, valuesEqual, type Value } from "@/script/values";
 
 const sizes = new Map<string, Value>([
   ["s", 'say "hi"'],
@@ -36,6 +36,21 @@ describe("values", () => {
     expect(formatValue(new Map([["r", labeled]]))).toBe('{r: #color.red + " say \\"hi\\""}');
     expect(concatenate("a", 1)).toBe("a1");
     expect(stringParts(2.5)).toEqual(["2.5"]);
+  });
+
+  it("joins and compares text with markup part by part", () => {
+    const bold = { parts: [presentedPart({ content: ["Hi"], style: { fontWeight: "bold" } })] };
+    const joined = concatenate(bold, "!");
+    expect(stringParts(joined)).toEqual([{ content: ["Hi"], style: { fontWeight: "bold" } }, "!"]);
+    expect(formatValue(joined)).toBe("Hi!");
+    expect(valuesEqual(joined, concatenate(bold, "!"))).toBe(true);
+    expect(valuesEqual(joined, "Hi!")).toBe(false);
+    expect(valuesEqual(bold, { parts: [presentedPart({ content: ["Hi"], style: { fontWeight: "regular" } })] })).toBe(false);
+  });
+
+  it("writes a read-only control as its value in plain text", () => {
+    const checkbox = presentedPart({ content: [], control: { name: "done", kind: "checkbox", checked: true, display: "square" } });
+    expect(formatValue({ parts: ["Done: ", checkbox] })).toBe("Done: true");
   });
 
   it("compares maps structurally", () => {

@@ -90,6 +90,12 @@ const name = useId();
   @include sheet-control-frame;
 }
 
+// The `background` style fills the chosen radio button or segment here; it is no marker behind the labels.
+.sheet-choice--radio,
+.sheet-choice--segment {
+  --sheet-marker: initial;
+}
+
 .sheet-choice__option {
   min-width: 0;
   cursor: pointer;
@@ -151,8 +157,8 @@ const name = useId();
     }
 
     &:has(:checked) {
-      background: var(--sheet-main, var(--sheet-primary));
-      color: var(--sheet-paper);
+      background: $sheet-fill;
+      color: var(--sheet-on-fill, var(--sheet-paper));
     }
   }
 

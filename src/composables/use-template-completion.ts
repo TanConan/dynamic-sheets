@@ -3,10 +3,10 @@ import { computed, ref, shallowRef, useId, watch, watchEffect, type Component } 
 import { useI18n } from "vue-i18n";
 
 import { elementIcons } from "@/components/sheet/element-icons";
-import { rangeForOffsets } from "@/components/sheet/text-range";
 import type { CompletionListItem } from "@/components/ui/CompletionList.vue";
-import type { FloatingAnchor } from "@/components/ui/FloatingListbox.vue";
+import type { FloatingAnchor } from "@/components/ui/floating-position";
 import { useRenderedColor } from "@/composables/use-rendered-color";
+import type { TemplateTarget } from "@/composables/template-target";
 import { BUILT_IN_ICONS } from "@/model/built-in-icons";
 import { complete, type Completion, type CompletionKind, type CompletionMode, type CompletionResources, type CompletionVariable } from "@/script/completion";
 import { formatValue, type StylePlace } from "@/script";
@@ -25,14 +25,6 @@ import IconSlidersHorizontal from "~icons/lucide/sliders-horizontal";
 import IconSquareFunction from "~icons/lucide/square-function";
 import IconToggleLeft from "~icons/lucide/toggle-left";
 import IconVariable from "~icons/lucide/variable";
-
-export interface CompletionTarget {
-  element: HTMLElement;
-  text(): string;
-  caret(): number | undefined;
-  replace(from: number, to: number, text: string, caret: number): void;
-  caretRect(): DOMRect;
-}
 
 export interface TemplateCompletionOptions {
   mode: CompletionMode;
@@ -67,63 +59,7 @@ const kindIcons: Record<CompletionKind, Component> = {
   key: IconKey,
 };
 
-export function textControlTarget(element: HTMLInputElement | HTMLTextAreaElement): CompletionTarget {
-  return {
-    element,
-    text: () => element.value,
-    caret: () => (element.selectionStart !== null && element.selectionStart === element.selectionEnd ? element.selectionStart : undefined),
-    replace(from, to, text, caret) {
-      element.setRangeText(text, from, to, "end");
-      element.setSelectionRange(from + caret, from + caret);
-      element.dispatchEvent(new Event("input", { bubbles: true }));
-    },
-    caretRect: () => element.getBoundingClientRect(),
-  };
-}
-
-export function editableTarget(element: HTMLElement): CompletionTarget {
-  const selectedRange = () => {
-    const selection = getSelection();
-    const range = selection !== null && selection.rangeCount > 0 ? selection.getRangeAt(0) : undefined;
-    return range !== undefined && range.collapsed && element.contains(range.startContainer) ? range : undefined;
-  };
-
-  return {
-    element,
-    text: () => element.textContent ?? "",
-    caret() {
-      const range = selectedRange();
-      if (range === undefined) {
-        return undefined;
-      }
-      const before = document.createRange();
-      before.selectNodeContents(element);
-      before.setEnd(range.startContainer, range.startOffset);
-      return before.toString().length;
-    },
-    replace(from, to, text, caret) {
-      if (element.firstChild === null) {
-        element.append(document.createTextNode(""));
-      }
-      const range = rangeForOffsets(element, from, to);
-      if (range === undefined) {
-        return;
-      }
-      range.deleteContents();
-      range.insertNode(document.createTextNode(text));
-      element.normalize();
-      const caretRange = rangeForOffsets(element, from + caret, from + caret);
-      if (caretRange !== undefined) {
-        getSelection()?.removeAllRanges();
-        getSelection()?.addRange(caretRange);
-      }
-      element.dispatchEvent(new Event("input", { bubbles: true }));
-    },
-    caretRect: () => selectedRange()?.getClientRects()[0] ?? element.getBoundingClientRect(),
-  };
-}
-
-export function useTemplateCompletion(target: () => CompletionTarget | undefined, options: TemplateCompletionOptions) {
+export function useTemplateCompletion(target: () => TemplateTarget | undefined, options: TemplateCompletionOptions) {
   const { t } = useI18n();
   const script = useScriptStore();
   const sheetStore = useSheetStore();
@@ -191,7 +127,7 @@ export function useTemplateCompletion(target: () => CompletionTarget | undefined
     anchorAt(current);
   }
 
-  function anchorAt(current: CompletionTarget) {
+  function anchorAt(current: TemplateTarget) {
     const rect = current.caretRect();
     anchor.value = { left: rect.left, top: rect.top, bottom: rect.bottom };
   }

@@ -24,6 +24,12 @@ describe("renaming variables", () => {
     );
   });
 
+  it("renames references in option maps", () => {
+    expect(renameInTemplate('${"A"; strength, {max: strength}} @{rolls = 1; strength ? {} : {buttons: true}}', withDeclarations, rename)).toBe(
+      '${"A"; power, {max: power}} @{rolls = 1; power ? {} : {buttons: true}}',
+    );
+  });
+
   it("keeps templates with syntax errors unchanged where they cannot be parsed", () => {
     expect(renameInTemplate("${strength +} ${strength}", plain, rename)).toBe("${strength +} ${power}");
   });

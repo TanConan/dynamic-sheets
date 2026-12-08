@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { contrastRatio, invertLightness } from "@/model/color";
 import { copyName } from "@/model/names";
 import { isValidIdentifier } from "@/script/identifiers";
 
@@ -78,6 +79,16 @@ export function automaticDark(light: string) {
 
 export function darkColor(color: ColorValue) {
   return color.dark ?? automaticDark(color.light);
+}
+
+export function renderedHex(color: ColorValue, dark: boolean) {
+  return dark ? (color.dark ?? invertLightness(color.light)) : color.light;
+}
+
+export type ContrastColorKey = "paper" | "ink";
+
+export function contrastColorKey(fill: string, paper: string, ink: string): ContrastColorKey {
+  return contrastRatio(fill, paper) >= contrastRatio(fill, ink) ? "paper" : "ink";
 }
 
 export function themeColors(colors: readonly SheetColor[]): SheetColor[] {

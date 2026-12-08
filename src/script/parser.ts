@@ -1,6 +1,7 @@
-import type { BinaryOperator, Declaration, Expression, Interpolation, MapEntry, Span, ValueOption } from "@/script/ast";
+import type { BinaryOperator, Declaration, Expression, Interpolation, MapEntry, OptionEntry, Span } from "@/script/ast";
 import { capture, raise, type Result } from "@/script/errors";
 import { tokenize, type Operator, type Token } from "@/script/lexer";
+import { isOptionName } from "@/script/options";
 
 const BINARY_BINDING_POWERS: Partial<Record<Operator, number>> = {
   "||": 2,
@@ -71,8 +72,8 @@ class Parser {
     return { name: name.text, nameSpan: name.span, expression, options: this.parseOptions() };
   }
 
-  private parseOptions(): ValueOption[] {
-    const options: ValueOption[] = [];
+  private parseOptions(): OptionEntry[] {
+    const options: OptionEntry[] = [];
     while (this.peek().kind !== "end") {
       options.push(this.parseOption());
       if (!this.consumeOperator(",")) {
@@ -82,13 +83,30 @@ class Parser {
     return options;
   }
 
-  private parseOption(): ValueOption {
+  private parseOption(): OptionEntry {
+    if (!this.startsNamedOption()) {
+      const expression = this.parseExpression();
+      return { kind: "map", expression, span: expression.span };
+    }
     const { name, span } = this.parseKey();
     if (!this.consumeOperator(":")) {
-      return { name, nameSpan: span, span };
+      return { kind: "option", name, nameSpan: span, span };
     }
     const value = this.parseExpression();
-    return { name, nameSpan: span, value, span: { start: span.start, end: this.lastSpan().end } };
+    return { kind: "option", name, nameSpan: span, value, span: { start: span.start, end: this.lastSpan().end } };
+  }
+
+  private startsNamedOption() {
+    const token = this.peek();
+    const following = this.tokens[this.position + 1] ?? this.endToken();
+    if (token.kind !== "identifier" && token.kind !== "string") {
+      return false;
+    }
+    if (this.isOperator(following, ":")) {
+      return true;
+    }
+    const ends = following.kind === "end" || this.isOperator(following, ",");
+    return ends && (token.kind === "string" || isOptionName(token.text));
   }
 
   parseExpression(minBindingPower = 0): Expression {

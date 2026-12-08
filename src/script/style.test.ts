@@ -27,7 +27,11 @@ describe("evaluateStyle", () => {
   it("checks every property with a span inside a map literal", () => {
     expect(style("{colour: #color.red}")).toMatchObject({
       ok: false,
-      error: { code: "unknownStyleProperty", params: { name: "colour", properties: "color, fontSize, fontWeight" }, span: { start: 1, end: 7 } },
+      error: {
+        code: "unknownStyleProperty",
+        params: { name: "colour", properties: "color, background, fontSize, fontWeight, fontStyle" },
+        span: { start: 1, end: 7 },
+      },
     });
     expect(style('{textAlign: "center"}')).toMatchObject({ ok: false, error: { code: "elementOnlyStyle", params: { name: "textAlign" } } });
     expect(style("{color: 3}")).toMatchObject({
@@ -36,6 +40,15 @@ describe("evaluateStyle", () => {
     });
     expect(style('{fontWeight: "heavy"}')).toMatchObject({ ok: false, error: { code: "invalidStyleValue", params: { values: '"regular", "bold"' } } });
     expect(style("{fontSize: 0}")).toMatchObject({ ok: false, error: { code: "fontSizeNotPositive" } });
+    expect(style('{fontStyle: "oblique"}')).toMatchObject({ ok: false, error: { code: "invalidStyleValue", params: { values: '"normal", "italic"' } } });
+    expect(style("{background: true}")).toMatchObject({ ok: false, error: { code: "expectedType", params: { expected: "color" } } });
+  });
+
+  it("evaluates the markup properties", () => {
+    expect(style('{fontStyle: "italic", background: #color.red}')).toEqual({
+      ok: true,
+      value: { fontStyle: "italic", background: { tab: "color", key: "red" } },
+    });
   });
 
   it("requires a map and passes evaluation errors on", () => {

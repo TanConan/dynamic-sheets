@@ -1,7 +1,8 @@
 <script lang="ts" setup generic="Value extends string">
 import { computed, ref, shallowRef, useId, useTemplateRef, type Component } from "vue";
 
-import FloatingListbox, { type FloatingAnchor } from "@/components/ui/FloatingListbox.vue";
+import type { FloatingAnchor } from "@/components/ui/floating-position";
+import FloatingListbox from "@/components/ui/FloatingListbox.vue";
 import { hasCommandModifier } from "@/components/ui/shortcut-keys";
 import { useForwardedAttrs } from "@/composables/use-forwarded-attrs";
 import { useTap } from "@/composables/use-tap";
@@ -193,7 +194,9 @@ useTap(
     >
       <component :is="selected.icon" v-if="selected?.icon" class="listbox-select__icon" aria-hidden="true" />
       <span class="listbox-select__value">
-        <slot v-if="selected" name="label" :option="selected">{{ selected.label }}</slot>
+        <span v-if="selected" class="listbox-select__label">
+          <slot name="label" :option="selected">{{ selected.label }}</slot>
+        </span>
       </span>
       <IconChevronDown v-if="chevron" class="listbox-select__chevron" aria-hidden="true" />
     </button>
@@ -303,8 +306,12 @@ useTap(
     outline: none;
   }
 
+  .listbox-select__label {
+    @include sheet-marker;
+  }
+
   .listbox-select__chevron {
-    color: var(--sheet-main, var(--sheet-primary));
+    color: $sheet-accent;
     font-size: 0.7em;
   }
 

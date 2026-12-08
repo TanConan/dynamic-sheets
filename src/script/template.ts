@@ -1,4 +1,4 @@
-import { collectIdentifiers, type Declaration, type Expression, type Span, type ValueOption } from "@/script/ast";
+import { collectIdentifiers, optionEntryExpressions, type Declaration, type Expression, type OptionEntry, type Span } from "@/script/ast";
 import {
   presentDeclaration,
   presentInterpolation,
@@ -11,11 +11,11 @@ import { failure, scriptError, success, type Result, type ScriptError } from "@/
 import { evaluateExpression, type Scope } from "@/script/evaluator";
 import { parseDeclaration, parseExpression, parseInterpolation } from "@/script/parser";
 import type { ValueStyle } from "@/script/style";
-import { formatValue, referenceIn, referenceLiteral, type Value } from "@/script/values";
+import { formatValue, joinParts, presentedPart, stringParts, type StringPart, type Value } from "@/script/values";
 
 export type TemplatePart =
   | { kind: "text"; text: string; span: Span }
-  | { kind: "expression"; expression: Expression; options?: ValueOption[]; span: Span }
+  | { kind: "expression"; expression: Expression; options?: OptionEntry[]; span: Span }
   | { kind: "declaration"; declaration: Declaration; span: Span }
   | { kind: "invalid"; source: string; error: ScriptError; span: Span };
 
@@ -30,7 +30,7 @@ export interface TemplateOptions {
 
 export type RenderedPart =
   | { kind: "text"; text: string; span: Span }
-  | { kind: "value"; text: string; value: Value; span: Span; control?: InlineControl; style?: ValueStyle; errors?: ScriptError[] }
+  | { kind: "value"; text: string; value: Value; span: Span; control?: InlineControl; style?: ValueStyle; tag?: true; tooltip?: Value; errors?: ScriptError[] }
   | { kind: "error"; source: string; error: ScriptError; span: Span };
 
 export type TagSigil = "$" | "@";
@@ -117,24 +117,20 @@ export function templateDeclarations(template: Template): Declaration[] {
 export function templateExpressions(template: Template): Expression[] {
   return template.parts.flatMap((part) => {
     if (part.kind === "expression") {
-      return [part.expression, ...optionExpressions(part.options)];
+      return [part.expression, ...optionEntryExpressions(part.options)];
     }
     if (part.kind === "declaration") {
-      return [part.declaration.expression, ...optionExpressions(part.declaration.options)];
+      return [part.declaration.expression, ...optionEntryExpressions(part.declaration.options)];
     }
     return [];
   });
-}
-
-export function optionExpressions(options: readonly ValueOption[] = []): Expression[] {
-  return options.flatMap((option) => (option.value === undefined ? [] : [option.value]));
 }
 
 export function templateDependencies(template: Template): string[] {
   const dependencies = new Set<string>();
   for (const part of template.parts) {
     if (part.kind === "expression") {
-      [part.expression, ...optionExpressions(part.options)].flatMap(collectIdentifiers).forEach((name) => dependencies.add(name));
+      [part.expression, ...optionEntryExpressions(part.options)].flatMap(collectIdentifiers).forEach((name) => dependencies.add(name));
     } else if (part.kind === "declaration") {
       dependencies.add(part.declaration.name);
     }
@@ -157,19 +153,46 @@ export function renderTemplate(template: Template, scope: Scope): RenderedPart[]
   });
 }
 
-export function renderTemplateToString(template: Template, scope: Scope): Result<string> {
-  let rendered = "";
+export function renderTemplateToValue(template: Template, scope: Scope): Result<Value> {
+  const parts: StringPart[] = [];
   for (const part of renderTemplate(template, scope)) {
     if (part.kind === "error") {
       return failure(part.error);
     }
-    const reference = part.kind === "value" ? referenceIn(part.value) : undefined;
-    if (reference !== undefined) {
-      return failure(scriptError("referenceAsText", { reference: referenceLiteral(reference) }, part.span));
-    }
-    rendered += part.text;
+    parts.push(...(part.kind === "text" ? [part.text] : presentedParts(part)));
   }
-  return success(rendered);
+  return success(joinParts(parts));
+}
+
+function presentedParts({ value, control, style, tag, tooltip }: Extract<RenderedPart, { kind: "value" }>): readonly StringPart[] {
+  const shown = control === undefined ? { content: stringParts(value) } : shownControl(control);
+  if (style === undefined && tag === undefined && shown.control === undefined) {
+    return shown.content;
+  }
+  return [
+    presentedPart({
+      ...shown,
+      ...(style === undefined ? {} : { style }),
+      ...(tag === undefined ? {} : { tag }),
+      ...(tooltip === undefined ? {} : { tooltip: stringParts(tooltip) }),
+    }),
+  ];
+}
+
+function shownControl(control: InlineControl): { content: readonly StringPart[]; control?: InlineControl } {
+  switch (control.kind) {
+    case "checkbox":
+      return { content: [], control: { name: control.name, kind: "checkbox", checked: control.checked, display: control.display } };
+    case "number": {
+      if (control.display !== "progress") {
+        return { content: stringParts(control.value) };
+      }
+      const { name, kind, value, range, display, segments, width } = control;
+      return { content: [], control: { name, kind, value, range, buttons: false, display, segments, width } };
+    }
+    case "choice":
+      return { content: stringParts(control.choices.find((choice) => choice.key === control.value)?.label ?? control.value) };
+  }
 }
 
 function isTagStart(source: string, index: number) {
@@ -244,7 +267,7 @@ function renderDeclaration(template: Template, part: Extract<TemplatePart, { kin
   return withPresentation(renderResult(template, part.span, result), presentDeclaration(part.declaration, result, scope));
 }
 
-function withPresentation(rendered: RenderedPart, { control, style, errors }: ValuePresentation): RenderedPart {
+function withPresentation(rendered: RenderedPart, { control, style, tag, tooltip, errors }: ValuePresentation): RenderedPart {
   if (rendered.kind !== "value") {
     return rendered;
   }
@@ -252,6 +275,8 @@ function withPresentation(rendered: RenderedPart, { control, style, errors }: Va
     ...rendered,
     ...(control === undefined ? {} : { control }),
     ...(style === undefined ? {} : { style }),
+    ...(tag === undefined ? {} : { tag }),
+    ...(tooltip === undefined ? {} : { tooltip }),
     ...(errors.length === 0 ? {} : { errors }),
   };
 }

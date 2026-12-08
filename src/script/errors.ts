@@ -16,6 +16,7 @@ export interface ScriptErrorParams {
   unknownResourceTab: { tab: string; tabs: string };
   unknownResource: { tab: string; key: string };
   referenceAsText: { reference: string };
+  markupAsKey: NoParams;
   unknownStyleProperty: { name: string; properties: string };
   elementOnlyStyle: { name: string };
   invalidStyleValue: { name: string; values: string };

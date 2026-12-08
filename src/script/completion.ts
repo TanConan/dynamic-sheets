@@ -2,7 +2,7 @@ import { builtins } from "@/script/builtins";
 import { controlKindOf, declarationChoiceKeys } from "@/script/controls";
 import { optionNames, SUBJECT_DISPLAYS, type OptionSubject } from "@/script/options";
 import { isValidIdentifier } from "@/script/identifiers";
-import { FONT_WEIGHTS, stylePropertyNames, TEXT_ALIGNS, type StylePlace } from "@/script/style";
+import { FONT_STYLES, FONT_WEIGHTS, isStylePropertyName, STYLE_PROPERTIES, stylePropertyNames, TEXT_ALIGNS, type StylePlace } from "@/script/style";
 import { parseTemplate, tagAt } from "@/script/template";
 import { isMapValue, isReferenceTab, REFERENCE_TABS, referenceLiteral, type ReferenceTab, type Value } from "@/script/values";
 
@@ -92,6 +92,7 @@ interface EntryList {
   kind: CompletionKind;
   names: (previous: readonly string[]) => readonly string[];
   valueContext: (name: string | undefined) => ValueContext;
+  entryItems?: readonly CompletionItem[];
 }
 
 interface Context {
@@ -125,12 +126,15 @@ const ENTRY_INSERTS: Record<string, { insert: string; caret?: number; reopen?: b
   options: { insert: "options: {}", caret: "options: {".length },
   style: { insert: "style: {}", caret: "style: {".length, reopen: true },
   color: { insert: "color: ", reopen: true },
+  background: { insert: "background: ", reopen: true },
   fontWeight: { insert: "fontWeight: ", reopen: true },
+  fontStyle: { insert: "fontStyle: ", reopen: true },
   textAlign: { insert: "textAlign: ", reopen: true },
 };
 
 const STYLE_VALUES: Record<string, readonly string[]> = {
   fontWeight: FONT_WEIGHTS,
+  fontStyle: FONT_STYLES,
   textAlign: TEXT_ALIGNS,
 };
 
@@ -189,7 +193,7 @@ function completeInterpolation(request: CompletionRequest, contentStart: number,
   const semicolon = topLevelIndexOf(request.source.slice(contentStart, request.caret), ";");
   return semicolon === undefined
     ? completeExpression(request, contentStart, context, { stylePlace })
-    : completeEntries(request, context, optionList(contentStart + semicolon + 1, "value"));
+    : completeEntries(request, context, optionList(contentStart + semicolon + 1, "value", context));
 }
 
 function completeDeclaration(request: CompletionRequest, contentStart: number, context: Context): Completion | undefined {
@@ -199,7 +203,7 @@ function completeDeclaration(request: CompletionRequest, contentStart: number, c
 
   if (semicolon !== undefined) {
     const subject = fixedControlKind(content.slice(0, semicolon)) ?? "value";
-    return completeEntries(request, context, optionList(contentStart + semicolon + 1, subject));
+    return completeEntries(request, context, optionList(contentStart + semicolon + 1, subject, context));
   }
   if (!hasAssignment(content)) {
     return undefined;
@@ -213,10 +217,18 @@ function completeDeclaration(request: CompletionRequest, contentStart: number, c
   });
 }
 
-function optionList(start: number, subject: OptionSubject): EntryList {
+function optionList(start: number, subject: OptionSubject, context: Context): EntryList {
+  const optionMaps = context.variables.filter((variable) => variable.value !== undefined && isMapValue(variable.value));
   return {
     start,
     kind: OPTION_ITEM_KINDS[subject],
+    entryItems: optionMaps.map((variable): CompletionItem => ({
+      kind: "variable",
+      label: variable.name,
+      detail: variable.detail,
+      insert: variable.name,
+      caret: variable.name.length,
+    })),
     names: (previous) => {
       const display = previous.map((entry) => DISPLAY_ENTRY.exec(entry)?.[1]).find((value) => value !== undefined);
       return optionNames(subject, display);
@@ -236,7 +248,7 @@ function styleList(start: number, place: StylePlace, context: Context): EntryLis
     kind: "styleProperty",
     names: () => stylePropertyNames(place),
     valueContext: (name) => {
-      if (name === "color") {
+      if (name !== undefined && isStylePropertyName(name) && STYLE_PROPERTIES[name].type === "color") {
         return { keys: { kind: "color", keys: [], before: OPTION_VALUE_BEFORE, outsideString: true, items: referenceItems("color", context, true) } };
       }
       const values = name === undefined ? undefined : STYLE_VALUES[name];
@@ -271,7 +283,8 @@ function completeEntries(request: CompletionRequest, context: Context, list: Ent
     .map((name): CompletionItem => {
       const { insert, caret: insertCaret, reopen } = ENTRY_INSERTS[name] ?? { insert: `${name}: ` };
       return { kind: list.kind, label: name, insert, caret: insertCaret ?? insert.length, ...(reopen ? { reopen } : {}) };
-    });
+    })
+    .concat(list.entryItems?.filter((item) => !used.has(item.label)) ?? []);
   const to = caret + (IDENTIFIER_AFTER.exec(source.slice(caret))?.[0].length ?? 0);
   return result(caret - prefix.length, to, filterByPrefix(items, prefix, !explicit));
 }

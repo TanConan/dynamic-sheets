@@ -1,11 +1,9 @@
 <script lang="ts" setup>
 import { computed } from "vue";
 
-import InlineControl from "@/components/sheet/InlineControl.vue";
-import RenderedValue from "@/components/sheet/RenderedValue.vue";
-import { styleProperties } from "@/components/sheet/sheet-style";
+import PresentedValue from "@/components/sheet/PresentedValue.vue";
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
-import type { InlineControl as Control, RenderedPart, Span, Value, ValueStyle } from "@/script";
+import { stringParts, type InlineControl, type RenderedPart, type Span, type StringPart, type Value, type ValueStyle } from "@/script";
 
 const props = defineProps<{
   parts: readonly RenderedPart[];
@@ -14,7 +12,8 @@ const props = defineProps<{
 }>();
 
 type Segment = { start: number } & (
-  { kind: "text" | "code" | "error"; text: string; title?: string } | { kind: "value"; value: Value; control?: Control; style?: ValueStyle }
+  | { kind: "text" | "code" | "error"; text: string; title?: string }
+  | { kind: "value"; content: readonly StringPart[]; control?: InlineControl; style?: ValueStyle; tag?: true; tooltip?: readonly StringPart[] }
 );
 
 const emit = defineEmits<{
@@ -36,7 +35,15 @@ const segments = computed(() =>
         if (props.raw) {
           return { start, kind: "code", text: source };
         }
-        return { start, kind: "value", value: part.value, control: part.control, style: part.style };
+        return {
+          start,
+          kind: "value",
+          content: stringParts(part.value),
+          control: part.control,
+          style: part.style,
+          tag: part.tag,
+          tooltip: part.tooltip === undefined ? undefined : stringParts(part.tooltip),
+        };
       case "error":
         return { start, kind: "error", text: props.raw ? source : "?", title: errorMessage(part.error) };
     }
@@ -45,34 +52,31 @@ const segments = computed(() =>
 </script>
 
 <template>
-  <template v-for="segment in segments" :key="segment.start">
-    <template v-if="segment.kind === 'text'">{{ segment.text }}</template>
-    <span
-      v-else-if="segment.kind === 'value'"
-      class="rendered-text__value"
-      :class="{ 'rendered-text__value--sized': segment.style?.fontSize !== undefined }"
-      :style="segment.style === undefined ? undefined : styleProperties(segment.style)"
-    >
-      <InlineControl
-        v-if="segment.control"
+  <span class="rendered-text">
+    <template v-for="segment in segments" :key="segment.start">
+      <template v-if="segment.kind === 'text'">{{ segment.text }}</template>
+      <PresentedValue
+        v-else-if="segment.kind === 'value'"
+        :content="segment.content"
+        :style-value="segment.style"
         :control="segment.control"
-        @change="(span, value) => emit('controlChange', span, value)"
-        @preview="(span, value) => emit('controlPreview', span, value)"
-        @cancel="emit('controlCancel')"
+        :tag="segment.tag"
+        :tooltip="segment.tooltip"
+        @control-change="(span, value) => emit('controlChange', span, value)"
+        @control-preview="(span, value) => emit('controlPreview', span, value)"
+        @control-cancel="emit('controlCancel')"
       />
-      <RenderedValue v-else :value="segment.value" :value-style="segment.style" />
-    </span>
-    <span v-else :class="[`rendered-text__${segment.kind}`, { 'rendered-text__error--raw': raw && segment.kind === 'error' }]" :title="segment.title">{{
-      segment.text
-    }}</span>
-  </template>
+      <span v-else :class="[`rendered-text__${segment.kind}`, { 'rendered-text__error--raw': raw && segment.kind === 'error' }]" :title="segment.title">{{
+        segment.text
+      }}</span>
+    </template>
+  </span>
 </template>
 
 <style lang="scss" scoped>
-// A value with its own font size gets the line height of the sheet for that size (see SheetElement): its line grows to
-// the next half grid line instead of overlapping the lines around it.
-.rendered-text__value--sized {
-  line-height: round(up, 1.25em, calc(var(--cell-size) / 2));
+// The marker of the element (its `background` style) behind all of its text.
+.rendered-text {
+  @include sheet-marker;
 }
 
 // Code in the running text is set in the monospace font. Its line metrics differ from those of the text font, so its own

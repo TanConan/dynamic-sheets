@@ -109,6 +109,7 @@
     "alignCenter": "Center",
     "alignEnd": "Right",
     "bold": "Bold",
+    "italic": "Italic",
     "layout": "Position and size",
     "column": "Column",
     "row": "Row",
@@ -117,6 +118,9 @@
     "cells": "cells",
     "stepButtons": "Show − and + buttons",
     "color": "Color",
+    "automaticColor": "Automatic",
+    "background": "Background",
+    "noBackground": "None",
     "styleExpression": "Style expression",
     "styleHint": "A map like {example}. The fields above write into it.",
     "setByStyle": "Set by the style expression",
@@ -377,6 +381,7 @@
     "showOccurrence": "Show the occurrence in {place}",
     "option": "Option {key}",
     "controlOption": "{option} of {name}",
+    "controlOptions": "Option map of {name}",
     "fields": {
       "name": "Name",
       "content": "Content",
@@ -424,6 +429,7 @@
       "unknownResourceTab": "There is no resource tab \"{tab}\" – use {tabs}",
       "unknownResource": "There is no {tab} \"{key}\"",
       "referenceAsText": "{reference} cannot be shown as text here",
+      "markupAsKey": "Text with markup cannot be a key",
       "unknownStyleProperty": "Unknown style property \"{name}\" – use {properties}",
       "elementOnlyStyle": "\"{name}\" can only style a whole element",
       "invalidStyleValue": "{name} must be one of {values}",
@@ -481,6 +487,22 @@
   "fieldMarker": {
     "example": "Example",
     "type": "Expected type"
+  },
+  "markupToolbar": {
+    "label": "Text markup",
+    "bold": "Bold",
+    "italic": "Italic",
+    "color": "Text color",
+    "background": "Marker",
+    "tag": "Tag",
+    "clear": "Clear markup",
+    "none": "None",
+    "back": "Back",
+    "noTagForControls": "Controls cannot be shown as a tag.",
+    "blocked": {
+      "computedStyle": "The style of this part is computed. Change it in its code.",
+      "invalidTag": "The selection contains an error. Fix it first."
+    }
   },
   "completion": {
     "label": "Suggestions",

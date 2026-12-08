@@ -6,9 +6,12 @@ export const DISPLAYS = {
 
 export type DisplayKind = keyof typeof DISPLAYS;
 
+export const TAG_DISPLAY = "tag";
+
 export const VALUE_DISPLAYS = {
   boolean: DISPLAYS.checkbox,
-  number: ["progress"],
+  number: ["progress", TAG_DISPLAY],
+  string: [TAG_DISPLAY],
 } as const satisfies Record<string, readonly string[]>;
 
 export type ValueDisplay = (typeof VALUE_DISPLAYS)[keyof typeof VALUE_DISPLAYS][number];

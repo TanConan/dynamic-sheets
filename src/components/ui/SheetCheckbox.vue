@@ -79,16 +79,16 @@ function toggle(event: Event) {
   }
 }
 
-// With a checkmark, a checked box is filled completely and the checkmark is drawn in the paper color.
+// With a checkmark, a checked box is filled completely and the checkmark is drawn on the fill.
 .sheet-checkbox--checkmark .sheet-checkbox__input:checked {
-  background: var(--sheet-main, var(--sheet-primary));
+  background: $sheet-fill;
   box-shadow: none;
 }
 
 .sheet-checkbox__checkmark {
   width: 70%;
   height: 70%;
-  color: var(--sheet-paper);
+  color: $sheet-on-fill;
   pointer-events: none;
   visibility: hidden;
 

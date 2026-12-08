@@ -82,7 +82,17 @@
   box-shadow: inset 0 0 0 var(--sheet-frame-width) $color;
 }
 
-// A checkbox or radio button on the sheet: a frame in the paper color, filled with the primary color when checked and
+// The marker of text on the sheet (the `background` style, `--sheet-marker`): an opaque tint behind the text, as high as
+// the text and continued with rounded ends across line breaks. It is only a background, so it never makes a line taller.
+// Text inside marked text may paint it again: being opaque, the same marker looks the same.
+@mixin sheet-marker {
+  border-radius: 0.15em;
+  background-color: var(--sheet-marker, transparent);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+// A checkbox or radio button on the sheet: a frame in the paper color, filled with the fill color when checked and
 // a ring of `$ring` in the paper color between the fill and the frame. Round inputs (`$round`) draw their dot with
 // `sheet-choice-dot`.
 @mixin sheet-choice-input($ring, $round: false) {
@@ -93,8 +103,8 @@
   cursor: pointer;
 
   &:checked {
-    border-color: var(--sheet-main, var(--sheet-primary));
-    background: var(--sheet-main, var(--sheet-primary));
+    border-color: $sheet-fill;
+    background: $sheet-fill;
     box-shadow: inset 0 0 0 $ring var(--sheet-paper);
 
     @if $round {
@@ -106,7 +116,7 @@
 // The checked dot of a round input. An inset box-shadow is snapped to whole pixels before the sheet zoom scales it,
 // which turns a small dot into an oval; a `closest-side` gradient is always a circle.
 @mixin sheet-choice-dot($ring) {
-  background: radial-gradient(closest-side, var(--sheet-main, var(--sheet-primary)) calc(100% - #{$ring} - 0.5px), var(--sheet-paper) calc(100% - #{$ring}));
+  background: radial-gradient(closest-side, $sheet-fill calc(100% - #{$ring} - 0.5px), var(--sheet-paper) calc(100% - #{$ring}));
   box-shadow: none;
 }
 

@@ -1,14 +1,8 @@
 <script lang="ts" setup generic="Item extends { id: string }">
 import { nextTick, ref, useTemplateRef, watch } from "vue";
 
-import { isWithinTapTolerance } from "@/composables/use-tap";
-
-export interface FloatingAnchor {
-  left: number;
-  top: number;
-  bottom: number;
-  width?: number;
-}
+import { floatingPosition, type FloatingAnchor } from "@/components/ui/floating-position";
+import { useFocuslessTap } from "@/composables/use-focusless-tap";
 
 const props = withDefaults(
   defineProps<{
@@ -30,10 +24,6 @@ defineSlots<{
   item(props: { item: Item; index: number }): unknown;
 }>();
 
-const GAP = 4;
-const VIEWPORT_MARGIN = 8;
-const CLIPPING_OVERFLOW = /auto|scroll|hidden|clip/;
-
 const list = useTemplateRef("list");
 const open = ref(false);
 const position = ref<{ left: number; top: number; maxHeight?: number; minWidth?: number }>({ left: 0, top: 0 });
@@ -52,61 +42,24 @@ async function place() {
     return;
   }
 
-  const origin = element.getBoundingClientRect();
-  const zoom = Number.parseFloat(getComputedStyle(element).getPropertyValue("--sheet-zoom")) || 1;
-  const visible = visibleArea(element.offsetParent ?? element.parentElement);
-  if (anchor.bottom <= visible.top || anchor.top >= visible.bottom) {
+  const placed = floatingPosition(element, anchor, "below");
+  if (placed === undefined) {
     open.value = false;
     return;
   }
-
-  const height = element.offsetHeight;
-  const spaceBelow = visible.bottom - anchor.bottom - GAP - VIEWPORT_MARGIN;
-  const spaceAbove = anchor.top - visible.top - GAP - VIEWPORT_MARGIN;
-  const below = height <= spaceBelow || (height > spaceAbove && spaceBelow >= spaceAbove);
-  const maxHeight = Math.min(height, below ? spaceBelow : spaceAbove);
-  const left = Math.max(visible.left + VIEWPORT_MARGIN, Math.min(anchor.left, visible.right - element.offsetWidth - VIEWPORT_MARGIN));
-  const top = below ? anchor.bottom + GAP : anchor.top - GAP - maxHeight;
-
-  position.value = { left: (left - origin.left) / zoom, top: (top - origin.top) / zoom, maxHeight, minWidth: anchor.width };
+  position.value = { ...placed, minWidth: anchor.width };
   await nextTick();
   revealActiveItem(wasOpen ? "nearest" : "center");
-}
-
-function visibleArea(container: Element | null) {
-  const area = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
-  for (let ancestor = container; ancestor !== null; ancestor = ancestor.parentElement) {
-    const { overflowX, overflowY } = getComputedStyle(ancestor);
-    if (CLIPPING_OVERFLOW.test(overflowX) || CLIPPING_OVERFLOW.test(overflowY)) {
-      const rect = ancestor.getBoundingClientRect();
-      area.left = Math.max(area.left, rect.left);
-      area.top = Math.max(area.top, rect.top);
-      area.right = Math.min(area.right, rect.right);
-      area.bottom = Math.min(area.bottom, rect.bottom);
-    }
-  }
-  return area;
 }
 
 function revealActiveItem(block: ScrollLogicalPosition = "nearest") {
   list.value?.querySelector(`[aria-selected="true"]`)?.scrollIntoView({ block, container: "nearest" } as ScrollIntoViewOptions);
 }
 
-let touchStart: { x: number; y: number } | undefined;
-
-function rememberTouch(event: TouchEvent) {
-  const [touch] = event.touches;
-  touchStart = event.touches.length === 1 && touch !== undefined ? { x: touch.clientX, y: touch.clientY } : undefined;
-}
+const { rememberTouch, isTap } = useFocuslessTap();
 
 function selectOnTap(event: TouchEvent, index: number) {
-  const start = touchStart;
-  const [touch] = event.changedTouches;
-  touchStart = undefined;
-  if (event.cancelable) {
-    event.preventDefault();
-  }
-  if (start !== undefined && touch !== undefined && isWithinTapTolerance(start, { x: touch.clientX, y: touch.clientY })) {
+  if (isTap(event)) {
     emit("select", index);
   }
 }

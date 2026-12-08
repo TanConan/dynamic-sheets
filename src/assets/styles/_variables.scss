@@ -8,3 +8,10 @@ $breakpoints: (
   lg: 1440px,
   xl: 1920px,
 );
+
+// The colors sheet controls draw with (see `styleProperties` in sheet-style.ts): the fill of their main part (the
+// `background` style, primary by default), a glyph on that fill (the `color` style, by default paper or ink, whichever
+// contrasts more) and a part in the foreground color that is not on the fill (the `color` style, primary by default).
+$sheet-fill: var(--sheet-fill, var(--sheet-primary));
+$sheet-on-fill: var(--sheet-foreground, var(--sheet-on-fill, var(--sheet-paper)));
+$sheet-accent: var(--sheet-foreground, var(--sheet-primary));

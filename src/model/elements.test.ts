@@ -4,6 +4,7 @@ import {
   bottomZ,
   byZ,
   createElement,
+  defaultBackgroundKey,
   defaultColorKey,
   elementDialogTabOf,
   elementDialogTabs,
@@ -36,12 +37,23 @@ describe("createElement", () => {
   });
 });
 
-describe("defaultColorKey", () => {
-  it("gives text elements ink and controls primary", () => {
+describe("default colors", () => {
+  it("gives text elements ink, controls primary and a checkbox the contrast color of its fill", () => {
     expect(elementTypes.map((type) => [type, defaultColorKey(type)])).toEqual([
       ["text", "ink"],
       ["label", "ink"],
       ["textarea", "ink"],
+      ["number", "primary"],
+      ["checkbox", undefined],
+      ["choice", "primary"],
+    ]);
+  });
+
+  it("fills controls with primary and marks no text", () => {
+    expect(elementTypes.map((type) => [type, defaultBackgroundKey(type)])).toEqual([
+      ["text", undefined],
+      ["label", undefined],
+      ["textarea", undefined],
       ["number", "primary"],
       ["checkbox", "primary"],
       ["choice", "primary"],

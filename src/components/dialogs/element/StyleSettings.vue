@@ -12,8 +12,8 @@ import { useElementProperty } from "@/composables/use-element-property";
 import { useFieldErrors } from "@/composables/use-field-errors";
 import { useRenderedColor } from "@/composables/use-rendered-color";
 import { useStyleProperty } from "@/composables/use-style-property";
-import { defaultColorKey, elementStyleDefaults, type SheetElement } from "@/model/elements";
-import { isReferenceValue, referenceValue, TEXT_ALIGNS, type FontWeight, type ReferenceValue, type TextAlign, type Value } from "@/script";
+import { defaultBackgroundKey, defaultColorKey, elementStyleDefaults, type SheetElement } from "@/model/elements";
+import { isReferenceValue, referenceValue, TEXT_ALIGNS, type FontStyle, type FontWeight, type ReferenceValue, type TextAlign, type Value } from "@/script";
 import { useSheetStore } from "@/stores/sheet-store";
 import IconAlignCenter from "~icons/lucide/align-center";
 import IconAlignLeft from "~icons/lucide/align-left";
@@ -33,8 +33,10 @@ const { errors, message } = useFieldErrors(() => props.element.id);
 
 const style = useElementProperty(() => props.element, "style");
 const defaults = computed(() => elementStyleDefaults(props.element.type));
-const defaultColor = computed(() => referenceValue("color", defaultColorKey(props.element.type)));
+const defaultColor = computed(() => colorReference(defaultColorKey(props.element.type)));
+const defaultBackground = computed(() => colorReference(defaultBackgroundKey(props.element.type)));
 const hasText = computed(() => props.element.type !== "checkbox");
+const UNSET = "";
 
 const fontSize = useStyleProperty(
   () => props.element,
@@ -54,12 +56,32 @@ const fontWeight = useStyleProperty(
   (value: Value): value is FontWeight => value === "regular" || value === "bold",
   () => defaults.value.fontWeight,
 );
+const fontStyle = useStyleProperty(
+  () => props.element,
+  "fontStyle",
+  (value: Value): value is FontStyle => value === "normal" || value === "italic",
+  () => defaults.value.fontStyle,
+);
 const color = useStyleProperty(
   () => props.element,
   "color",
-  (value: Value): value is ReferenceValue => isReferenceValue(value) && value.tab === "color",
+  isColorReference,
   () => defaultColor.value,
 );
+const background = useStyleProperty(
+  () => props.element,
+  "background",
+  isColorReference,
+  () => defaultBackground.value,
+);
+
+function isColorReference(value: Value): value is ReferenceValue {
+  return isReferenceValue(value) && value.tab === "color";
+}
+
+function colorReference(key: string | undefined) {
+  return key === undefined ? undefined : referenceValue("color", key);
+}
 
 const fontSizeValue = computed({
   get: () => fontSize.value ?? defaults.value.fontSize,
@@ -76,9 +98,19 @@ const bold = computed({
   set: (value: boolean) => (fontWeight.value = value ? "bold" : "regular"),
 });
 
+const italic = computed({
+  get: () => fontStyle.value === "italic",
+  set: (value: boolean) => (fontStyle.value = value ? "italic" : "normal"),
+});
+
 const colorKey = computed({
-  get: () => (color.value ?? defaultColor.value).key,
-  set: (key: string) => (color.value = referenceValue("color", key)),
+  get: () => color.value?.key ?? UNSET,
+  set: (key: string) => (color.value = colorReference(key || undefined)),
+});
+
+const backgroundKey = computed({
+  get: () => background.value?.key ?? UNSET,
+  set: (key: string) => (background.value = colorReference(key || undefined)),
 });
 
 const alignOptions = computed<ChoiceOption<TextAlign>[]>(() => [
@@ -87,12 +119,14 @@ const alignOptions = computed<ChoiceOption<TextAlign>[]>(() => [
   { value: "end", label: t("elementDialog.alignEnd"), icon: IconAlignRight },
 ]);
 
-const colorOptions = computed<ChoiceOption<string>[]>(() => {
+function colorOptions(current: string, unset: ReferenceValue | undefined, unsetLabel: string): ChoiceOption<string>[] {
   const keys = sheetStore.colors.map((sheetColor) => sheetColor.key);
-  const current = colorKey.value;
-  const missing = keys.includes(current) ? [] : [current];
-  return [...keys, ...missing].map((key) => ({ value: key, label: key }));
-});
+  const missing = keys.includes(current) || current === UNSET ? [] : [current];
+  return [...(unset === undefined ? [{ value: UNSET, label: unsetLabel }] : []), ...[...keys, ...missing].map((key) => ({ value: key, label: key }))];
+}
+
+const foregroundOptions = computed(() => colorOptions(colorKey.value, defaultColor.value, t("elementDialog.automaticColor")));
+const backgroundOptions = computed(() => colorOptions(backgroundKey.value, defaultBackground.value, t("elementDialog.noBackground")));
 
 function swatchOf(key: string) {
   return renderedColorOf(key);
@@ -123,15 +157,34 @@ function hintOf(property: { editable: boolean }) {
       :disabled="!textAlign.editable"
     />
   </template>
-  <SelectField v-model="colorKey" :label="t('elementDialog.color')" :hint="hintOf(color)" :options="colorOptions" :disabled="!color.editable">
+  <SelectField v-model="colorKey" :label="t('elementDialog.color')" :hint="hintOf(color)" :options="foregroundOptions" :disabled="!color.editable">
     <template #label="{ option }">
-      <span class="style-settings__color">
+      <span v-if="option.value === UNSET">{{ option.label }}</span>
+      <span v-else class="style-settings__color">
         <ColorSwatch v-if="swatchOf(option.value)" :color="swatchOf(option.value) ?? ''" />
         <code>{{ option.label }}</code>
       </span>
     </template>
   </SelectField>
-  <CheckboxField v-if="hasText" v-model="bold" :label="t('elementDialog.bold')" :hint="hintOf(fontWeight)" :disabled="!fontWeight.editable" />
+  <SelectField
+    v-model="backgroundKey"
+    :label="t('elementDialog.background')"
+    :hint="hintOf(background)"
+    :options="backgroundOptions"
+    :disabled="!background.editable"
+  >
+    <template #label="{ option }">
+      <span v-if="option.value === UNSET">{{ option.label }}</span>
+      <span v-else class="style-settings__color">
+        <ColorSwatch v-if="swatchOf(option.value)" :color="swatchOf(option.value) ?? ''" />
+        <code>{{ option.label }}</code>
+      </span>
+    </template>
+  </SelectField>
+  <template v-if="hasText">
+    <CheckboxField v-model="bold" :label="t('elementDialog.bold')" :hint="hintOf(fontWeight)" :disabled="!fontWeight.editable" />
+    <CheckboxField v-model="italic" :label="t('elementDialog.italic')" :hint="hintOf(fontStyle)" :disabled="!fontStyle.editable" />
+  </template>
   <ScriptField
     v-model="style"
     class="style-settings__expression"

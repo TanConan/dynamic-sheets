@@ -1,12 +1,10 @@
 <script lang="ts" setup>
-import { themeColors } from "@/model/sheet-colors";
 import { useElementSize } from "@vueuse/core";
 import { computed, ref, useTemplateRef, watch } from "vue";
 
 import DesignContextMenu, { type DesignMenuTarget } from "@/components/sheet/DesignContextMenu.vue";
 import { elementNodeOf, pageCellAt } from "@/components/sheet/sheet-dom";
 import SheetPage from "@/components/sheet/SheetPage.vue";
-import { colorVariableName } from "@/components/sheet/sheet-style";
 import ContextMenu from "@/components/ui/ContextMenu.vue";
 import { useContextMenuTrigger, type ContextMenuRequest } from "@/composables/use-context-menu-trigger";
 import { useDesignPointer } from "@/composables/use-design-pointer";
@@ -20,7 +18,7 @@ import { useSheetStore } from "@/stores/sheet-store";
 const editor = useEditorStore();
 const design = useDesignStore();
 const sheetStore = useSheetStore();
-const { renderedColor } = useRenderedColor();
+const { colorVariables } = useRenderedColor();
 
 const viewport = useTemplateRef("viewport");
 const pages = useTemplateRef("pages");
@@ -65,8 +63,7 @@ const sheetStyle = computed(() => {
     "--page-height": `${page.height}mm`,
     "--cell-size": `${grid.cellSize}mm`,
     "--sheet-zoom": editor.renderedZoom,
-    ...Object.fromEntries(themeColors(sheetStore.colors).map((color) => [`--sheet-${color.key}`, renderedColor(color)])),
-    ...Object.fromEntries(sheetStore.colors.map((color) => [colorVariableName(color.key), renderedColor(color)])),
+    ...colorVariables.value,
   };
 });
 </script>

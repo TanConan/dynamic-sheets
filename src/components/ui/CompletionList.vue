@@ -2,7 +2,8 @@
 import type { Component } from "vue";
 
 import ColorSwatch from "@/components/ui/ColorSwatch.vue";
-import FloatingListbox, { type FloatingAnchor } from "@/components/ui/FloatingListbox.vue";
+import type { FloatingAnchor } from "@/components/ui/floating-position";
+import FloatingListbox from "@/components/ui/FloatingListbox.vue";
 import MaskedIcon from "@/components/ui/MaskedIcon.vue";
 import type { CompletionPreview } from "@/script/completion";
 

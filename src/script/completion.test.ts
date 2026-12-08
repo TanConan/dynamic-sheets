@@ -135,34 +135,42 @@ describe("complete", () => {
         { kind: "numberOption", label: "step" },
         { kind: "numberOption", label: "buttons", insert: "buttons", caret: 7 },
         { kind: "numberOption", label: "style" },
+        { kind: "variable", label: "sizes", insert: "sizes", caret: 5 },
       ],
     });
-    expect(labels(at("@{amount = -3; min: 0, |}", { typed: " " }))).toEqual(["display", "max", "step", "buttons", "style"]);
+    expect(labels(at("@{amount = -3; min: 0, |}", { typed: " " }))).toEqual(["display", "max", "step", "buttons", "style", "sizes"]);
     expect(labels(at("@{amount = 3; min: 0, bu|}", { typed: "u" }))).toEqual(["buttons"]);
     expect(at("@{amount = 3; buttons |}", { typed: " " })).toBeUndefined();
     expect(at("@{gift = true;|}", { typed: ";" })).toMatchObject({
       items: [
         { kind: "checkboxOption", label: "display", insert: "display: ", caret: 9, reopen: true },
         { kind: "checkboxOption", label: "style", insert: "style: {}", caret: 8, reopen: true },
+        { kind: "variable", label: "sizes" },
       ],
     });
-    expect(labels(at('@{gift = false; display: "circle", |}', { typed: " " }))).toEqual(["style"]);
+    expect(labels(at('@{gift = false; display: "circle", |}', { typed: " " }))).toEqual(["style", "sizes"]);
     expect(at('@{size = "a"; |}', { typed: " " })).toMatchObject({
       items: [
         { kind: "choiceOption", label: "display", insert: "display: ", reopen: true },
         { kind: "choiceOption", label: "options", insert: "options: {}", caret: 10 },
         { kind: "choiceOption", label: "style" },
+        { kind: "variable", label: "sizes" },
       ],
     });
-    expect(labels(at("@{amount = other; |}", { typed: " " }))).toEqual(["display", "style"]);
+    expect(labels(at("@{amount = other; |}", { typed: " " }))).toEqual(["display", "style", "sizes"]);
+  });
+
+  it("offers variables holding a map as option maps", () => {
+    expect(at("${hp; si|}", { typed: "i" })).toMatchObject({ from: 6, to: 8, items: [{ kind: "variable", label: "sizes", insert: "sizes" }] });
+    expect(labels(at("${hp; sizes, |}", { typed: " " }))).toEqual(["display", "style"]);
   });
 
   it("offers width and segments only after a progress display", () => {
-    expect(labels(at('@{hp = 7; display: "progress", |}', { typed: " " }))).toEqual(["min", "max", "step", "buttons", "width", "segments", "style"]);
+    expect(labels(at('@{hp = 7; display: "progress", |}', { typed: " " }))).toEqual(["min", "max", "step", "buttons", "width", "segments", "style", "sizes"]);
     expect(at('@{hp = 7; display: "progress", seg|}', { typed: "g" })).toMatchObject({
       items: [{ kind: "numberOption", label: "segments", insert: "segments: ", caret: 10 }],
     });
-    expect(labels(at('@{hp = 7; display: "dropdown", |}', { typed: " " }))).toEqual(["min", "max", "step", "buttons", "style"]);
+    expect(labels(at('@{hp = 7; display: "dropdown", |}', { typed: " " }))).toEqual(["min", "max", "step", "buttons", "style", "sizes"]);
     expect(at("@{hp = 7; wi|}", { typed: "i" })).toBeUndefined();
   });
 
@@ -265,14 +273,24 @@ describe("complete", () => {
   });
 
   it("offers the options of a rendered value after its semicolon", () => {
-    expect(labels(at("${hp;|}", { typed: ";" }))).toEqual(["display", "style"]);
-    expect(labels(at('${hp; display: "progress", |}', { typed: " " }))).toEqual(["min", "max", "width", "segments", "style"]);
-    expect(labels(at("${gift; display: |}", { typed: " " }))).toEqual(['"square-checkmark"', '"square"', '"circle-checkmark"', '"circle"', '"progress"']);
+    expect(labels(at("${hp;|}", { typed: ";" }))).toEqual(["display", "style", "sizes"]);
+    expect(labels(at('${hp; display: "progress", |}', { typed: " " }))).toEqual(["min", "max", "width", "segments", "style", "sizes"]);
+    expect(labels(at('${hp; display: "tag", |}', { typed: " " }))).toEqual(["tooltip", "style", "sizes"]);
+    expect(labels(at("${gift; display: |}", { typed: " " }))).toEqual([
+      '"square-checkmark"',
+      '"square"',
+      '"circle-checkmark"',
+      '"circle"',
+      '"progress"',
+      '"tag"',
+    ]);
   });
 
   it("offers the style properties inside a style map and their values", () => {
-    expect(labels(at("${hp; style: {|}}", { typed: "{" }))).toEqual(["color", "fontSize", "fontWeight"]);
-    expect(labels(at("@{hp = 3; style: {color: #color.red, |}}", { typed: " " }))).toEqual(["fontSize", "fontWeight"]);
+    expect(labels(at("${hp; style: {|}}", { typed: "{" }))).toEqual(["color", "background", "fontSize", "fontWeight", "fontStyle"]);
+    expect(labels(at("${hp; style: {background: |}}", { typed: " " }))).toEqual(["#color.red", "#color.blue"]);
+    expect(labels(at("${hp; style: {fontStyle: |}}", { typed: " " }))).toEqual(['"normal"', '"italic"']);
+    expect(labels(at("@{hp = 3; style: {color: #color.red, |}}", { typed: " " }))).toEqual(["background", "fontSize", "fontWeight", "fontStyle"]);
     expect(at("${hp; style: {color: |}}", { typed: " " })).toMatchObject({
       items: [
         { kind: "color", label: "#color.red", insert: "#color.red", preview: { kind: "color", color: "#ef4444" } },
@@ -288,7 +306,7 @@ describe("complete", () => {
 
   it("treats an element style field as a style map of the element", () => {
     const style = { mode: "expression", stylePlace: "element" } as const;
-    expect(labels(at("{|}", { ...style, typed: "{" }))).toEqual(["color", "fontSize", "fontWeight", "textAlign"]);
+    expect(labels(at("{|}", { ...style, typed: "{" }))).toEqual(["color", "background", "fontSize", "fontWeight", "fontStyle", "textAlign"]);
     expect(labels(at("{textAlign: |}", { ...style, typed: " " }))).toEqual(['"start"', '"center"', '"end"']);
     expect(labels(at("{a: {|}}", { ...style, typed: "{" }))).toBeUndefined();
   });

@@ -6,15 +6,19 @@ import { isMapValue, sourceLiteral, typeOf, type ReferenceValue, type Value, typ
 export type StylePlace = "element" | "value";
 
 export const FONT_WEIGHTS = ["regular", "bold"] as const;
+export const FONT_STYLES = ["normal", "italic"] as const;
 export const TEXT_ALIGNS = ["start", "center", "end"] as const;
 
 export type FontWeight = (typeof FONT_WEIGHTS)[number];
+export type FontStyle = (typeof FONT_STYLES)[number];
 export type TextAlign = (typeof TEXT_ALIGNS)[number];
 
 export interface ValueStyle {
   color?: ReferenceValue;
+  background?: ReferenceValue;
   fontSize?: number;
   fontWeight?: FontWeight;
+  fontStyle?: FontStyle;
   textAlign?: TextAlign;
 }
 
@@ -26,8 +30,10 @@ interface StyleProperty {
 
 export const STYLE_PROPERTIES: Readonly<Record<keyof ValueStyle, StyleProperty>> = {
   color: { type: "color", places: ["element", "value"] },
+  background: { type: "color", places: ["element", "value"] },
   fontSize: { type: "number", places: ["element", "value"] },
   fontWeight: { type: "string", values: FONT_WEIGHTS, places: ["element", "value"] },
+  fontStyle: { type: "string", values: FONT_STYLES, places: ["element", "value"] },
   textAlign: { type: "string", values: TEXT_ALIGNS, places: ["element"] },
 };
 
@@ -43,21 +49,21 @@ export function isStylePropertyName(name: string): name is StylePropertyName {
 
 export function evaluateStyle(expression: Expression, scope: Scope, place: StylePlace): Result<ValueStyle> {
   const result = evaluateExpression(expression, scope);
-  if (!result.ok) {
-    return result;
+  return result.ok ? styleOfValue(result.value, place, expression.span, entrySpans(expression)) : result;
+}
+
+export function styleOfValue(value: Value, place: StylePlace, span: Span, spans: ReadonlyMap<string, EntrySpans> = new Map()): Result<ValueStyle> {
+  if (!isMapValue(value)) {
+    return failure(scriptError("expectedType", { expected: "map", actual: typeOf(value) }, span));
   }
-  if (!isMapValue(result.value)) {
-    return failure(scriptError("expectedType", { expected: "map", actual: typeOf(result.value) }, expression.span));
-  }
-  const spans = entrySpans(expression);
   const style: ValueStyle = {};
-  for (const [name, value] of result.value) {
-    const span = spans.get(name);
-    const error = propertyError(name, value, place, span?.key ?? expression.span, span?.value ?? expression.span);
+  for (const [name, entry] of value) {
+    const entrySpan = spans.get(name);
+    const error = propertyError(name, entry, place, entrySpan?.key ?? span, entrySpan?.value ?? span);
     if (error !== undefined) {
       return failure(error);
     }
-    Object.assign(style, { [name]: value });
+    Object.assign(style, { [name]: entry });
   }
   return success(style);
 }
@@ -83,6 +89,11 @@ function propertyError(name: string, value: Value, place: StylePlace, keySpan: S
   return undefined;
 }
 
-function entrySpans(expression: Expression): Map<string, { key: Span; value: Span }> {
+export interface EntrySpans {
+  key: Span;
+  value: Span;
+}
+
+export function entrySpans(expression: Expression): Map<string, EntrySpans> {
   return expression.kind === "map" ? new Map(expression.entries.map((entry) => [entry.key, { key: entry.keySpan, value: entry.value.span }])) : new Map();
 }

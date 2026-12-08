@@ -5,7 +5,7 @@ import type { ThemeColorKey } from "@/model/sheet-colors";
 import { DEFAULT_DISPLAYS, DISPLAYS, type DisplayKind } from "@/script/displays";
 import { NO_SEGMENTS } from "@/script/number-range";
 import { withMapEntry } from "@/script/map-literal";
-import type { FontWeight, TextAlign } from "@/script/style";
+import type { FontStyle, FontWeight, TextAlign } from "@/script/style";
 
 const cellIndexSchema = z.int().nonnegative();
 const cellCountSchema = z.int().positive();
@@ -102,6 +102,7 @@ export type ElementDialogTab = (typeof ELEMENT_DIALOG_TABS)[number];
 export interface ElementStyleDefaults {
   fontSize: number;
   fontWeight: FontWeight;
+  fontStyle: FontStyle;
   textAlign: TextAlign;
 }
 
@@ -194,11 +195,18 @@ export function styleSource(style: { [Name in keyof ElementStyleDefaults]?: Elem
 }
 
 export function elementStyleDefaults(type: ElementType): ElementStyleDefaults {
-  return { fontSize: 10, fontWeight: "regular", textAlign: type === "number" ? "center" : "start" };
+  return { fontSize: 10, fontWeight: "regular", fontStyle: "normal", textAlign: type === "number" ? "center" : "start" };
 }
 
-export function defaultColorKey(type: ElementType): ThemeColorKey {
-  return type === "checkbox" || type === "choice" || type === "number" ? "primary" : "ink";
+export function defaultBackgroundKey(type: ElementType): ThemeColorKey | undefined {
+  return type === "checkbox" || type === "choice" || type === "number" ? "primary" : undefined;
+}
+
+export function defaultColorKey(type: ElementType): ThemeColorKey | undefined {
+  if (type === "checkbox") {
+    return undefined;
+  }
+  return type === "choice" || type === "number" ? "primary" : "ink";
 }
 
 export function createElement<Type extends ElementType>(

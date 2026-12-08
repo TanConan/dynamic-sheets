@@ -27,22 +27,39 @@ export interface MapEntry {
 }
 
 export interface ValueOption {
+  kind: "option";
   name: string;
   nameSpan: Span;
   value?: Expression;
   span: Span;
 }
 
+export interface OptionMap {
+  kind: "map";
+  expression: Expression;
+  span: Span;
+}
+
+export type OptionEntry = ValueOption | OptionMap;
+
 export interface Declaration {
   name: string;
   nameSpan: Span;
   expression: Expression;
-  options?: ValueOption[];
+  options?: OptionEntry[];
 }
 
 export interface Interpolation {
   expression: Expression;
-  options?: ValueOption[];
+  options?: OptionEntry[];
+}
+
+export function writtenOptions(entries: readonly OptionEntry[] = []): ValueOption[] {
+  return entries.filter((entry): entry is ValueOption => entry.kind === "option");
+}
+
+export function optionEntryExpressions(entries: readonly OptionEntry[] = []): Expression[] {
+  return entries.flatMap((entry) => (entry.kind === "map" ? [entry.expression] : entry.value === undefined ? [] : [entry.value]));
 }
 
 export function collectIdentifiers(expression: Expression): string[] {

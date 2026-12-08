@@ -16,6 +16,7 @@ const errorCodes = {
   unknownResourceTab: true,
   unknownResource: true,
   referenceAsText: true,
+  markupAsKey: true,
   unknownStyleProperty: true,
   elementOnlyStyle: true,
   invalidStyleValue: true,

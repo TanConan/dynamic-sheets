@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import type { Expression } from "@/script/ast";
+import type { Expression, OptionEntry } from "@/script/ast";
 import { parseDeclaration, parseExpression } from "@/script/parser";
+
+function printEntry(entry: OptionEntry) {
+  if (entry.kind === "map") {
+    return ["map", print(entry.expression)];
+  }
+  return [entry.name, entry.value === undefined ? undefined : print(entry.value)];
+}
 
 function print(expression: Expression): string {
   switch (expression.kind) {
@@ -149,13 +156,13 @@ describe("parseDeclaration", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(print(result.value.expression)).toBe("3");
-      expect(result.value.options?.map((option) => [option.name, option.value === undefined ? undefined : print(option.value)])).toEqual([
+      expect(result.value.options?.map(printEntry)).toEqual([
         ["min", "0"],
         ["max", "(limit * 2)"],
         ["buttons", undefined],
         ["two words", '"x"'],
       ]);
-      expect(result.value.options?.[0]?.nameSpan).toEqual({ start: 12, end: 15 });
+      expect(result.value.options?.[0]).toMatchObject({ nameSpan: { start: 12, end: 15 } });
     }
   });
 
@@ -166,19 +173,36 @@ describe("parseDeclaration", () => {
 
   it("parses conditional option values up to the next comma", () => {
     const result = parseDeclaration("amount = 3; max: big ? 10 : 5, step: 1");
-    expect(result.ok && result.value.options?.map((option) => option.name)).toEqual(["max", "step"]);
+    expect(result.ok && result.value.options?.map((option) => printEntry(option)[0])).toEqual(["max", "step"]);
   });
 
   it("parses a map as the value of an option", () => {
     const result = parseDeclaration('size = "m"; display: "segment", options: {s: "Small", m}');
-    expect(result.ok && result.value.options?.map((option) => [option.name, option.value === undefined ? undefined : print(option.value)])).toEqual([
+    expect(result.ok && result.value.options?.map(printEntry)).toEqual([
       ["display", '"segment"'],
       ["options", '{s: "Small", m: "m"}'],
     ]);
   });
 
-  it("rejects options that are no names", () => {
-    const result = parseDeclaration("amount = 3; 5");
+  it("parses entries that are no option names as option maps", () => {
+    const result = parseDeclaration('label = "a"; my_tag, display: "tag", {style: s}, wide ? big : small, buttons, "quoted"');
+    expect(result.ok && result.value.options?.map(printEntry)).toEqual([
+      ["map", "my_tag"],
+      ["display", '"tag"'],
+      ["map", "{style: s}"],
+      ["map", "(wide ? big : small)"],
+      ["buttons", undefined],
+      ["quoted", undefined],
+    ]);
+  });
+
+  it("gives an option map the span of its expression", () => {
+    const result = parseDeclaration("label = 1; my_tag");
+    expect(result.ok && result.value.options?.[0]).toMatchObject({ kind: "map", span: { start: 11, end: 17 } });
+  });
+
+  it("rejects an option map that is no expression", () => {
+    const result = parseDeclaration("amount = 3; :");
     expect(!result.ok && result.error.code).toBe("unexpectedToken");
   });
 

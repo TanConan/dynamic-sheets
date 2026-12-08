@@ -4,8 +4,11 @@ import { useI18n } from "vue-i18n";
 
 import CompletionList from "@/components/ui/CompletionList.vue";
 import type { FieldMarkerInfo } from "@/components/ui/FieldMarker.vue";
+import MarkupToolbar from "@/components/ui/MarkupToolbar.vue";
 import TextField from "@/components/ui/TextField.vue";
-import { textControlTarget, useTemplateCompletion } from "@/composables/use-template-completion";
+import { textControlTarget } from "@/composables/template-target";
+import { useMarkupToolbar } from "@/composables/use-markup-toolbar";
+import { useTemplateCompletion } from "@/composables/use-template-completion";
 import type { StylePlace, ValueType } from "@/script";
 import type { CompletionMode } from "@/script/completion";
 
@@ -43,13 +46,16 @@ const marker = computed((): FieldMarkerInfo =>
       },
 );
 
-const completion = useTemplateCompletion(
-  () => {
-    const control = field.value?.control;
-    return control === null || control === undefined ? undefined : textControlTarget(control);
-  },
-  { mode: props.mode, allowDeclarations: false, stylePlace: props.stylePlace },
-);
+function target() {
+  const control = field.value?.control;
+  return control === null || control === undefined ? undefined : textControlTarget(control);
+}
+
+const completion = useTemplateCompletion(target, { mode: props.mode, allowDeclarations: false, stylePlace: props.stylePlace });
+const markup = useMarkupToolbar(() => (props.mode === "template" ? target() : undefined), {
+  allowDeclarations: false,
+  hidden: () => completion.items.value.length > 0,
+});
 </script>
 
 <template>
@@ -63,6 +69,7 @@ const completion = useTemplateCompletion(
         :label="t('completion.label')"
         @select="completion.accept"
       />
+      <MarkupToolbar :state="markup.state.value" :anchor="markup.anchor.value" :colors="markup.colors.value" @apply="markup.apply" />
     </template>
   </TextField>
 </template>

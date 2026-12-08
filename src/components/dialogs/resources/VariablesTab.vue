@@ -6,6 +6,7 @@ import UnknownResourceGroup from "@/components/dialogs/resources/UnknownResource
 import UsesToggle from "@/components/dialogs/resources/UsesToggle.vue";
 import UsesTree from "@/components/dialogs/resources/UsesTree.vue";
 import { elementIcons } from "@/components/sheet/element-icons";
+import RenderedValue from "@/components/sheet/RenderedValue.vue";
 import HighlightedText from "@/components/ui/HighlightedText.vue";
 import IconButton from "@/components/ui/IconButton.vue";
 import MenuItem from "@/components/ui/MenuItem.vue";
@@ -13,9 +14,10 @@ import PopoverMenu from "@/components/ui/PopoverMenu.vue";
 import { useExpandedKeys } from "@/composables/use-expanded-keys";
 import { useLocate, type LocateTarget } from "@/composables/use-locate";
 import { useHighlight } from "@/composables/use-highlight";
+import { useRenderedColor } from "@/composables/use-rendered-color";
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
 import { fuzzySearch } from "@/model/fuzzy-search";
-import { formatValue } from "@/script";
+import { formatValue, isRichString } from "@/script";
 import { useScriptStore, type VariableOrigin } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import { useResourceRenameStore } from "@/stores/resource-rename-store";
@@ -32,6 +34,7 @@ const script = useScriptStore();
 const sheetStore = useSheetStore();
 const renames = useResourceRenameStore();
 const errorMessage = useScriptErrorMessage();
+const { colorVariables } = useRenderedColor();
 const { locate } = useLocate();
 const id = useId();
 const root = useTemplateRef("root");
@@ -41,7 +44,7 @@ const { isExpanded, setExpanded } = useExpandedKeys();
 const rows = computed(() =>
   script.variableEntries.map((entry) => ({
     name: entry.name,
-    value: entry.result.ok ? formatValue(entry.result.value) : undefined,
+    value: entry.result.ok ? entry.result.value : undefined,
     error: entry.result.ok ? undefined : errorMessage(entry.result.error),
     source: entry.origin === undefined ? "" : sourceLabel(entry.origin),
     sourceType: entry.origin === undefined ? undefined : sheetStore.findElement(entry.origin.elementId)?.type,
@@ -107,7 +110,10 @@ function usesId(name: string) {
             </th>
             <td>
               <span v-if="row.error" class="variables-tab__error">{{ row.error }}</span>
-              <output v-else class="variables-tab__value">{{ row.value }}</output>
+              <output v-else-if="row.value !== undefined && isRichString(row.value)" class="variables-tab__rendered" :style="colorVariables">
+                <RenderedValue :parts="row.value.parts" />
+              </output>
+              <output v-else-if="row.value !== undefined" class="variables-tab__value">{{ formatValue(row.value) }}</output>
             </td>
             <td>
               <span class="variables-tab__source">
@@ -238,8 +244,15 @@ function usesId(name: string) {
 }
 
 .variables-tab__value,
+.variables-tab__rendered,
 .variables-tab__error {
   overflow-wrap: anywhere;
+}
+
+// Text with markup, icons or swatches is shown like on the sheet, in the colors of the sheet. Its line breaks become
+// spaces.
+.variables-tab__rendered {
+  white-space: normal;
 }
 
 .variables-tab__error {

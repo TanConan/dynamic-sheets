@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { evaluateExpression, type Scope } from "@/script/evaluator";
 import { scopeOf } from "@/script/test-scope";
 import { parseExpression } from "@/script/parser";
-import type { Value } from "@/script/values";
+import { presentedPart, type Value } from "@/script/values";
 
 function evaluate(source: string, scope: Scope = scopeOf({})) {
   const parsed = parseExpression(source);
@@ -197,6 +197,11 @@ describe("resource references", () => {
     expect(valueOf('#color.red + "x" == #color.red + "x"')).toBe(true);
     expect(valueOf('#color.red + "x" == #color.blue + "x"')).toBe(false);
     expect(valueOf('#color.red + "x" == "x"')).toBe(false);
+  });
+
+  it("does not use text with markup as a key", () => {
+    const marked = { parts: [presentedPart({ content: ["a"], style: { fontWeight: "bold" } })] };
+    expect(errorOf("{a: 1}[name]", scopeOf({ name: marked }))).toMatchObject({ code: "markupAsKey" });
   });
 
   it("does not use a string with a reference as a key", () => {

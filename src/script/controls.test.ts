@@ -120,11 +120,9 @@ describe("inline controls", () => {
   it("reports invalid options as syntax errors", () => {
     expect(syntaxError("@{amount = other; max: 3}")).toBe("optionsNeedFixedValue");
     expect(syntaxError("@{gift = true; buttons}")).toBe("unknownOption");
-    expect(syntaxError("@{gift = true; circle}")).toBe("unknownOption");
     expect(syntaxError("@{amount = 3; maxx: 3}")).toBe("unknownOption");
     expect(syntaxError("@{amount = 3; min: 1, min: 2}")).toBe("duplicateOption");
     expect(syntaxError('@{size = "a"; options: {a}, options: {b}}')).toBe("duplicateOption");
-    expect(syntaxError('@{size = "a"; a, b}')).toBe("unknownOption");
     expect(syntaxError("@{amount = 3; min}")).toBe("optionNeedsValue");
     expect(syntaxError('@{size = "a"; options}')).toBe("optionNeedsValue");
     expect(syntaxError("@{gift = true;}")).toBeUndefined();
@@ -178,5 +176,107 @@ describe("inline controls", () => {
     expect(variable && declarationChoiceKeys(variable, scopeOf({ sizes: new Map([["x", 1]]) }))).toEqual(["x"]);
     const number = declarationOf("@{amount = 3; min: 1}");
     expect(number && declarationChoiceKeys(number)).toBeUndefined();
+  });
+});
+
+describe("option maps", () => {
+  const tagStyle = new Map<string, Value>([
+    ["display", "tag"],
+    ["style", new Map<string, Value>([["fontWeight", "bold"]])],
+  ]);
+
+  function errorOf(source: string, values: Record<string, Value>) {
+    const part = renderedPart(source, values);
+    return part?.kind === "value" ? part.errors?.[0]?.code : part?.kind === "error" ? part.error.code : undefined;
+  }
+
+  it("takes the options of a variable holding a map", () => {
+    expect(renderedPart('${"Tag me"; my_tag}', { my_tag: tagStyle })).toMatchObject({ kind: "value", tag: true, style: { fontWeight: "bold" } });
+  });
+
+  it("takes the options of a map literal and of a condition", () => {
+    expect(renderedPart('${"A"; {display: "tag"}}', {})).toMatchObject({ tag: true });
+    expect(renderedPart('${"A"; loud ? my_tag : {}}', { loud: true, my_tag: tagStyle })).toMatchObject({ tag: true });
+    expect(renderedPart('${"A"; loud ? my_tag : {}}', { loud: false, my_tag: tagStyle })).not.toHaveProperty("tag");
+  });
+
+  it("lets later entries win and merges styles by property", () => {
+    const colored = new Map<string, Value>([
+      [
+        "style",
+        new Map<string, Value>([
+          ["fontWeight", "regular"],
+          ["fontSize", 2],
+        ]),
+      ],
+    ]);
+    expect(renderedPart('${"A"; my_tag, style: {fontStyle: "italic"}}', { my_tag: tagStyle })).toMatchObject({
+      tag: true,
+      style: { fontWeight: "bold", fontStyle: "italic" },
+    });
+    expect(renderedPart('${"A"; my_tag, colored}', { my_tag: tagStyle, colored })).toMatchObject({ style: { fontWeight: "regular", fontSize: 2 } });
+    expect(renderedPart('${"A"; my_tag, display: "progress"}', { my_tag: tagStyle })).not.toHaveProperty("tag");
+  });
+
+  it("configures controls with option maps", () => {
+    const meter = new Map<string, Value>([
+      ["display", "progress"],
+      ["max", 5],
+      ["buttons", true],
+    ]);
+    expect(renderedPart("@{hp = 3; meter}", { hp: 3, meter })).toMatchObject({
+      control: { kind: "number", value: 3, valueSpan: { start: 7, end: 8 }, display: "progress", range: { max: 5 }, buttons: true },
+    });
+    const sizes = new Map<string, Value>([
+      [
+        "options",
+        new Map<string, Value>([
+          ["s", "Small"],
+          ["m", "Medium"],
+        ]),
+      ],
+    ]);
+    expect(renderedPart('@{size = "m"; sizes, display: "radio"}', { size: "m", sizes })).toMatchObject({
+      control: { kind: "choice", display: "radio", choices: [{ key: "s" }, { key: "m" }] },
+    });
+  });
+
+  it("keeps known option names as switches", () => {
+    expect(renderedPart("@{amount = 2; {max: 4}, buttons}", { amount: 2 })).toMatchObject({ control: { kind: "number", buttons: true, range: { max: 4 } } });
+  });
+
+  it("checks the written options at parse time and the merged options when evaluating", () => {
+    expect(syntaxError('${"A"; my_tag, maxx: 3}')).toBe("unknownOption");
+    expect(syntaxError('${"A"; my_tag, style: {}, style: {}}')).toBe("duplicateOption");
+    expect(syntaxError('${"A"; my_tag, tooltip: "Hi"}')).toBeUndefined();
+    expect(errorOf('${"A"; my_tag, tooltip: "Hi"}', { my_tag: new Map() })).toBe("unknownOption");
+    expect(errorOf('${"A"; nope}', {})).toBe("unknownVariable");
+    expect(errorOf('${"A"; 5}', {})).toBe("expectedType");
+    expect(errorOf('${"A"; {display: 3}}', {})).toBe("invalidDisplay");
+    expect(errorOf('${"A"; {colour: "red"}}', {})).toBe("unknownOption");
+    expect(errorOf('${"A"; {display: "tag", style: {fontWeight: "heavy"}}}', {})).toBe("invalidStyleValue");
+    expect(errorOf('@{size = "a"; {display: "radio"}}', { size: "a" })).toBe("optionsRequired");
+    expect(errorOf("@{amount = other; {max: 3}}", { amount: 1, other: 1 })).toBe("optionsNeedFixedValue");
+    expect(errorOf('@{size = "a"; a, b}', { size: "a" })).toBe("unknownVariable");
+  });
+
+  it("points errors inside a map literal at the entry", () => {
+    const part = renderedPart('${"A"; {colour: "red"}}', {});
+    expect(part?.kind === "value" && part.errors?.[0]?.span).toEqual({ start: 8, end: 14 });
+  });
+
+  it("reads choice keys from option maps", () => {
+    const [declaration] = templateDeclarations(parseTemplate('@{size = "m"; sizes}', { allowDeclarations: true }));
+    const sizes = new Map<string, Value>([
+      [
+        "options",
+        new Map<string, Value>([
+          ["s", "S"],
+          ["m", "M"],
+        ]),
+      ],
+    ]);
+    expect(declaration && declarationChoiceKeys(declaration, scopeOf({ sizes }))).toEqual(["s", "m"]);
+    expect(declaration && declarationChoiceKeys(declaration)).toBeUndefined();
   });
 });

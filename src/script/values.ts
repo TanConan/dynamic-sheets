@@ -1,4 +1,6 @@
+import type { InlineControl } from "@/script/controls";
 import { isValidIdentifier } from "@/script/identifiers";
+import type { ValueStyle } from "@/script/style";
 
 export const REFERENCE_TABS = ["color", "icon"] as const;
 
@@ -11,7 +13,15 @@ export interface ReferenceValue {
 
 export type MapValue = ReadonlyMap<string, Value>;
 
-export type StringPart = string | ReferenceValue;
+export interface PresentedPart {
+  readonly content: readonly StringPart[];
+  readonly style?: ValueStyle;
+  readonly control?: InlineControl;
+  readonly tag?: true;
+  readonly tooltip?: readonly StringPart[];
+}
+
+export type StringPart = string | ReferenceValue | PresentedPart;
 
 export interface RichString {
   readonly parts: readonly StringPart[];
@@ -47,6 +57,22 @@ export function isStringValue(value: Value): value is string | RichString {
   return typeof value === "string" || isRichString(value);
 }
 
+export function isPresentedPart(part: StringPart): part is PresentedPart {
+  return typeof part === "object" && "content" in part;
+}
+
+export function presentedPart(part: PresentedPart): PresentedPart {
+  return Object.freeze({
+    ...part,
+    content: Object.freeze([...part.content]),
+    ...(part.tooltip === undefined ? {} : { tooltip: Object.freeze([...part.tooltip]) }),
+  });
+}
+
+export function hasMarkup(value: Value) {
+  return isRichString(value) && value.parts.some(isPresentedPart);
+}
+
 export function typeOf(value: Value): ValueType {
   if (isMapValue(value)) {
     return "map";
@@ -58,16 +84,20 @@ export function typeOf(value: Value): ValueType {
 }
 
 export function concatenate(left: Value, right: Value): Value {
-  const parts: StringPart[] = [];
-  for (const part of [...stringParts(left), ...stringParts(right)]) {
-    const last = parts.at(-1);
+  return joinParts([...stringParts(left), ...stringParts(right)]);
+}
+
+export function joinParts(parts: readonly StringPart[]): string | RichString {
+  const joined: StringPart[] = [];
+  for (const part of parts) {
+    const last = joined.at(-1);
     if (typeof part === "string" && typeof last === "string") {
-      parts[parts.length - 1] = last + part;
+      joined[joined.length - 1] = last + part;
     } else if (part !== "") {
-      parts.push(part);
+      joined.push(part);
     }
   }
-  return parts.every((part) => typeof part === "string") ? parts.join("") : Object.freeze({ parts: Object.freeze(parts) });
+  return joined.every((part) => typeof part === "string") ? joined.join("") : Object.freeze({ parts: Object.freeze(joined) });
 }
 
 export function stringParts(value: Value): readonly StringPart[] {
@@ -79,7 +109,7 @@ export function stringParts(value: Value): readonly StringPart[] {
 
 export function referenceIn(value: Value): ReferenceValue | undefined {
   if (isRichString(value)) {
-    return value.parts.find((part) => typeof part !== "string");
+    return value.parts.find((part): part is ReferenceValue => typeof part !== "string" && !isPresentedPart(part));
   }
   return isReferenceValue(value) ? value : undefined;
 }
@@ -96,9 +126,24 @@ export function formatValue(value: Value): string {
     return referenceLiteral(value);
   }
   if (isRichString(value)) {
-    return value.parts.map((part) => (typeof part === "string" ? part : referenceLiteral(part))).join("");
+    return partsText(value.parts);
   }
   return typeof value === "number" ? formatNumber(value) : String(value);
+}
+
+export function partsText(parts: readonly StringPart[], referenceText: (reference: ReferenceValue) => string = referenceLiteral): string {
+  return parts.map((part) => (typeof part === "string" ? part : isPresentedPart(part) ? presentedText(part, referenceText) : referenceText(part))).join("");
+}
+
+function presentedText({ content, control }: PresentedPart, referenceText?: (reference: ReferenceValue) => string): string {
+  switch (control?.kind) {
+    case "checkbox":
+      return String(control.checked);
+    case "number":
+      return formatNumber(control.value);
+    default:
+      return partsText(content, referenceText);
+  }
 }
 
 export function sourceLiteral(value: Value): string {
@@ -109,7 +154,9 @@ export function sourceLiteral(value: Value): string {
     return referenceLiteral(value);
   }
   if (isRichString(value)) {
-    return value.parts.map((part) => (typeof part === "string" ? stringLiteral(part) : referenceLiteral(part))).join(" + ");
+    return value.parts
+      .map((part) => (typeof part === "string" ? stringLiteral(part) : isPresentedPart(part) ? stringLiteral(presentedText(part)) : referenceLiteral(part)))
+      .join(" + ");
   }
   return typeof value === "string" ? stringLiteral(value) : String(value);
 }
@@ -122,9 +169,37 @@ export function valuesEqual(a: Value, b: Value): boolean {
     return a.tab === b.tab && a.key === b.key;
   }
   if (isRichString(a) && isRichString(b)) {
-    return a.parts.length === b.parts.length && a.parts.every((part, index) => valuesEqual(part, b.parts[index] as StringPart));
+    return partsEqual(a.parts, b.parts);
   }
   return a === b;
+}
+
+function partsEqual(a: readonly StringPart[], b: readonly StringPart[]) {
+  return a.length === b.length && a.every((part, index) => partEqual(part, b[index] as StringPart));
+}
+
+function partEqual(a: StringPart, b: StringPart): boolean {
+  if (isPresentedPart(a) || isPresentedPart(b)) {
+    return (
+      isPresentedPart(a) &&
+      isPresentedPart(b) &&
+      a.tag === b.tag &&
+      partsEqual(a.content, b.content) &&
+      partsEqual(a.tooltip ?? [], b.tooltip ?? []) &&
+      dataEqual(a.style, b.style) &&
+      dataEqual(a.control, b.control)
+    );
+  }
+  return valuesEqual(a, b);
+}
+
+function dataEqual(a: unknown, b: unknown): boolean {
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) {
+    return a === b;
+  }
+  const aEntries = Object.entries(a).filter(([, value]) => value !== undefined);
+  const bEntries = new Map(Object.entries(b).filter(([, value]) => value !== undefined));
+  return aEntries.length === bEntries.size && aEntries.every(([key, value]) => bEntries.has(key) && dataEqual(value, bEntries.get(key)));
 }
 
 function mapLiteral(map: MapValue, formatEntry: (value: Value) => string) {

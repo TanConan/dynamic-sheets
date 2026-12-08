@@ -25,13 +25,14 @@ export {
   type NumberSettings,
 } from "@/script/number-range";
 export { literalValueOf, parseMapLiteral, withMapEntry } from "@/script/map-literal";
+export { markupAt, type Markup, type MarkupAction, type MarkupBlock, type MarkupColor, type MarkupState, type MarkupToggle } from "@/script/markup";
 export { parseDeclaration, parseExpression, parseInterpolation } from "@/script/parser";
 export { declaredNames, renameInExpressionField, renameInTemplate, type Rename } from "@/script/rename";
 export {
   parseExpressionField,
   parseTemplate,
   renderTemplate,
-  renderTemplateToString,
+  renderTemplateToValue,
   templateDeclarations,
   templateDependencies,
   templateExpressions,
@@ -40,12 +41,24 @@ export {
   type TemplateOptions,
   type TemplatePart,
 } from "@/script/template";
-export { evaluateStyle, TEXT_ALIGNS, type FontWeight, type StylePlace, type StylePropertyName, type TextAlign, type ValueStyle } from "@/script/style";
+export {
+  evaluateStyle,
+  TEXT_ALIGNS,
+  type FontStyle,
+  type FontWeight,
+  type StylePlace,
+  type StylePropertyName,
+  type TextAlign,
+  type ValueStyle,
+} from "@/script/style";
 export { expressionOccurrences, referenceTarget, templateOccurrences, type ControlOptionPlace, type Occurrence } from "@/script/uses";
 export {
   formatValue,
+  isPresentedPart,
+  partsText,
   isReferenceTab,
   isReferenceValue,
+  isRichString,
   REFERENCE_TABS,
   referenceLiteral,
   referenceValue,
@@ -53,6 +66,7 @@ export {
   stringParts,
   typeOf,
   valuesEqual,
+  type PresentedPart,
   type ReferenceTab,
   type ReferenceValue,
   type StringPart,

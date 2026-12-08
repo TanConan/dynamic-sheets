@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { scopeOf } from "@/script/test-scope";
-import { parseExpressionField, parseTemplate, renderTemplate, renderTemplateToString, templateDeclarations, templateDependencies } from "@/script/template";
-import type { Value } from "@/script/values";
+import { parseExpressionField, parseTemplate, renderTemplate, renderTemplateToValue, templateDeclarations, templateDependencies } from "@/script/template";
+import { referenceValue, valuesEqual, type Value } from "@/script/values";
 
 const textarea = { allowDeclarations: true };
 const staticText = { allowDeclarations: false };
 
 function rendered(source: string, values: Record<string, Value>, options = textarea) {
-  const result = renderTemplateToString(parseTemplate(source, options), scopeOf(values));
+  const result = renderTemplateToValue(parseTemplate(source, options), scopeOf(values));
   return result.ok ? result.value : `error:${result.error.code}`;
 }
 
@@ -114,18 +114,18 @@ describe("renderTemplate", () => {
     ]);
   });
 
-  it("fails as a whole when rendering to a string", () => {
+  it("fails as a whole when rendering to a value", () => {
     expect(rendered("ok ${missing}", {})).toBe("error:unknownVariable");
   });
 });
 
 describe("rendered values", () => {
-  it("renders colors as values and maps with their references, but a color never as text", () => {
+  it("renders colors as values and maps with their references, and keeps them in the rendered value", () => {
     const [part] = renderTemplate(parseTemplate("${#color.red}", staticText), scopeOf({}));
     expect(part).toMatchObject({ kind: "value", value: { tab: "color", key: "red" }, text: "#color.red" });
     expect(rendered("${ {hp: #color.red} }", {})).toBe("{hp: #color.red}");
-    expect(rendered("Color: ${#color.red}", {})).toBe("error:referenceAsText");
-    expect(rendered('Color: ${"x" + #color.red}', {})).toBe("error:referenceAsText");
+    expect(rendered("Color: ${#color.red}", {})).toEqual({ parts: ["Color: ", referenceValue("color", "red")] });
+    expect(rendered('Color: ${"x" + #color.red}', {})).toEqual({ parts: ["Color: x", referenceValue("color", "red")] });
   });
 
   it("renders a string with references as one value", () => {
@@ -162,8 +162,73 @@ describe("rendered values", () => {
     expect(part?.kind === "value" && part.control?.kind === "number" && part.control.valueSpan).toBeUndefined();
   });
 
+  it("shows strings, references and numbers as tags, but no booleans or maps", () => {
+    const parts = renderTemplate(parseTemplate('${"Elf"; display: "tag"} ${3; display: "tag"} ${#icon.heart; display: "tag"}', staticText), scopeOf({}));
+    expect(parts.filter((part) => part.kind === "value").map((part) => part.kind === "value" && part.tag)).toEqual([true, true, true]);
+    const [flag] = renderTemplate(parseTemplate('${true; display: "tag"}', staticText), scopeOf({}));
+    expect(flag).toMatchObject({ errors: [{ code: "displayNotForType", params: { display: "tag", type: "boolean" } }] });
+    const [map] = renderTemplate(parseTemplate('${ {a: 1}; display: "tag"}', staticText), scopeOf({}));
+    expect(map).toMatchObject({ errors: [{ code: "displayNotForType", params: { display: "tag", type: "map" } }] });
+  });
+
+  it("gives a tag a tooltip of any value, and no other value", () => {
+    const [part] = renderTemplate(parseTemplate('${"Bonus"; display: "tag", tooltip: #icon.heart + " once per turn"}', staticText), scopeOf({}));
+    expect(part).toMatchObject({ tag: true, tooltip: { parts: [{ tab: "icon", key: "heart" }, " once per turn"] } });
+    const [broken] = renderTemplate(parseTemplate('${"Bonus"; display: "tag", tooltip: missing}', staticText), scopeOf({}));
+    expect(broken).toMatchObject({ tag: true, errors: [{ code: "unknownVariable" }] });
+    expect(broken?.kind === "value" && broken.tooltip).toBeUndefined();
+    const [plain] = renderTemplate(parseTemplate('${"Bonus"; tooltip: "x"}', staticText), scopeOf({}));
+    expect(plain).toMatchObject({ kind: "error", error: { code: "unknownOption", params: { name: "tooltip" } } });
+  });
+
   it("rejects displays that do not fit the value", () => {
     const [part] = renderTemplate(parseTemplate('${"x"; display: "progress"}', staticText), scopeOf({}));
     expect(part).toMatchObject({ kind: "value", text: "x", errors: [{ code: "displayNotForType", params: { display: "progress", type: "string" } }] });
+  });
+});
+
+describe("rendered textarea values", () => {
+  const red = referenceValue("color", "red");
+
+  it("keeps the style and the tag of a value", () => {
+    expect(rendered('Hi ${"you"; style: {color: #color.red}}!', {})).toEqual({ parts: ["Hi ", { content: ["you"], style: { color: red } }, "!"] });
+    expect(rendered('${"Elf"; display: "tag"}', {})).toEqual({ parts: [{ content: ["Elf"], tag: true }] });
+  });
+
+  it("keeps the tooltip of a tag", () => {
+    expect(rendered('${"Elf"; display: "tag", tooltip: "Keen senses"}', {})).toEqual({ parts: [{ content: ["Elf"], tag: true, tooltip: ["Keen senses"] }] });
+    const tagged = (tooltip: string) => rendered(`\${"a"; display: "tag", tooltip: "${tooltip}"}`, {});
+    expect(valuesEqual(tagged("x"), tagged("x"))).toBe(true);
+    expect(valuesEqual(tagged("x"), tagged("y"))).toBe(false);
+  });
+
+  it("keeps a plain value as text", () => {
+    expect(rendered("HP ${hp}", { hp: 3 })).toBe("HP 3");
+  });
+
+  it("shows checkboxes and progress bars read-only and other controls as their value", () => {
+    const value = rendered('@{done = true} @{hp = 4; display: "progress", buttons} @{amount = 2; max: 5} @{race = "elf"; options: {elf: "Elf"}}', {
+      done: true,
+      hp: 4,
+      amount: 2,
+      race: "elf",
+    });
+    expect(value).toMatchObject({
+      parts: [
+        { content: [], control: { kind: "checkbox", checked: true, display: "square-checkmark" } },
+        " ",
+        { content: [], control: { kind: "number", value: 4, buttons: false, display: "progress" } },
+        " 2 Elf",
+      ],
+    });
+    const parts = typeof value === "object" && "parts" in value ? value.parts : [];
+    expect(parts.some((part) => typeof part === "object" && "control" in part && part.control !== undefined && "valueSpan" in part.control)).toBe(false);
+  });
+
+  it("compares rendered values part by part", () => {
+    const styled = (color: string) => rendered(`\${"a"; style: {color: #color.${color}}}`, {});
+    expect(valuesEqual(styled("red"), styled("red"))).toBe(true);
+    expect(valuesEqual(styled("red"), styled("blue"))).toBe(false);
+    expect(valuesEqual(styled("red"), "a")).toBe(false);
   });
 });

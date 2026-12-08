@@ -7,8 +7,11 @@ import RenderedText from "@/components/sheet/RenderedText.vue";
 import { controlId } from "@/components/sheet/sheet-ids";
 import CompletionList from "@/components/ui/CompletionList.vue";
 import { isOnInteractiveControl } from "@/components/ui/interactive";
+import MarkupToolbar from "@/components/ui/MarkupToolbar.vue";
+import { editableTarget } from "@/composables/template-target";
 import { useElementLabels } from "@/composables/use-element-labels";
-import { editableTarget, useTemplateCompletion } from "@/composables/use-template-completion";
+import { useMarkupToolbar } from "@/composables/use-markup-toolbar";
+import { useTemplateCompletion } from "@/composables/use-template-completion";
 import type { ElementOfType } from "@/model/elements";
 import { useEditorStore } from "@/stores/editor-store";
 import { useScriptStore } from "@/stores/script-store";
@@ -26,13 +29,13 @@ const sheetStore = useSheetStore();
 const { labelIds, fallbackName } = useElementLabels(() => props.element);
 
 const inlineEditor = useTemplateRef("inlineEditor");
-const completion = useTemplateCompletion(
-  () => {
-    const element = inlineEditor.value?.element;
-    return element === null || element === undefined ? undefined : editableTarget(element);
-  },
-  { mode: "template", allowDeclarations: true },
-);
+function target() {
+  const element = inlineEditor.value?.element;
+  return element === null || element === undefined ? undefined : editableTarget(element);
+}
+
+const completion = useTemplateCompletion(target, { mode: "template", allowDeclarations: true });
+const markup = useMarkupToolbar(target, { allowDeclarations: true, hidden: () => completion.items.value.length > 0 });
 
 const isEditing = computed(() => editor.mode === "fill" && editor.isEditing(props.element.id));
 let pressedOnText = false;
@@ -100,6 +103,7 @@ const source = computed(() => {
       :label="t('completion.label')"
       @select="completion.accept"
     />
+    <MarkupToolbar v-if="isEditing" :state="markup.state.value" :anchor="markup.anchor.value" :colors="markup.colors.value" @apply="markup.apply" />
   </div>
 </template>
 

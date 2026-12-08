@@ -28,12 +28,12 @@ Work happens in phases: one phase is finished before the next one starts. When a
 | 12    | Resource references `#color.key`, options and `style` for rendered values, element Style field, color uses                  | [3.11](docs/spec.md#311-resource-references), [3.12](docs/spec.md#312-options-of-rendered-values-and-style), [6.9](docs/spec.md#69-resources) |
 | 13    | Settings dialog (Page, Pages, App tabs), themes (sheet in dark mode), element dialog with tabs                              | [6.5](docs/spec.md#65-dialogs), [6.10](docs/spec.md#610-settings), [7](docs/spec.md#7-theming)                                                |
 | 14    | Icons: built-in and custom icons (Icons tab, Edit icon dialog), `#icon.key` drawn as silhouettes in the text or style color | [3.11](docs/spec.md#311-resource-references), [6.9.5](docs/spec.md#695-icons-tab)                                                             |
+| 15    | Text markup: italic, background (marker), tag display, one color model, markup toolbar, named textareas keep their markup | [3.2](docs/spec.md#32-values-and-types), [3.12](docs/spec.md#312-options-of-rendered-values-and-style), [3.13](docs/spec.md#313-markup-toolbar) |
 
 ### Next
 
 | Phase | Scope                                          | Todo                                          |
 | ----- | ---------------------------------------------- | --------------------------------------------- |
-| 15    | Text markup (bold, italic, color, marker, tag) | [6](docs/todo.md#6-text-markup)               |
 | 16    | Images (image element, Images tab)             | [5](docs/todo.md#5-images)                    |
 | 17    | Tables and lookups                             | [7](docs/todo.md#7-tables)                    |
 | 18    | Anonymous inline controls                      | [8](docs/todo.md#8-anonymous-inline-controls) |

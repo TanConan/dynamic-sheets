@@ -12,8 +12,9 @@ withDefaults(
     pressed?: boolean;
     type?: "button" | "submit" | "reset";
     tone?: Tone;
+    shortcut?: string;
   }>(),
-  { variant: "ghost", size: "md", pressed: undefined, type: "button", tone: "neutral" },
+  { variant: "ghost", size: "md", pressed: undefined, type: "button", tone: "neutral", shortcut: undefined },
 );
 </script>
 
@@ -23,7 +24,7 @@ withDefaults(
     class="icon-button"
     :class="[`icon-button--${variant}`, `icon-button--${size}`, `icon-button--tone-${tone}`]"
     :aria-label="label"
-    :title="label"
+    :title="shortcut === undefined ? label : `${label} (${shortcut})`"
     :aria-pressed="pressed"
   >
     <component :is="icon" class="icon-button__icon" aria-hidden="true" />

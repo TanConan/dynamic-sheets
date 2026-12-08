@@ -1,9 +1,9 @@
-import { walkExpression, type Expression, type Span, type ValueOption } from "@/script/ast";
+import { walkExpression, type Expression, type Span, type OptionEntry } from "@/script/ast";
 import type { Template } from "@/script/template";
 
 export interface ControlOptionPlace {
   control: string;
-  option: string;
+  option?: string;
 }
 
 export interface Occurrence {
@@ -44,6 +44,11 @@ export function templateOccurrences(template: Template): Occurrence[] {
   });
 }
 
-function optionOccurrences(options: readonly ValueOption[] = [], control: string): Occurrence[] {
-  return options.flatMap((option) => (option.value === undefined ? [] : expressionOccurrences(option.value, { control, option: option.name })));
+function optionOccurrences(options: readonly OptionEntry[] = [], control: string): Occurrence[] {
+  return options.flatMap((entry) => {
+    if (entry.kind === "map") {
+      return expressionOccurrences(entry.expression, { control });
+    }
+    return entry.value === undefined ? [] : expressionOccurrences(entry.value, { control, option: entry.name });
+  });
 }

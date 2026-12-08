@@ -68,7 +68,8 @@ function shiftSpan(span: Span, offset: number): Span {
 
 function placeOf(element: SheetElement, use: Use) {
   if (use.controlOption !== undefined) {
-    return t("uses.controlOption", { option: use.controlOption.option, name: use.controlOption.control });
+    const { option, control } = use.controlOption;
+    return option === undefined ? t("uses.controlOptions", { name: control }) : t("uses.controlOption", { option, name: control });
   }
   const option = element.type === "choice" ? element.options.find((candidate) => optionLabelField(candidate.id) === use.field) : undefined;
   if (option !== undefined) {
