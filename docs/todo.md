@@ -32,18 +32,53 @@ Images come in two flavors that share one mechanism: the image element only ever
 
 Decided:
 
-- **Image element:** a new element type that shows one image. Size and position work like every other element (grid cells).
-- **Embedded images:** inserting an image file (picking a file, pasting, drag & drop) stores it in the **Images** tab under a key. Embedded images are part of the sheet file, so they travel with it and always work offline.
-- **External images:** an `https://…` URL is loaded directly by the browser; nothing is copied into the sheet.
-- **Images tab:** lists the embedded images with preview, key and size, and shows which elements use them; unused images can be removed.
-- **Offline and broken links:** when an external image cannot be loaded, the element shows a placeholder with a warning instead. Layout, values and scripts are unaffected, and the image appears as soon as it can be loaded again.
-- Images can be rendered inline in templates with `${#image.key}`.
+**File store** (the first part of the phase)
 
-Open:
+- **Big content lives outside the sheet:** every embedded image and every custom icon is a **file** in a store in the browser (IndexedDB), named by its content: the id is its **SHA-256 hash** alone (e.g. `3f9a…c1`); the type is not part of the id but stored with the file (its MIME type, like a data URL carries it). The same bytes always get the same id, so adding a picture twice, opening a sheet twice or pasting into another sheet never stores a duplicate. Files are never changed after they are added – "Replace file" adds a new one – so undo can always find an old reference.
+- **The runtime sheet only holds file ids.** Undo snapshots, change comparisons, the draft and sheets stored in the browser stay small: an Images or Icons entry references its file by id. Images and icons are rendered from the store (object URLs, loaded on demand).
+- **Files are embedded only when a sheet leaves the browser:** saving to disk (and later Drive), exporting and copying to the clipboard add a top-level `files` field – a map from file id to a data URL (`{"3f9a…c1": "data:image/webp;base64,…"}`, the type comes from the data URL) with only the files the sheet (or the copied elements) references, sorted by id, so saving the same sheet gives the same text. Opening or pasting moves them into the store and drops the field; the runtime sheet never has it.
+- **Browser sheets and the draft** keep only the references, like the runtime sheet.
+- **Missing files:** a reference whose file is neither in the store nor in the opened file shows the warning placeholder of a link that cannot be loaded, and its Images or Icons entry is marked as missing so it can get a new file. The sheet opens normally.
+- **Cleanup on app start:** files that no browser sheet, the draft or the open sheet references are deleted – but only when they were last added or used more than a day ago, so another open tab never loses a file it has just added. Files added in the running session are never deleted while it runs.
+- **Custom icons move onto the store** (they were inline SVG text); one mechanism for all big content.
 
-- Is the element's source an expression (`wild_shape ? #image.bear : #image.portrait`)? Are external URLs resources too (an Images entry that links instead of embeds), so every image has a key?
-- Size limits and compression for embedded images, supported formats.
-- How the image fills its box (contain/cover), size of inline images, alt text.
+**Resources**
+
+- **Every image is a resource with a key** (`#image.key`) in the **Images** tab: an entry either **embeds** a file or **links** an `https://…` URL. Elements and expressions never hold raw URLs, so uses, renaming, pasting and the broken-link placeholder work the same for both.
+- **Embedded images** are files in the store and travel in the `files` field of a saved sheet, so they always work offline. **Linked images** are loaded directly by the browser; nothing is copied into the sheet. Links are `https://` only (the app runs on https; http would be blocked as mixed content).
+- **Formats:** PNG, JPEG, WebP, GIF, AVIF and SVG.
+- **Re-encoding only when needed:** raster files within about 2048 px on the long edge and 1 MB are stored untouched. Larger ones are scaled down and/or re-encoded (WebP, falling back to JPEG/PNG where the browser cannot encode WebP) with decreasing quality until they fit; a file that still does not fit is refused with a toast. Animated GIF/WebP are kept as is within the limits and refused when too large (shrinking would freeze them). SVG is never re-encoded; its limit is 1 MB.
+- **Alt text** is a property of the image resource (a Description in the Edit image dialog), used wherever the image appears; the key stands in when it is empty.
+- **Offline and broken links:** when a linked image cannot be loaded, it shows a placeholder with a warning instead (element and inline). Layout, values and scripts are unaffected, and the image appears as soon as it can be loaded again.
+
+**Images tab**
+
+- One **"Add image"** button opens the **Edit image** dialog: preview, key, description and a File | Link segmented control, so an entry can be switched between embedded and linked later. The key is suggested from the file name, or from the file name in a link's URL (`…/sword_coast.png` → `sword_coast`), with the rules of icon keys; without a usable name it stays empty.
+- Rows have their own order (`ReorderHandle`, like icons) and show a thumbnail, the key, details (pixel size and KB for files, the host for links), a warning for a link that cannot be loaded, and the uses; unused images can be removed, used ones list their uses first. Unknown images (`#image` keys without an entry) follow, like unknown colors and icons.
+- Dropping files on the tab adds them all at once, like the Icons tab.
+- The **search** matches the key and the description.
+
+**Image element**
+
+- A new element type that shows one image. Size and position work like every other element (grid cells). A new image element from the toolbar is 10 × 10 cells without a source; its dialog opens on the Image tab.
+- **Source:** an expression field (`ƒx`, like min/max/Style) whose result must be an image – `#image.portrait`, `wild_shape ? #image.bear : #image.portrait`. Completion offers the image keys. "Add image…" next to it adds a file and sets the source to its reference.
+- **Fit:** an element setting – Contain (the whole image, letterboxed; default), Cover (fills the box, cropped) and Stretch.
+- **Configuration dialog:** an **Image** tab (source, fit) and **Layout**; no Style tab.
+- **Empty or invalid source:** design mode shows a dashed placeholder box with an image icon; fill mode and print show nothing. An error (wrong type, unknown key) shows the usual error badge.
+
+**Images in templates and expressions**
+
+- **Standalone values:** type `image`, storable in variables, chosen with conditions, kept in maps and compared by key with `==`/`!=`, like other references – but **never joined**: `+` with an image is a type error (unlike icons). They keep their own colors (no silhouettes). An image may be the whole value of a tooltip (`tooltip: #image.map`, capped to the tooltip's width) and of an option label (`options: {bear: #image.bear}`, in dropdowns, radio buttons and segments).
+- **Inline images are parts of their template:** `${#image.key}` stands in a template like an inline control, with text before and after it (`Map: ${#image.map} (north up)`). A named textarea keeps the image in its value, like markup and controls, so `${notes}` renders it too; joining that value with `+` is a type error as well.
+- **Natural size:** 1 image pixel = 1 CSS px at 100 % zoom (scaling with the sheet), but never wider than the text box it sits in (aspect ratio kept). Whoever uses images inline is responsible for the look.
+- **Options** `width` and/or `height` (in `em`, like the width of an inline progress bar: `${#image.map; width: 12}`) resize it, with `fit` (`"contain"`, the default, `"cover"`, `"stretch"`) when both are given.
+- **Line height:** an inline image taller than its line makes the line grow, rounded up to the next half grid line like a larger `fontSize`; the image sits on the baseline.
+
+**Inserting files**
+
+- Besides the Images tab: dropping or pasting an image file on the sheet in **design mode** creates an image element there; dropping or pasting one into the **textarea editor** inserts `${#image.key}` at the caret; "Add image…" in the element dialog sets the source. In fill mode outside the editor a dropped file does nothing (the browser does not open it).
+- Every insertion on the sheet or into a textarea – also of a file with a name – first opens the **Edit image** dialog with the suggested key (empty for a nameless paste), so key and description can be typed right away; the element or `${#image.key}` appears when it is added, and cancelling inserts nothing. Several files open the dialog for each in turn: on the sheet the elements are placed side by side from the drop point, in a textarea the images follow each other at the caret; cancelling one skips that file.
+- **Size of an element from a file:** its natural size (1 px = 1 CSS px) in whole grid cells, scaled down to fit on the page from the drop point (aspect ratio kept), fit Contain.
 
 ## 7. Tables
 
