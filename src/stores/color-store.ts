@@ -2,31 +2,34 @@ import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 
 import { colorKeyProblem, isThemeColorKey, NEW_COLOR_LIGHT, newColorKey } from "@/model/sheet-colors";
-import { referenceTarget } from "@/script";
+import { useEditedResource } from "@/stores/edited-resource";
 import { useHistoryStore } from "@/stores/history-store";
-import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
 export const useColorStore = defineStore("color", () => {
   const sheetStore = useSheetStore();
   const history = useHistoryStore();
-  const script = useScriptStore();
 
   const isEditing = ref(false);
   const editedKey = ref<string | null>(null);
   const key = ref("");
   const light = ref(NEW_COLOR_LIGHT);
   const dark = ref<string | undefined>(undefined);
-  const confirmingRemoval = ref(false);
 
-  const isAdding = computed(() => editedKey.value === null);
+  const { confirmingRemoval, isAdding, editedUses, usesOf, commitUpdate, remove, confirmRemove, cancelRemove, move } = useEditedResource({
+    subject: "colors",
+    referenceTab: "color",
+    editedKey,
+    isEditing,
+    removeFromSheet: sheetStore.removeColor,
+    moveInSheet: sheetStore.moveColor,
+    close: () => {
+      isEditing.value = false;
+    },
+  });
+
   const isTheme = computed(() => editedKey.value !== null && isThemeColorKey(editedKey.value));
-  const editedUses = computed(() => (editedKey.value === null ? [] : usesOf(editedKey.value)));
   const problem = computed(() => (isEditing.value ? colorKeyProblem(sheetStore.colors, key.value, editedKey.value ?? undefined) : undefined));
-
-  function usesOf(colorKey: string) {
-    return script.usesOf(referenceTarget("color", colorKey));
-  }
 
   function edit(colorKey: string) {
     const color = sheetStore.findColor(colorKey);
@@ -64,38 +67,9 @@ export const useColorStore = defineStore("color", () => {
       history.commit();
     } else {
       sheetStore.updateColor(current, color);
-      const renamed = !isThemeColorKey(current) && key.value !== current;
-      history.commit(undefined, renamed ? { renames: [{ subject: "colors", from: current, to: key.value }] } : undefined);
+      commitUpdate(current, isThemeColorKey(current) ? current : key.value);
     }
     isEditing.value = false;
-  }
-
-  function remove() {
-    if (editedUses.value.length > 0) {
-      confirmingRemoval.value = true;
-    } else {
-      confirmRemove();
-    }
-  }
-
-  function confirmRemove() {
-    const current = editedKey.value;
-    confirmingRemoval.value = false;
-    if (!isEditing.value || current === null || isThemeColorKey(current)) {
-      return;
-    }
-    sheetStore.removeColor(current);
-    history.commit();
-    isEditing.value = false;
-  }
-
-  function cancelRemove() {
-    confirmingRemoval.value = false;
-  }
-
-  function move(colorKey: string, index: number) {
-    sheetStore.moveColor(colorKey, index);
-    history.commit(undefined, { moves: [{ subject: "colors", key: colorKey }] });
   }
 
   return {

@@ -15,11 +15,10 @@ import {
 } from "@/model/sheet-images";
 import { pickFileWithInput } from "@/persistence/disk-files";
 import { prepareImageFile, type ImageFileProblem, type PreparedImage } from "@/persistence/image-files";
-import { referenceTarget } from "@/script";
 import { useDesignStore } from "@/stores/design-store";
+import { useEditedResource } from "@/stores/edited-resource";
 import { useFileStore } from "@/stores/file-store";
 import { useHistoryStore } from "@/stores/history-store";
-import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import { useToastStore } from "@/stores/toast-store";
 
@@ -56,7 +55,6 @@ const LOADING: ImageDisplay = { status: "loading" };
 export const useImageStore = defineStore("image", () => {
   const sheetStore = useSheetStore();
   const history = useHistoryStore();
-  const script = useScriptStore();
   const toasts = useToastStore();
   const files = useFileStore();
 
@@ -67,22 +65,26 @@ export const useImageStore = defineStore("image", () => {
   const sourceKind = ref<SourceKind>("file");
   const file = ref("");
   const url = ref("");
-  const confirmingRemoval = ref(false);
   const insertion = shallowRef<Insertion | null>(null);
   const failedUrls = shallowReactive(new Set<string>());
   const naturalSizes = shallowReactive(new Map<string, NaturalSize>());
 
   const isEditing = computed(() => host.value !== null);
-  const isAdding = computed(() => editedKey.value === null);
-  const editedUses = computed(() => (editedKey.value === null ? [] : usesOf(editedKey.value)));
+  const { confirmingRemoval, isAdding, editedUses, usesOf, commitUpdate, remove, confirmRemove, cancelRemove, move } = useEditedResource({
+    subject: "images",
+    referenceTab: "image",
+    editedKey,
+    isEditing,
+    removeFromSheet: sheetStore.removeImage,
+    moveInSheet: sheetStore.moveImage,
+    close: () => {
+      host.value = null;
+    },
+  });
   const keyProblem = computed(() => (isEditing.value ? imageKeyProblem(sheetStore.images, key.value, editedKey.value ?? undefined) : undefined));
   const urlProblem = computed(() => (isEditing.value && sourceKind.value === "link" ? imageUrlProblem(url.value) : undefined));
   const canSave = computed(() => keyProblem.value === undefined && (sourceKind.value === "file" ? file.value !== "" : urlProblem.value === undefined));
   const source = computed(() => editedSource());
-
-  function usesOf(imageKey: string) {
-    return script.usesOf(referenceTarget("image", imageKey));
-  }
 
   function displayOf(imageKey: string): ImageDisplay | undefined {
     const image = sheetStore.findImage(imageKey);
@@ -287,7 +289,7 @@ export const useImageStore = defineStore("image", () => {
     host.value = null;
     if (current !== null) {
       sheetStore.updateImage(current, image);
-      history.commit(undefined, key.value === current ? undefined : { renames: [{ subject: "images", from: current, to: key.value }] });
+      commitUpdate(current, key.value);
       return;
     }
     sheetStore.addImages([image]);
@@ -342,34 +344,6 @@ export const useImageStore = defineStore("image", () => {
     if (insertion.value !== null) {
       void openNextInsertion(currentHost);
     }
-  }
-
-  function remove() {
-    if (editedUses.value.length > 0) {
-      confirmingRemoval.value = true;
-    } else {
-      confirmRemove();
-    }
-  }
-
-  function confirmRemove() {
-    const current = editedKey.value;
-    confirmingRemoval.value = false;
-    if (!isEditing.value || current === null) {
-      return;
-    }
-    sheetStore.removeImage(current);
-    history.commit();
-    host.value = null;
-  }
-
-  function cancelRemove() {
-    confirmingRemoval.value = false;
-  }
-
-  function move(imageKey: string, index: number) {
-    sheetStore.moveImage(imageKey, index);
-    history.commit(undefined, { moves: [{ subject: "images", key: imageKey }] });
   }
 
   return {

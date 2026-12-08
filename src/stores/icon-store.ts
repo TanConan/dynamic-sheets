@@ -17,10 +17,9 @@ import {
   type SheetIcon,
 } from "@/model/sheet-icons";
 import { pickFileWithInput } from "@/persistence/disk-files";
-import { referenceTarget } from "@/script";
+import { useEditedResource } from "@/stores/edited-resource";
 import { useFileStore } from "@/stores/file-store";
 import { useHistoryStore } from "@/stores/history-store";
-import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import { useToastStore } from "@/stores/toast-store";
 
@@ -31,7 +30,6 @@ const BUILT_IN_IMAGES: ReadonlyMap<string, string> = new Map(BUILT_IN_ICONS.map(
 export const useIconStore = defineStore("icon", () => {
   const sheetStore = useSheetStore();
   const history = useHistoryStore();
-  const script = useScriptStore();
   const toasts = useToastStore();
   const files = useFileStore();
 
@@ -39,11 +37,20 @@ export const useIconStore = defineStore("icon", () => {
   const editedKey = ref<string | null>(null);
   const key = ref("");
   const file = ref("");
-  const confirmingRemoval = ref(false);
+
+  const { confirmingRemoval, isAdding, editedUses, usesOf, commitUpdate, remove, confirmRemove, cancelRemove, move } = useEditedResource({
+    subject: "icons",
+    referenceTab: "icon",
+    editedKey,
+    isEditing,
+    removeFromSheet: sheetStore.removeIcon,
+    moveInSheet: sheetStore.moveIcon,
+    close: () => {
+      isEditing.value = false;
+    },
+  });
 
   const customFiles = computed(() => new Map(sheetStore.icons.map((icon) => [icon.key, icon.file])));
-  const isAdding = computed(() => editedKey.value === null);
-  const editedUses = computed(() => (editedKey.value === null ? [] : usesOf(editedKey.value)));
   const problem = computed(() => (isEditing.value ? iconKeyProblem(sheetStore.icons, key.value, editedKey.value ?? undefined) : undefined));
   const image = computed(() => (file.value === "" ? undefined : fileImage(file.value)));
 
@@ -63,10 +70,6 @@ export const useIconStore = defineStore("icon", () => {
   function isMissing(iconKey: string) {
     const custom = customFiles.value.get(iconKey);
     return custom !== undefined && files.stateOf(custom).status === "missing";
-  }
-
-  function usesOf(iconKey: string) {
-    return script.usesOf(referenceTarget("icon", iconKey));
   }
 
   async function readFile(picked: File): Promise<string | undefined> {
@@ -156,37 +159,9 @@ export const useIconStore = defineStore("icon", () => {
       history.commit();
     } else {
       sheetStore.updateIcon(current, icon);
-      history.commit(undefined, key.value === current ? undefined : { renames: [{ subject: "icons", from: current, to: key.value }] });
+      commitUpdate(current, key.value);
     }
     isEditing.value = false;
-  }
-
-  function remove() {
-    if (editedUses.value.length > 0) {
-      confirmingRemoval.value = true;
-    } else {
-      confirmRemove();
-    }
-  }
-
-  function confirmRemove() {
-    const current = editedKey.value;
-    confirmingRemoval.value = false;
-    if (!isEditing.value || current === null) {
-      return;
-    }
-    sheetStore.removeIcon(current);
-    history.commit();
-    isEditing.value = false;
-  }
-
-  function cancelRemove() {
-    confirmingRemoval.value = false;
-  }
-
-  function move(iconKey: string, index: number) {
-    sheetStore.moveIcon(iconKey, index);
-    history.commit(undefined, { moves: [{ subject: "icons", key: iconKey }] });
   }
 
   return {

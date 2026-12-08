@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { BUILT_IN_ICONS, isBuiltInIconKey } from "@/model/built-in-icons";
 import { fileIdSchema } from "@/model/files";
-import { copyName } from "@/model/names";
+import { copyName, keyFromName, keyProblem, type KeyProblem } from "@/model/names";
 import { isValidIdentifier } from "@/script/identifiers";
 
 export const MAX_ICON_BYTES = 100 * 1024;
@@ -48,32 +48,17 @@ export function iconKeys(icons: readonly SheetIcon[]) {
   return [...BUILT_IN_ICONS.map((icon) => icon.key), ...icons.map((icon) => icon.key)];
 }
 
-export function iconKeyFromFileName(fileName: string, takenKeys: Iterable<string>) {
-  const base = fileName
-    .replace(/\.svg$/i, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9_]+/g, "_")
-    .replace(/^_+|_+$/g, "");
-  const key = base === "" ? FALLBACK_ICON_KEY : /^\d/.test(base) ? `${FALLBACK_ICON_KEY}_${base}` : base;
-  return copyName(key, takenKeys);
+export function iconKeyFromFileName(fileName: string, takenKeys: readonly string[]) {
+  return keyFromName(fileName.replace(/\.svg$/i, ""), FALLBACK_ICON_KEY, takenKeys) || copyName(FALLBACK_ICON_KEY, takenKeys);
 }
 
-export type IconKeyProblem = "required" | "invalid" | "taken" | "builtIn";
+export type IconKeyProblem = KeyProblem | "builtIn";
 
 export function iconKeyProblem(icons: readonly SheetIcon[], key: string, currentKey?: string): IconKeyProblem | undefined {
-  if (key === currentKey) {
-    return undefined;
-  }
-  if (key === "") {
-    return "required";
-  }
-  if (!isValidIdentifier(key)) {
-    return "invalid";
-  }
-  if (isBuiltInIconKey(key)) {
+  if (key !== currentKey && isBuiltInIconKey(key)) {
     return "builtIn";
   }
-  return icons.some((icon) => icon.key === key) ? "taken" : undefined;
+  return keyProblem(key, currentKey, (taken) => icons.some((icon) => icon.key === taken));
 }
 
 const SVG_ROOT_WITHOUT_NAMESPACE = /<svg(?![^>]*\sxmlns\s*=)(?=[\s>/])/i;

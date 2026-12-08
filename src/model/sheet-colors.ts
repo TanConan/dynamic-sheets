@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { contrastRatio, invertLightness } from "@/model/color";
-import { copyName } from "@/model/names";
+import { copyName, keyProblem, type KeyProblem } from "@/model/names";
 import { isValidIdentifier } from "@/script/identifiers";
 
 export const THEME_COLOR_KEYS = ["primary", "accent", "paper", "ink", "border"] as const;
@@ -106,17 +106,6 @@ export function newColorKey(colors: readonly SheetColor[]) {
   );
 }
 
-export type ColorKeyProblem = "required" | "invalid" | "taken";
-
-export function colorKeyProblem(colors: readonly SheetColor[], key: string, currentKey?: string): ColorKeyProblem | undefined {
-  if (key === currentKey) {
-    return undefined;
-  }
-  if (key === "") {
-    return "required";
-  }
-  if (!isValidIdentifier(key)) {
-    return "invalid";
-  }
-  return colors.some((color) => color.key === key) || isThemeColorKey(key) ? "taken" : undefined;
+export function colorKeyProblem(colors: readonly SheetColor[], key: string, currentKey?: string): KeyProblem | undefined {
+  return keyProblem(key, currentKey, (taken) => colors.some((color) => color.key === taken) || isThemeColorKey(taken));
 }

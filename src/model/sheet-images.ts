@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { fileIdSchema } from "@/model/files";
-import { copyName } from "@/model/names";
+import { keyFromName, keyProblem, type KeyProblem } from "@/model/names";
 import { isValidIdentifier } from "@/script/identifiers";
 
 export const MAX_IMAGE_BYTES = 1024 * 1024;
@@ -28,7 +28,6 @@ export const sheetImageSchema = imageContentSchema.extend({
 export type ImageSource = z.infer<typeof imageSourceSchema>;
 export type ImageContent = z.infer<typeof imageContentSchema>;
 export type SheetImage = z.infer<typeof sheetImageSchema>;
-export type ImageKeyProblem = "required" | "invalid" | "taken";
 export type ImageUrlProblem = "required" | "invalid" | "notHttps";
 export type ImageInsertSource = { kind: "file"; file: File } | { kind: "link"; url: string };
 
@@ -68,15 +67,7 @@ export function isImageType(type: string) {
 }
 
 export function imageKeyFromName(name: string, takenKeys: Iterable<string>) {
-  const base = name
-    .replace(FILE_EXTENSION, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9_]+/g, "_")
-    .replace(/^_+|_+$/g, "");
-  if (base === "") {
-    return "";
-  }
-  return copyName(/^\d/.test(base) ? `${FALLBACK_IMAGE_KEY}_${base}` : base, takenKeys);
+  return keyFromName(name.replace(FILE_EXTENSION, ""), FALLBACK_IMAGE_KEY, takenKeys);
 }
 
 export function imageKeyFromUrl(url: string, takenKeys: Iterable<string>) {
@@ -87,17 +78,8 @@ export function imageKeyFromUrl(url: string, takenKeys: Iterable<string>) {
   return imageKeyFromName(fileName, takenKeys);
 }
 
-export function imageKeyProblem(images: readonly SheetImage[], key: string, currentKey?: string): ImageKeyProblem | undefined {
-  if (key === currentKey) {
-    return undefined;
-  }
-  if (key === "") {
-    return "required";
-  }
-  if (!isValidIdentifier(key)) {
-    return "invalid";
-  }
-  return images.some((image) => image.key === key) ? "taken" : undefined;
+export function imageKeyProblem(images: readonly SheetImage[], key: string, currentKey?: string): KeyProblem | undefined {
+  return keyProblem(key, currentKey, (taken) => images.some((image) => image.key === taken));
 }
 
 export function imageHost(url: string) {
