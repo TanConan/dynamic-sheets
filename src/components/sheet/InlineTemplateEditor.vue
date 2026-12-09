@@ -120,9 +120,11 @@ function scrollCaretIntoView(element: HTMLElement, range: Range) {
     color: var(--sheet-primary);
   }
 
+  // A tint like the code parts, no underline: Chrome clips the decorations of a highlight at the bottom of the text, so
+  // a line low enough to clear descenders (`@`, `{`, `_`) is cut off, and a higher one runs through them.
   &::highlight(template-error) {
+    background-color: color-mix(in oklch, var(--color-danger) 14%, transparent);
     color: var(--color-danger);
-    text-decoration: underline wavy var(--color-danger);
   }
 
   // On touch screens the page is usually zoomed out; keep the text being edited readable (and stop iOS from auto zooming).
