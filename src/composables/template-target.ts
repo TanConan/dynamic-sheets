@@ -72,8 +72,8 @@ export function editableTarget(element: HTMLElement): TemplateTarget {
       return range === undefined ? undefined : { start: offsetOf(range.startContainer, range.startOffset), end: offsetOf(range.endContainer, range.endOffset) };
     },
     replace(from, to, text, caret) {
-      if (element.firstChild === null) {
-        element.append(document.createTextNode(""));
+      if (element.textContent === "") {
+        element.replaceChildren(document.createTextNode(""));
       }
       const range = rangeForOffsets(element, from, to);
       if (range === undefined) {
