@@ -165,8 +165,6 @@ watch(() => [props.state, props.anchor, panel.value] as const, place, { flush: "
           @click.prevent="run({ kind: 'clear' })"
         />
       </span>
-      <p v-if="state.blocked" class="markup-toolbar__hint">{{ t(`markupToolbar.blocked.${state.blocked}`) }}</p>
-      <p v-else-if="!state.tagAllowed" class="markup-toolbar__hint">{{ t("markupToolbar.noTagForControls") }}</p>
     </template>
     <template v-else-if="panel">
       <span class="markup-toolbar__panel-header">
@@ -231,13 +229,6 @@ watch(() => [props.state, props.anchor, panel.value] as const, place, { flush: "
 .markup-toolbar__buttons,
 .markup-toolbar__panel-header {
   @include flex(row, flex-start, center, var(--space-2xs));
-}
-
-.markup-toolbar__hint {
-  max-width: 16rem;
-  margin: var(--space-2xs) var(--space-xs) var(--space-xs);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
 }
 
 .markup-toolbar__panel-title {

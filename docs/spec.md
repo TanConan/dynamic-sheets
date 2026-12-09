@@ -231,7 +231,7 @@ Markup – bold, italic, text color, marker and tag – is the `style` option (a
 - Selected plain text is wrapped: `${"text"; style: {fontWeight: "bold"}}` (escaped `\${` become part of the string and are escaped again when it is unwrapped). The caret inside a `${…}`/`@{…}` whose `style` is a literal map (or absent) sets the property there.
 - A selection that contains code **wraps each part**: every text run and every `${…}`/`@{…}` gets the property in its own style (`HP ${hp}` → `${"HP "; style: s}${hp; style: s}`; a control gets `style` in its options); runs of only spaces stay as they are. A button is active when every part has the property; pressing it then removes it from all, otherwise sets it on all. A color list marks the color every part shares.
 - **Option maps** (3.12) are kept as written; the toolbar reads its state only from the written options and adds or changes written options after the last option map, so they win (`${"A"; rare}` → `${"A"; rare, style: {fontWeight: "bold"}}`).
-- A part whose style is not a literal map, or a tag with an error, disables the buttons with a hint (Clear markup still works). Controls with a fixed value cannot become tags, so Tag is disabled for them.
+- A part whose style is not a literal map, or a tag with an error, disables the buttons (Clear markup still works); no hint text is shown, so the toolbar keeps its size and never moves over the text. Controls with a fixed value cannot become tags, so Tag is disabled for them.
 - The logic is pure TypeScript (`markupAt` in `src/script/markup.ts`); `useMarkupToolbar` connects it to a field and `MarkupToolbar` (`src/components/ui`) draws it.
 
 ## 4. Elements

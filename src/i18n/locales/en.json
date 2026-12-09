@@ -573,12 +573,7 @@
     "tag": "Tag",
     "clear": "Clear markup",
     "none": "None",
-    "back": "Back",
-    "noTagForControls": "Controls cannot be shown as a tag.",
-    "blocked": {
-      "computedStyle": "The style of this part is computed. Change it in its code.",
-      "invalidTag": "The selection contains an error. Fix it first."
-    }
+    "back": "Back"
   },
   "completion": {
     "label": "Suggestions",
