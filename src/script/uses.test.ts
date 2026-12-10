@@ -64,3 +64,23 @@ describe("occurrences of variables", () => {
     ]);
   });
 });
+
+describe("occurrences of tables", () => {
+  it("counts a lookup as a use of its table and of the columns it names, or of the first column", () => {
+    const source = "${#table.slots.slots_2[level: lvl]} ${#table.bonus.value[lvl]}";
+    const targets = templateOccurrences(parseTemplate(source, { allowDeclarations: false })).map((occurrence) => [
+      occurrence.target,
+      source.slice(occurrence.span.start, occurrence.span.end),
+    ]);
+    expect(targets).toEqual([
+      ["#table.slots", "#table.slots"],
+      ["#table.slots.slots_2", "slots_2"],
+      ["#table.slots.level", "level"],
+      ["lvl", "lvl"],
+      ["#table.bonus", "#table.bonus"],
+      ["#table.bonus.value", "value"],
+      ["#table.bonus[]", "["],
+      ["lvl", "lvl"],
+    ]);
+  });
+});

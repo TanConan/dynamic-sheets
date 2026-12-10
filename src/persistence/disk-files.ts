@@ -51,6 +51,7 @@ const FILE_INPUT_ACCEPT = {
   sheet: `${SHEET_FILE_EXTENSION},application/json`,
   svg: ".svg,image/svg+xml",
   image: ".png,.jpg,.jpeg,.webp,.gif,.avif,.svg,image/png,image/jpeg,image/webp,image/gif,image/avif,image/svg+xml",
+  table: ".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain",
 } as const;
 
 export type FileInputKind = keyof typeof FILE_INPUT_ACCEPT;

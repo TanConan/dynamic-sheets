@@ -8,6 +8,7 @@ import type { Position } from "@/model/layout";
 const id = useId();
 const anchorName = `--context-menu-${id}`;
 const menu = useTemplateRef("menu");
+const anchor = useTemplateRef("anchor");
 const point = ref<Position>({ x: 0, y: 0 });
 const isOpen = ref(false);
 let returnFocusTo: HTMLElement | null = null;
@@ -19,6 +20,11 @@ async function openAt(position: Position) {
   returnFocusTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   point.value = position;
   await nextTick();
+  const placed = anchor.value?.getBoundingClientRect();
+  if (placed !== undefined && (placed.left !== position.x || placed.top !== position.y)) {
+    point.value = { x: 2 * position.x - placed.left, y: 2 * position.y - placed.top };
+    await nextTick();
+  }
   menu.value?.showPopover();
 }
 
@@ -67,13 +73,15 @@ defineExpose({ openAt, close });
 </script>
 
 <template>
-  <span class="context-menu__anchor" :style="`left: ${point.x}px; top: ${point.y}px; anchor-name: ${anchorName}`" aria-hidden="true" />
+  <span ref="anchor" class="context-menu__anchor" :style="`left: ${point.x}px; top: ${point.y}px; anchor-name: ${anchorName}`" aria-hidden="true" />
   <menu :id="id" ref="menu" popover="manual" role="menu" class="context-menu" :style="`position-anchor: ${anchorName}`">
     <slot />
   </menu>
 </template>
 
 <style lang="scss" scoped>
+// The anchor sits at the pressed point. Inside a dialog its `translate` makes the dialog the containing block of the
+// fixed anchor, so `openAt` measures where the anchor landed and corrects its position.
 .context-menu__anchor {
   position: fixed;
   width: 0;

@@ -30,6 +30,15 @@ const resources: CompletionResources = {
     { key: "my_icon", preview: { kind: "icon", image: "url(my)" } },
     { key: "heart", preview: { kind: "icon", image: "url(heart)" } },
   ],
+  tables: [
+    {
+      key: "slots",
+      columns: [
+        { key: "level", label: "" },
+        { key: "slots_2", label: "2nd" },
+      ],
+    },
+  ],
 };
 
 function at(sourceWithCaret: string, overrides: Partial<CompletionRequest> = {}) {
@@ -244,6 +253,25 @@ describe("complete", () => {
     expect(at("|", { mode: "expression", typed: "$" })).toBeUndefined();
   });
 
+  it("offers tables, their columns and the key columns of a lookup", () => {
+    expect(at("${#table.|}", { typed: "." })).toEqual({ from: 9, to: 9, items: [{ kind: "table", label: "slots", insert: "slots.", caret: 6, reopen: true }] });
+    expect(at("${#table.slots.|}", { typed: "." })).toEqual({
+      from: 15,
+      to: 15,
+      items: [
+        { kind: "tableColumn", label: "level", insert: "level[]", caret: 6, reopen: true },
+        { kind: "tableColumn", label: "slots_2", detail: "2nd", insert: "slots_2[]", caret: 8, reopen: true },
+      ],
+    });
+    expect(at("${#table.slots.slots_2[|]}", { explicit: true })?.items.slice(0, 3)).toEqual([
+      { kind: "tableColumn", label: "level", insert: "level: ", caret: 7 },
+      { kind: "tableColumn", label: "slots_2", detail: "2nd", insert: "slots_2: ", caret: 9 },
+      { kind: "variable", label: "quantity", detail: "2", insert: "quantity", caret: 8 },
+    ]);
+    expect(labels(at("${#table.slots[le|]}", { typed: "e" }))).toEqual(["level"]);
+    expect(at("${#table.other.|}", { typed: "." })).toBeUndefined();
+  });
+
   it("offers the tabs after # and the resources of a tab after its dot", () => {
     expect(at("${#|}", { typed: "#" })).toEqual({
       from: 3,
@@ -252,6 +280,7 @@ describe("complete", () => {
         { kind: "resourceTab", label: "color", insert: "color.", caret: 6, reopen: true },
         { kind: "resourceTab", label: "icon", insert: "icon.", caret: 5, reopen: true },
         { kind: "resourceTab", label: "image", insert: "image.", caret: 6, reopen: true },
+        { kind: "resourceTab", label: "table", insert: "table.", caret: 6, reopen: true },
       ],
     });
     expect(at("${#col|}", { typed: "l" })).toMatchObject({ from: 3, to: 6, items: [{ label: "color" }] });

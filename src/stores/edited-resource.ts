@@ -5,8 +5,8 @@ import { useHistoryStore } from "@/stores/history-store";
 import { useScriptStore } from "@/stores/script-store";
 
 interface EditedResource {
-  subject: "colors" | "icons" | "images";
-  referenceTab: "color" | "icon" | "image";
+  subject: "colors" | "icons" | "images" | "tables";
+  referenceTab: "color" | "icon" | "image" | "table";
   editedKey: Readonly<Ref<string | null>>;
   isEditing: Readonly<Ref<boolean>>;
   removeFromSheet: (key: string) => void;

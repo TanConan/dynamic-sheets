@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { parseExpression } from "@/script/parser";
 import { parseTemplate, templateDeclarations } from "@/script/template";
+import { NO_RESOURCES } from "@/script/test-scope";
 import type { Value } from "@/script/values";
 import { evaluateVariables, type VariableDefinition } from "@/script/variables";
 
@@ -28,7 +29,7 @@ function textarea(name: string, source: string): VariableDefinition<string>[] {
 }
 
 function results(definitions: VariableDefinition<string>[]) {
-  const evaluation = evaluateVariables(definitions, () => false);
+  const evaluation = evaluateVariables(definitions, NO_RESOURCES);
   return Object.fromEntries(
     [...evaluation.variables].map(([name, variable]) => [name, variable.result.ok ? variable.result.value : variable.result.error.code]),
   );
@@ -55,7 +56,7 @@ describe("evaluateVariables", () => {
   });
 
   it("marks all definitions of a duplicated name and their dependents", () => {
-    const evaluation = evaluateVariables([value("price", 1), expression("price", "2"), expression("double", "price * 2")], () => false);
+    const evaluation = evaluateVariables([value("price", 1), expression("price", "2"), expression("double", "price * 2")], NO_RESOURCES);
     expect(evaluation.variables.get("price")?.definitions).toHaveLength(2);
     expect(evaluation.variables.get("price")?.result).toMatchObject({ ok: false, error: { code: "duplicateDeclaration" } });
     expect(evaluation.variables.get("double")?.result).toMatchObject({ ok: false, error: { code: "dependencyError" } });
@@ -64,7 +65,7 @@ describe("evaluateVariables", () => {
   it("detects cycles and propagates them to dependents", () => {
     const evaluation = evaluateVariables(
       [expression("a", "b + 1"), expression("b", "c + 1"), expression("c", "a + 1"), expression("d", "a"), value("e", 1)],
-      () => false,
+      NO_RESOURCES,
     );
     for (const name of ["a", "b", "c"]) {
       expect(evaluation.variables.get(name)?.result).toMatchObject({ ok: false, error: { code: "cycle", params: { names: "a, b, c" } } });
@@ -95,7 +96,7 @@ describe("evaluateVariables", () => {
   });
 
   it("exposes dependencies and a scope for lookups", () => {
-    const evaluation = evaluateVariables([value("x", 2), expression("y", "x * x")], () => false);
+    const evaluation = evaluateVariables([value("x", 2), expression("y", "x * x")], NO_RESOURCES);
     expect(evaluation.variables.get("y")?.dependencies).toEqual(["x"]);
     expect(evaluation.lookup("y")).toEqual({ ok: true, value: 4 });
     expect(evaluation.lookup("z")).toBeUndefined();

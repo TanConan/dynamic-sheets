@@ -222,6 +222,7 @@ describe("script store", () => {
 
       expect(script.usesOf("level")).toEqual([
         {
+          kind: "element",
           target: "level",
           elementId: size.id,
           field: `option:${size.type === "choice" ? size.options[0]?.id : ""}`,
@@ -229,8 +230,9 @@ describe("script store", () => {
           expression: "level",
           expressionStart: 9,
         },
-        { target: "level", elementId: notes.id, field: "content", span: { start: 8, end: 13 }, expression: "level", expressionStart: 8 },
+        { kind: "element", target: "level", elementId: notes.id, field: "content", span: { start: 8, end: 13 }, expression: "level", expressionStart: 8 },
         {
+          kind: "element",
           target: "level",
           elementId: notes.id,
           field: "content",
@@ -239,8 +241,8 @@ describe("script store", () => {
           expressionStart: 33,
           controlOption: { control: "rolls", option: "max" },
         },
-        { target: "level", elementId: bonus.id, field: "min", span: { start: 2, end: 7 }, expression: "level", expressionStart: 2 },
-        { target: "level", elementId: bonus.id, field: "max", span: { start: 0, end: 5 }, expression: "level * 2", expressionStart: 0 },
+        { kind: "element", target: "level", elementId: bonus.id, field: "min", span: { start: 2, end: 7 }, expression: "level", expressionStart: 2 },
+        { kind: "element", target: "level", elementId: bonus.id, field: "max", span: { start: 0, end: 5 }, expression: "level * 2", expressionStart: 0 },
       ]);
       expect(script.usesOf("bonus")).toEqual([]);
       expect(level.id).not.toBe(bonus.id);
@@ -251,7 +253,7 @@ describe("script store", () => {
       const bar = add("number", { name: "bar", segments: "parts" });
       expect(script.usesOf("parts")).toEqual([]);
       sheet.updateElement(bar.id, { display: "progress" });
-      expect(script.usesOf("parts").map((use) => use.field)).toEqual(["segments"]);
+      expect(script.usesOf("parts").map((use) => use.kind === "element" && use.field)).toEqual(["segments"]);
     });
 
     it("lists declared variables sorted by name, with their sources and uses, and the unknown ones apart", () => {

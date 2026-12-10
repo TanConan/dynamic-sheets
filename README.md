@@ -30,12 +30,12 @@ Work happens in phases: one phase is finished before the next one starts. When a
 | 14    | Icons: built-in and custom icons (Icons tab, Edit icon dialog), `#icon.key` drawn as silhouettes in the text or style color | [3.11](docs/spec.md#311-resource-references), [6.9.5](docs/spec.md#695-icons-tab)                                                                           |
 | 15    | Text markup: italic, background (marker), tag display, one color model, markup toolbar, named textareas keep their markup   | [3.2](docs/spec.md#32-values-and-types), [3.12](docs/spec.md#312-options-of-rendered-values-and-style), [3.13](docs/spec.md#313-markup-toolbar)             |
 | 16    | File store, images: Images tab, image element, inline images with width/height/fit, inserting files by drop and paste       | [3.11](docs/spec.md#311-resource-references), [4.2](docs/spec.md#42-element-types), [6.9.6](docs/spec.md#696-images-tab), [8.4](docs/spec.md#84-file-store) |
+| 17    | Tables and lookups: Tables tab, Edit table dialog with grid, CSV import, `#table.key.column[…]` lookups                      | [3.14](docs/spec.md#314-table-lookups), [6.9.7](docs/spec.md#697-tables-tab) |
 
 ### Next
 
 | Phase | Scope                                   | Todo                                          |
 | ----- | --------------------------------------- | --------------------------------------------- |
-| 17    | Tables and lookups                      | [7](docs/todo.md#7-tables)                    |
 | 18    | Anonymous inline controls               | [8](docs/todo.md#8-anonymous-inline-controls) |
 | 19    | Visibility conditions and groups        | [10](docs/todo.md#10-visibility-and-groups)   |
 | 20    | Functions and buttons                   | [12](docs/todo.md#12-functions-and-buttons)   |

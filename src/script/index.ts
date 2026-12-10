@@ -27,6 +27,17 @@ export {
 export { literalValueOf, parseMapLiteral, withMapEntry } from "@/script/map-literal";
 export { markupAt, type Markup, type MarkupAction, type MarkupBlock, type MarkupColor, type MarkupState, type MarkupToggle } from "@/script/markup";
 export { parseDeclaration, parseExpression, parseInterpolation } from "@/script/parser";
+export {
+  COLUMN_TYPES,
+  isReferenceColumnType,
+  TABLE_MATCHINGS,
+  type ColumnType,
+  type LookupColumn,
+  type LookupTable,
+  type ReferenceColumnType,
+  type TableCell,
+  type TableMatching,
+} from "@/script/tables";
 export { declaredNames, renameInExpressionField, renameInTemplate, type Rename } from "@/script/rename";
 export {
   parseExpressionField,
@@ -51,7 +62,7 @@ export {
   type TextAlign,
   type ValueStyle,
 } from "@/script/style";
-export { expressionOccurrences, referenceTarget, templateOccurrences, type ControlOptionPlace, type Occurrence } from "@/script/uses";
+export { expressionOccurrences, referenceTarget, tableColumnTarget, templateOccurrences, type ControlOptionPlace, type Occurrence } from "@/script/uses";
 export {
   formatValue,
   isPresentedPart,
@@ -60,6 +71,7 @@ export {
   isReferenceValue,
   isRichString,
   REFERENCE_TABS,
+  TABLE_TAB,
   referenceLiteral,
   referenceValue,
   sourceLiteral,
@@ -73,4 +85,4 @@ export {
   type Value,
   type ValueType,
 } from "@/script/values";
-export { evaluateVariables, type Evaluation, type ResourceLookup, type Variable, type VariableDefinition, type VariableSource } from "@/script/variables";
+export { evaluateVariables, type Evaluation, type ResourceScope, type Variable, type VariableDefinition, type VariableSource } from "@/script/variables";

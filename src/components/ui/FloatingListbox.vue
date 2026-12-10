@@ -110,7 +110,8 @@ watch(
 // A listbox that floats next to an anchor (the caret, a dropdown button) inside the area where its container is
 // visible, so it never covers the app header or a dialog header. It is positioned inside its containing block – the
 // field it belongs to – instead of the top layer: top-layer UI lags behind native scrolling on iOS, this list moves
-// with the content. Inside the sheet it is scaled back to keep its size on screen at every zoom level.
+// with the content. Inside the sheet it is scaled back to keep its size on screen at every zoom level. It only ever
+// scrolls up and down, never sideways.
 .floating-listbox {
   position: absolute;
   z-index: 10;
@@ -120,7 +121,7 @@ watch(
   max-height: min(60dvh, 20rem);
   margin: 0;
   @include floating-surface;
-  overflow-y: auto;
+  overflow: hidden auto;
   font-family: var(--font-family-base);
   font-size: var(--font-size-sm);
   font-style: normal;

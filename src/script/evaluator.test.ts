@@ -228,4 +228,56 @@ describe("resource references", () => {
     expect(valueOf("#icon.heart == #color.red")).toBe(false);
     expect(errorOf("#icon.nope")).toMatchObject({ code: "unknownResource", params: { tab: "icon", key: "nope" } });
   });
+
+  describe("table lookups", () => {
+    it("finds the first row whose key matches exactly", () => {
+      expect(valueOf('#table.classes.hit_die["Fighter"]')).toBe(10);
+      expect(valueOf('#table.classes.hit_die[name: "Wizard"]')).toBe(6);
+      expect(valueOf("#table.classes.name[hit_die: 6]")).toBe("Wizard");
+      expect(valueOf("#table.classes.name[icon: #icon.heart]")).toBe("Rogue");
+      expect(valueOf('#table.classes.icon["Fighter"]')).toEqual({ tab: "icon", key: "sword" });
+    });
+
+    it("compares exactly like ==", () => {
+      expect(errorOf('#table.classes.hit_die["fighter"]')).toMatchObject({ code: "noTableRow", params: { table: "classes", value: '"fighter"' } });
+      expect(errorOf('#table.classes.name[hit_die: "6"]')).toMatchObject({ code: "noTableRow" });
+    });
+
+    it("takes the row with the largest key up to the value for threshold tables, whatever their order", () => {
+      expect(valueOf("#table.proficiency.bonus[1]")).toBe(2);
+      expect(valueOf("#table.proficiency.bonus[4]")).toBe(2);
+      expect(valueOf("#table.proficiency.bonus[level: 7]")).toBe(3);
+      expect(valueOf("#table.proficiency.bonus[20]")).toBe(4);
+      expect(errorOf("#table.proficiency.bonus[0]")).toMatchObject({ code: "noTableRow", params: { value: "0" } });
+    });
+
+    it("needs a number column and a number value for threshold matching", () => {
+      expect(errorOf('#table.proficiency.bonus["5"]')).toMatchObject({ code: "typeMismatch", params: { expected: "number", actual: "string" } });
+    });
+
+    it("returns the whole row as a map without its empty cells", () => {
+      expect(valueOf('#table.classes["Rogue"]')).toEqual(
+        new Map<string, Value>([
+          ["name", "Rogue"],
+          ["icon", { tab: "icon", key: "heart" }],
+          ["caster", false],
+        ]),
+      );
+      expect(valueOf("#table.proficiency[level: 5].bonus")).toBe(3);
+      expect(errorOf('#table.classes["Rogue"].hit_die')).toMatchObject({ code: "unknownKey", params: { key: "hit_die" } });
+    });
+
+    it("reports empty cells, unknown columns, tables and resources", () => {
+      expect(errorOf('#table.classes.hit_die["Rogue"]')).toMatchObject({ code: "emptyTableCell", params: { table: "classes", column: "hit_die" } });
+      expect(errorOf('#table.classes.level["Rogue"]')).toMatchObject({ code: "unknownTableColumn", params: { table: "classes", column: "level" } });
+      expect(errorOf('#table.classes.name[level: "Rogue"]')).toMatchObject({ code: "unknownTableColumn", params: { column: "level" } });
+      expect(errorOf("#table.nope.value[1]")).toMatchObject({ code: "unknownResource", params: { tab: "table", key: "nope" }, span: { start: 0, end: 11 } });
+      expect(errorOf('#table.classes.icon["Wizard"]')).toMatchObject({ code: "unknownResource", params: { tab: "icon", key: "staff" } });
+      expect(errorOf("#table.empty[1]")).toMatchObject({ code: "noTableRow" });
+    });
+
+    it("lists the table tab for unknown tabs", () => {
+      expect(errorOf("#tabel.x")).toMatchObject({ code: "unknownResourceTab", params: { tabs: "#color, #icon, #image, #table" } });
+    });
+  });
 });

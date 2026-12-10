@@ -5,6 +5,8 @@ import type { ValueStyle } from "@/script/style";
 
 export const REFERENCE_TABS = ["color", "icon", "image"] as const;
 
+export const TABLE_TAB = "table";
+
 export type ReferenceTab = (typeof REFERENCE_TABS)[number];
 
 export interface ReferenceValue {

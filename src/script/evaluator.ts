@@ -1,6 +1,7 @@
 import type { Expression, Span } from "@/script/ast";
 import { builtins } from "@/script/builtins";
 import { capture, raise, type Result } from "@/script/errors";
+import { isReferenceColumnType, matchingRowIndex, type LookupTable, type TableCell } from "@/script/tables";
 import {
   concatenate,
   containsImage,
@@ -13,6 +14,8 @@ import {
   referenceIn,
   referenceLiteral,
   referenceValue,
+  sourceLiteral,
+  TABLE_TAB,
   typeOf,
   valuesEqual,
   type MapValue,
@@ -23,6 +26,7 @@ import {
 export interface Scope {
   lookup(name: string): Result<Value> | undefined;
   hasResource(tab: ReferenceTab, key: string): boolean;
+  tableOf(key: string): LookupTable | undefined;
 }
 
 export function evaluateExpression(expression: Expression, scope: Scope): Result<Value> {
@@ -37,6 +41,8 @@ function evaluate(expression: Expression, scope: Scope): Value {
       return lookupVariable(expression.name, expression.span, scope);
     case "reference":
       return resolveReference(expression, scope);
+    case "lookup":
+      return evaluateLookup(expression, scope);
     case "unary":
       return evaluateUnary(expression, scope);
     case "binary":
@@ -74,12 +80,71 @@ function evaluateAccess(expression: Extract<Expression, { kind: "access" }>, sco
 function resolveReference(expression: Extract<Expression, { kind: "reference" }>, scope: Scope): Value {
   const { tab, key } = expression;
   if (!isReferenceTab(tab)) {
-    return raise("unknownResourceTab", { tab, tabs: REFERENCE_TABS.map((known) => `#${known}`).join(", ") }, expression.tabSpan);
+    return raise("unknownResourceTab", { tab, tabs: [...REFERENCE_TABS, TABLE_TAB].map((known) => `#${known}`).join(", ") }, expression.tabSpan);
   }
   if (!scope.hasResource(tab, key)) {
     return raise("unknownResource", { tab, key }, expression.span);
   }
   return referenceValue(tab, key);
+}
+
+type LookupExpression = Extract<Expression, { kind: "lookup" }>;
+
+function evaluateLookup(expression: LookupExpression, scope: Scope): Value {
+  const { table: tableKey } = expression;
+  const table = scope.tableOf(tableKey);
+  if (table === undefined) {
+    return raise("unknownResource", { tab: TABLE_TAB, key: tableKey }, expression.tableSpan);
+  }
+  const keyIndex = expression.keyColumn === undefined ? 0 : columnIndex(table, tableKey, expression.keyColumn.name, expression.keyColumn.span);
+  const valueIndex = expression.column === undefined ? undefined : columnIndex(table, tableKey, expression.column.name, expression.column.span);
+  const keyColumn = table.columns[keyIndex];
+  const value = evaluate(expression.key, scope);
+  if (keyColumn === undefined) {
+    return raise("noTableRow", { table: tableKey, value: sourceLiteral(value) }, expression.key.span);
+  }
+  if (table.matching === "threshold") {
+    if (keyColumn.type !== "number") {
+      return raise("thresholdNeedsNumbers", { table: tableKey, column: keyColumn.key }, expression.keyColumn?.span ?? expression.tableSpan);
+    }
+    expectNumber(value, "[]", expression.key.span);
+  }
+  const keyOf = (cell: TableCell) => (cell === null ? undefined : comparableCell(keyColumn.type, cell));
+  const rowIndex = matchingRowIndex(table, keyIndex, keyOf, value);
+  const row = rowIndex === undefined ? undefined : table.rows[rowIndex];
+  if (row === undefined) {
+    return raise("noTableRow", { table: tableKey, value: sourceLiteral(value) }, expression.key.span);
+  }
+  if (valueIndex === undefined) {
+    return new Map(
+      table.columns.flatMap((column, index) => {
+        const cell = row[index] ?? null;
+        return cell === null ? [] : [[column.key, cellValue(column.type, cell, scope, expression.span)] as const];
+      }),
+    );
+  }
+  const column = table.columns[valueIndex];
+  const cell = row[valueIndex] ?? null;
+  if (column === undefined || cell === null) {
+    return raise("emptyTableCell", { table: tableKey, column: column?.key ?? "" }, expression.column?.span ?? expression.span);
+  }
+  return cellValue(column.type, cell, scope, expression.span);
+}
+
+function columnIndex(table: LookupTable, tableKey: string, column: string, span: Span) {
+  const index = table.columns.findIndex((candidate) => candidate.key === column);
+  return index === -1 ? raise("unknownTableColumn", { table: tableKey, column }, span) : index;
+}
+
+function comparableCell(type: LookupTable["columns"][number]["type"], cell: Exclude<TableCell, null>): Value {
+  return isReferenceColumnType(type) && typeof cell === "string" ? referenceValue(type, cell) : cell;
+}
+
+function cellValue(type: LookupTable["columns"][number]["type"], cell: Exclude<TableCell, null>, scope: Scope, span: Span): Value {
+  if (!isReferenceColumnType(type) || typeof cell !== "string") {
+    return cell;
+  }
+  return scope.hasResource(type, cell) ? referenceValue(type, cell) : raise("unknownResource", { tab: type, key: cell }, span);
 }
 
 function lookupVariable(name: string, span: Span, scope: Scope): Value {

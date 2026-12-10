@@ -5,6 +5,7 @@ import { elementSchema, type SheetElement } from "@/model/elements";
 import { defaultColors, sheetColorSchema, THEME_COLOR_KEYS } from "@/model/sheet-colors";
 import { sheetIconSchema } from "@/model/sheet-icons";
 import { sheetImageSchema } from "@/model/sheet-images";
+import { sheetTableSchema } from "@/model/sheet-tables";
 
 export const SHEET_FORMAT = "dynamic-sheet";
 export const CURRENT_SHEET_VERSION = 1;
@@ -45,6 +46,7 @@ export const sheetSchema = z
       colors: z.array(sheetColorSchema),
       icons: z.array(sheetIconSchema).default([]),
       images: z.array(sheetImageSchema).default([]),
+      tables: z.array(sheetTableSchema).default([]),
     }),
     values: z.record(z.string(), valueSchema),
   })
@@ -69,6 +71,9 @@ export const sheetSchema = z
     }
     for (const key of duplicates(sheet.resources.images.map((image) => image.key))) {
       context.addIssue({ code: "custom", message: `Duplicate image "${key}"`, path: ["resources", "images"] });
+    }
+    for (const key of duplicates(sheet.resources.tables.map((table) => table.key))) {
+      context.addIssue({ code: "custom", message: `Duplicate table "${key}"`, path: ["resources", "tables"] });
     }
   });
 
@@ -121,7 +126,7 @@ export function createSheet(firstPageName: string): Sheet {
       grid: { cellSize: 5 },
       pages: [createPage(firstPageName)],
     },
-    resources: { colors: defaultColors(), icons: [], images: [] },
+    resources: { colors: defaultColors(), icons: [], images: [], tables: [] },
     values: {},
   };
 }

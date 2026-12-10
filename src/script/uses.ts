@@ -1,5 +1,6 @@
 import { walkExpression, type Expression, type Span, type OptionEntry } from "@/script/ast";
 import type { Template } from "@/script/template";
+import { TABLE_TAB } from "@/script/values";
 
 export interface ControlOptionPlace {
   control: string;
@@ -17,6 +18,10 @@ export function referenceTarget(tab: string, key: string) {
   return `#${tab}.${key}`;
 }
 
+export function tableColumnTarget(table: string, column: string | undefined) {
+  return column === undefined ? `${referenceTarget(TABLE_TAB, table)}[]` : `${referenceTarget(TABLE_TAB, table)}.${column}`;
+}
+
 export function expressionOccurrences(expression: Expression, controlOption?: ControlOptionPlace): Occurrence[] {
   const occurrences: Occurrence[] = [];
   const place = controlOption === undefined ? {} : { controlOption };
@@ -25,6 +30,14 @@ export function expressionOccurrences(expression: Expression, controlOption?: Co
       occurrences.push({ target: node.name, span: node.span, expression: expression.span, ...place });
     } else if (node.kind === "reference") {
       occurrences.push({ target: referenceTarget(node.tab, node.key), span: node.span, expression: expression.span, ...place });
+    } else if (node.kind === "lookup") {
+      occurrences.push(
+        { target: referenceTarget(TABLE_TAB, node.table), span: node.tableSpan, expression: expression.span, ...place },
+        ...[node.column, node.keyColumn].flatMap((column) =>
+          column === undefined ? [] : [{ target: tableColumnTarget(node.table, column.name), span: column.span, expression: expression.span, ...place }],
+        ),
+        ...(node.keyColumn === undefined ? [{ target: tableColumnTarget(node.table, undefined), span: node.open, expression: expression.span, ...place }] : []),
+      );
     }
   });
   return occurrences.sort((a, b) => a.span.start - b.span.start);

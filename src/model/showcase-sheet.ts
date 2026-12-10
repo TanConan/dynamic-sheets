@@ -810,6 +810,93 @@ function addInlineImagePage(sheet: Sheet) {
   );
 }
 
+function addTablePage(sheet: Sheet) {
+  sheet.resources.tables.push(
+    {
+      key: "tbl_weapons",
+      matching: "exact",
+      columns: [
+        { key: "key", label: "", type: "text" },
+        { key: "name", label: "Weapon", type: "text" },
+        { key: "damage", label: "Damage", type: "text" },
+        { key: "weight", label: "Weight (lb)", type: "number" },
+        { key: "heavy", label: "Heavy", type: "boolean" },
+        { key: "icon", label: "", type: "icon" },
+        { key: "color", label: "", type: "color" },
+      ],
+      rows: [
+        ["sword", "Longsword", "1d8", 3, false, "sword", "blue"],
+        ["axe", "Greataxe", "1d12", 7, true, "axe", "red"],
+        ["dagger", "Dagger", "1d4", 1, false, "dagger", null],
+        ["club", "Club", "1d4", null, null, null, null],
+      ],
+    },
+    {
+      key: "tbl_proficiency",
+      matching: "threshold",
+      columns: [
+        { key: "level", label: "Level", type: "number" },
+        { key: "bonus", label: "Bonus", type: "number" },
+        { key: "title", label: "", type: "text" },
+      ],
+      rows: [
+        [1, 2, "Novice"],
+        [5, 3, "Adept"],
+        [9, 4, "Expert"],
+        [13, 5, "Master"],
+        [17, 6, "Legend"],
+      ],
+    },
+  );
+  const page = addPage(sheet, "Tables");
+  page.heading("Tables");
+  page.note(
+    "#table.key.column[value] looks a value up in a table of the Tables tab: the first row whose key column (the first column, or the one named before a colon) equals the value – or, for a threshold table, the row with the largest key not above it.",
+    3,
+  );
+
+  page.subheading("Exact lookups");
+  page.row(
+    expression("A value of a row", '${#table.tbl_weapons.damage["axe"]}'),
+    expression("By another column", '${#table.tbl_weapons.key[name: "Dagger"]}'),
+    expression("A row as a map", '${#table.tbl_weapons["sword"].name}'),
+  );
+  page.row(
+    expression("Icon and color cells", '${#table.tbl_weapons.icon["axe"]; style: {color: #table.tbl_weapons.color["axe"]}}'),
+    expression("A Yes/No cell", '${#table.tbl_weapons.heavy["axe"] ? "Heavy" : "Light"}'),
+    expression("A number cell", '${#table.tbl_weapons.weight["sword"] * 2} lb'),
+  );
+  page.row(
+    inline(
+      "Looked up by a choice",
+      '@{tbl_pick = "sword"; options: {sword: "Sword", axe: "Axe", dagger: "Dagger"}} ${#table.tbl_weapons.icon[tbl_pick]} ${#table.tbl_weapons.damage[tbl_pick]}',
+      38,
+    ),
+  );
+
+  page.subheading("Threshold lookups");
+  page.row(
+    inline("The largest level not above the value", "Level @{tbl_level = 7; min: 1, max: 20} – bonus +${#table.tbl_proficiency.bonus[tbl_level]}", 24),
+    expression("Another column", "${#table.tbl_proficiency.title[12]}"),
+  );
+
+  page.subheading("Errors");
+  page.row(
+    expression("Unknown table", "${#table.monsters[1]}"),
+    expression("A table needs a lookup", "${#table.tbl_weapons}"),
+    expression("Unknown column", '${#table.tbl_weapons.speed["axe"]}'),
+  );
+  page.row(
+    expression("No matching row", '${#table.tbl_weapons.damage["bow"]}'),
+    expression("An empty cell", '${#table.tbl_weapons.weight["club"]}'),
+    expression("Below the first threshold", "${#table.tbl_proficiency.bonus[0]}"),
+  );
+  page.row(
+    expression("Threshold by a text column", '${#table.tbl_proficiency.level[title: "Expert"]}'),
+    expression("Threshold by text", '${#table.tbl_proficiency.bonus["a"]}'),
+  );
+}
+
 function addErrorPage(sheet: Sheet) {
   const page = addPage(sheet, "Errors");
   page.heading("Errors");
@@ -894,6 +981,7 @@ export function createShowcaseSheet(): Sheet {
   addIconPage(sheet);
   addImagePage(sheet);
   addInlineImagePage(sheet);
+  addTablePage(sheet);
   addErrorPage(sheet);
   addLayoutPage(sheet);
 

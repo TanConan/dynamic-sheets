@@ -1,7 +1,8 @@
-import type { BinaryOperator, Declaration, Expression, Interpolation, MapEntry, OptionEntry, Span } from "@/script/ast";
+import type { BinaryOperator, Declaration, Expression, Interpolation, MapEntry, OptionEntry, Span, SpannedName } from "@/script/ast";
 import { capture, raise, type Result } from "@/script/errors";
 import { tokenize, type Operator, type Token } from "@/script/lexer";
 import { isOptionName } from "@/script/options";
+import { TABLE_TAB } from "@/script/values";
 
 const BINARY_BINDING_POWERS: Partial<Record<Operator, number>> = {
   "||": 2,
@@ -206,6 +207,9 @@ class Parser {
     const tab = this.expectIdentifier();
     this.expectOperator(".");
     const key = this.expectWord();
+    if (tab.text === TABLE_TAB) {
+      return this.parseLookup(hash, key);
+    }
     return {
       kind: "reference",
       tab: tab.text,
@@ -213,6 +217,34 @@ class Parser {
       tabSpan: joinSpans(hash.span, tab.span),
       keySpan: key.span,
       span: joinSpans(hash.span, key.span),
+    };
+  }
+
+  private parseLookup(hash: Token, key: Extract<Token, { kind: "identifier" | "boolean" }>): Expression {
+    const tableSpan = joinSpans(hash.span, key.span);
+    const column = this.consumeOperator(".") ? spannedName(this.expectWord()) : undefined;
+    const open = this.peek();
+    if (!this.isOperator(open, "[")) {
+      return raise("tableNeedsLookup", { table: key.text }, joinSpans(hash.span, this.lastSpan()));
+    }
+    this.next();
+    const keyColumn =
+      this.peek().kind === "identifier" && this.isOperator(this.tokens[this.position + 1] ?? this.endToken(), ":") ? spannedName(this.next()) : undefined;
+    if (keyColumn !== undefined) {
+      this.next();
+    }
+    const lookupKey = this.parseExpression();
+    const closing = this.expectOperator("]");
+    return {
+      kind: "lookup",
+      table: key.text,
+      tableSpan,
+      keySpan: key.span,
+      ...(column === undefined ? {} : { column }),
+      ...(keyColumn === undefined ? {} : { keyColumn }),
+      key: lookupKey,
+      open: open.span,
+      span: joinSpans(hash.span, closing.span),
     };
   }
 
@@ -315,6 +347,10 @@ class Parser {
 
 function unexpected(token: Token): never {
   return token.kind === "end" ? raise("unexpectedEnd", {}, token.span) : raise("unexpectedToken", { token: token.text }, token.span);
+}
+
+function spannedName(token: Token): SpannedName {
+  return { name: token.text, span: token.span };
 }
 
 function joinSpans(first: Span, second: Span): Span {

@@ -5,7 +5,17 @@ import { optionNames, SUBJECT_DISPLAYS, type OptionSubject } from "@/script/opti
 import { isValidIdentifier } from "@/script/identifiers";
 import { FONT_STYLES, FONT_WEIGHTS, isStylePropertyName, STYLE_PROPERTIES, stylePropertyNames, TEXT_ALIGNS, type StylePlace } from "@/script/style";
 import { parseTemplate, tagAt } from "@/script/template";
-import { isMapValue, isReferenceTab, REFERENCE_TABS, referenceLiteral, typeOf, type ReferenceTab, type Value, type ValueType } from "@/script/values";
+import {
+  isMapValue,
+  isReferenceTab,
+  REFERENCE_TABS,
+  referenceLiteral,
+  TABLE_TAB,
+  typeOf,
+  type ReferenceTab,
+  type Value,
+  type ValueType,
+} from "@/script/values";
 
 export type CompletionMode = "template" | "expression";
 
@@ -24,6 +34,8 @@ export type CompletionKind =
   | "styleValue"
   | "resourceTab"
   | ReferenceTab
+  | "table"
+  | "tableColumn"
   | "display"
   | "fit"
   | "variable"
@@ -46,7 +58,12 @@ export interface CompletionResource {
   preview?: CompletionPreview;
 }
 
-export type CompletionResources = Readonly<Record<ReferenceTab, readonly CompletionResource[]>>;
+export interface CompletionTable {
+  key: string;
+  columns: readonly { key: string; label: string }[];
+}
+
+export type CompletionResources = Readonly<Record<ReferenceTab, readonly CompletionResource[]>> & { readonly tables?: readonly CompletionTable[] };
 
 const NO_RESOURCES: CompletionResources = { color: [], icon: [], image: [] };
 
@@ -120,6 +137,8 @@ const OPTION_NAME_AT_START = /^\s*"?([^":\s]*)/;
 const DISPLAY_ENTRY = /^\s*"?display"?\s*:\s*"([^"]*)"\s*$/;
 const REFERENCE_TAB_BEFORE = /#([A-Za-z_][A-Za-z0-9_]*)?$/;
 const REFERENCE_KEY_BEFORE = /#([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)?$/;
+const TABLE_COLUMN_BEFORE = /#table\.([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)?$/;
+const TABLE_KEY_COLUMN_BEFORE = /#table\.([A-Za-z_][A-Za-z0-9_]*)(?:\.[A-Za-z_][A-Za-z0-9_]*)?\[\s*([A-Za-z_][A-Za-z0-9_]*)?$/;
 const ENTRY_TRIGGERS = new Set([";", ",", " ", "{"]);
 const DISPLAY_TRIGGERS = new Set([" ", ":"]);
 
@@ -405,11 +424,27 @@ function completeExpression(request: CompletionRequest, contentStart: number, co
 function completeReference(request: CompletionRequest, content: string, context: Context): { completion: Completion | undefined } | undefined {
   const { source, caret, explicit, typed } = request;
   const to = caret + (IDENTIFIER_AFTER.exec(source.slice(caret))?.[0].length ?? 0);
+  const keyColumnMatch = TABLE_KEY_COLUMN_BEFORE.exec(content);
+  if (keyColumnMatch !== null) {
+    const [, table = "", prefix = ""] = keyColumnMatch;
+    if (!explicit && (typed == null || !(typed === "[" || IDENTIFIER_CHAR.test(typed)))) {
+      return { completion: undefined };
+    }
+    const columns = columnItems(table, context, (column) => `${column}: `);
+    return { completion: result(caret - prefix.length, to, filterByPrefix([...columns, ...nameItems(context.variables)], prefix, !explicit)) };
+  }
+  const columnMatch = TABLE_COLUMN_BEFORE.exec(content);
+  if (columnMatch !== null) {
+    const [, table = "", prefix = ""] = columnMatch;
+    const triggered = explicit || (typed != null && (typed === "." || IDENTIFIER_CHAR.test(typed)));
+    const items = triggered ? columnItems(table, context, (column) => `${column}[]`, true) : [];
+    return { completion: result(caret - prefix.length, to, filterByPrefix(items, prefix, !explicit)) };
+  }
   const keyMatch = REFERENCE_KEY_BEFORE.exec(content);
   if (keyMatch !== null) {
     const [, tab = "", prefix = ""] = keyMatch;
     const triggered = explicit || (typed != null && (typed === "." || IDENTIFIER_CHAR.test(typed)));
-    const items = triggered && isReferenceTab(tab) ? referenceItems(tab, context, false) : [];
+    const items = !triggered ? [] : tab === TABLE_TAB ? tableItems(context) : isReferenceTab(tab) ? referenceItems(tab, context, false) : [];
     return { completion: result(caret - prefix.length, to, filterByPrefix(items, prefix, !explicit)) };
   }
   const tabMatch = REFERENCE_TAB_BEFORE.exec(content);
@@ -418,7 +453,13 @@ function completeReference(request: CompletionRequest, content: string, context:
   }
   const prefix = tabMatch[1] ?? "";
   const triggered = explicit || (typed != null && (typed === "#" || IDENTIFIER_CHAR.test(typed)));
-  const items = REFERENCE_TABS.map((tab): CompletionItem => ({ kind: "resourceTab", label: tab, insert: `${tab}.`, caret: tab.length + 1, reopen: true }));
+  const items = [...REFERENCE_TABS, TABLE_TAB].map((tab): CompletionItem => ({
+    kind: "resourceTab",
+    label: tab,
+    insert: `${tab}.`,
+    caret: tab.length + 1,
+    reopen: true,
+  }));
   return { completion: triggered ? result(caret - prefix.length, to, filterByPrefix(items, prefix)) : undefined };
 }
 
@@ -426,6 +467,29 @@ function referenceItems(tab: ReferenceTab, context: Context, withTab: boolean): 
   return context.resources[tab].map((resource): CompletionItem => {
     const insert = withTab ? referenceLiteral({ tab, key: resource.key }) : resource.key;
     return { kind: tab, label: insert, insert, caret: insert.length, ...(resource.preview === undefined ? {} : { preview: resource.preview }) };
+  });
+}
+
+function tableItems(context: Context): CompletionItem[] {
+  return (context.resources.tables ?? []).map((table): CompletionItem => {
+    const insert = `${table.key}.`;
+    return { kind: "table", label: table.key, insert, caret: insert.length, reopen: true };
+  });
+}
+
+function columnItems(tableKey: string, context: Context, insertOf: (column: string) => string, reopenInside = false): CompletionItem[] {
+  const table = context.resources.tables?.find((candidate) => candidate.key === tableKey);
+  return (table?.columns ?? []).map((column): CompletionItem => {
+    const insert = insertOf(column.key);
+    const caret = reopenInside ? insert.length - 1 : insert.length;
+    return {
+      kind: "tableColumn",
+      label: column.key,
+      ...(column.label === "" ? {} : { detail: column.label }),
+      insert,
+      caret,
+      ...(reopenInside ? { reopen: true } : {}),
+    };
   });
 }
 

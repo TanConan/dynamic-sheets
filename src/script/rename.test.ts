@@ -105,3 +105,31 @@ describe("renaming resource references", () => {
     expect(renameInExpressionField("#other.red == red", rename)).toBe("#other.red == red");
   });
 });
+
+describe("renaming tables and their columns", () => {
+  const source = "${#table.slots.slots_2[level: level]} ${#table.slots[level]} ${#table.other.slots_2[1]}";
+
+  it("renames the table key of every lookup", () => {
+    expect(renameInTemplate(source, plain, { kind: "references", tab: "table", names: new Map([["slots", "spell_slots"]]) })).toBe(
+      "${#table.spell_slots.slots_2[level: level]} ${#table.spell_slots[level]} ${#table.other.slots_2[1]}",
+    );
+  });
+
+  it("renames value and key columns of the table's lookups, not map access or other tables", () => {
+    const rename: Rename = {
+      kind: "table-columns",
+      table: "slots",
+      names: new Map([
+        ["slots_2", "second"],
+        ["level", "lvl"],
+      ]),
+    };
+    expect(renameInTemplate(source, plain, rename)).toBe("${#table.slots.second[lvl: level]} ${#table.slots[level]} ${#table.other.slots_2[1]}");
+    expect(renameInExpressionField("#table.slots[level: 3].slots_2", rename)).toBe("#table.slots[lvl: 3].slots_2");
+  });
+
+  it("names the old first column in lookups without a key column", () => {
+    const rename: Rename = { kind: "table-columns", table: "slots", names: new Map(), firstColumn: "level" };
+    expect(renameInTemplate(source, plain, rename)).toBe("${#table.slots.slots_2[level: level]} ${#table.slots[level: level]} ${#table.other.slots_2[1]}");
+  });
+});

@@ -25,12 +25,30 @@ describe("settings store", () => {
 
   it("replaces invalid stored values with the defaults", () => {
     const settings = useSettingsStore();
-    settings.$patch({ autosave: "yes" as unknown as boolean, editorTheme: "sepia" as "dark", sheetTheme: 3 as unknown as "dark", dialogHeight: -4 });
+    settings.$patch({
+      autosave: "yes" as unknown as boolean,
+      editorTheme: "sepia" as "dark",
+      sheetTheme: 3 as unknown as "dark",
+      dialogHeight: -4,
+      dialogHeights: { table: 300, broken: 12, text: "tall" as unknown as number },
+    });
     settings.sanitize();
     expect(settings.autosave).toBe(true);
     expect(settings.editorTheme).toBe("system");
     expect(settings.sheetTheme).toBe("light");
     expect(settings.dialogHeight).toBeNull();
+    expect(settings.dialogHeights).toEqual({ table: 300 });
+  });
+
+  it("keeps a height of its own for a dialog with a height key", () => {
+    const settings = useSettingsStore();
+    settings.setDialogHeight(400);
+    expect(settings.dialogHeightOf("edit-table")).toBeNull();
+    settings.setDialogHeight(600.2, "edit-table");
+    expect(settings.dialogHeightOf("edit-table")).toBe(600);
+    expect(settings.dialogHeightOf()).toBe(400);
+    settings.setDialogHeight(10, "edit-table");
+    expect(settings.dialogHeightOf("edit-table")).toBe(MIN_DIALOG_HEIGHT);
   });
 
   it("keeps one dialog height for every resizable dialog, rounded and never below the minimum", () => {

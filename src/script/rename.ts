@@ -1,12 +1,13 @@
 import { walkExpression, type Declaration, type Expression, type Span } from "@/script/ast";
-import { sourceLiteral } from "@/script/values";
+import { sourceLiteral, TABLE_TAB } from "@/script/values";
 import { parseExpressionField, parseTemplate, templateDeclarations, templateExpressions, type TemplateOptions } from "@/script/template";
 
 export type Rename =
   | { kind: "variable"; from: string; to: string }
   | { kind: "variables"; names: ReadonlyMap<string, string> }
   | { kind: "choice-key"; variable: string; from: string; to: string }
-  | { kind: "references"; tab: string; names: ReadonlyMap<string, string> };
+  | { kind: "references"; tab: string; names: ReadonlyMap<string, string> }
+  | { kind: "table-columns"; table: string; names: ReadonlyMap<string, string>; firstColumn?: string };
 
 interface Edit {
   span: Span;
@@ -43,6 +44,9 @@ function renameEdits(expression: Expression, rename: Rename): Edit[] {
         edits.push({ span: node.keySpan, text: renamedKey });
       }
     }
+    if (node.kind === "lookup") {
+      edits.push(...lookupEdits(node, rename));
+    }
     if (rename.kind === "choice-key" && node.kind === "binary" && (node.operator === "==" || node.operator === "!=")) {
       const pairs = [
         [node.left, node.right],
@@ -56,6 +60,22 @@ function renameEdits(expression: Expression, rename: Rename): Edit[] {
     }
   });
   return edits;
+}
+
+function lookupEdits(node: Extract<Expression, { kind: "lookup" }>, rename: Rename): Edit[] {
+  if (rename.kind === "references") {
+    const renamedTable = rename.tab === TABLE_TAB ? rename.names.get(node.table) : undefined;
+    return renamedTable === undefined ? [] : [{ span: node.keySpan, text: renamedTable }];
+  }
+  if (rename.kind !== "table-columns" || rename.table !== node.table) {
+    return [];
+  }
+  const columnEdits = [node.column, node.keyColumn].flatMap((column) => {
+    const renamed = column === undefined ? undefined : rename.names.get(column.name);
+    return column === undefined || renamed === undefined ? [] : [{ span: column.span, text: renamed }];
+  });
+  const firstColumn = node.keyColumn === undefined ? rename.firstColumn : undefined;
+  return firstColumn === undefined ? columnEdits : [...columnEdits, { span: { start: node.open.end, end: node.open.end }, text: `${firstColumn}: ` }];
 }
 
 function declarationEdits(declarations: readonly Declaration[], names: ReadonlyMap<string, string>): Edit[] {

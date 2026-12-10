@@ -5,13 +5,10 @@ import { useI18n } from "vue-i18n";
 import { elementIcons } from "@/components/sheet/element-icons";
 import type { CompletionListItem } from "@/components/ui/CompletionList.vue";
 import type { FloatingAnchor } from "@/components/ui/floating-position";
-import { useRenderedColor } from "@/composables/use-rendered-color";
 import type { TemplateTarget } from "@/composables/template-target";
-import { BUILT_IN_ICONS } from "@/model/built-in-icons";
-import { complete, type Completion, type CompletionKind, type CompletionMode, type CompletionResources, type CompletionVariable } from "@/script/completion";
+import { useCompletionResources } from "@/composables/use-completion-resources";
+import { complete, type Completion, type CompletionKind, type CompletionMode, type CompletionVariable } from "@/script/completion";
 import { formatValue, type StylePlace } from "@/script";
-import { useIconStore } from "@/stores/icon-store";
-import { useImageStore } from "@/stores/image-store";
 import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import IconBraces from "~icons/lucide/braces";
@@ -26,6 +23,8 @@ import IconScaling from "~icons/lucide/scaling";
 import IconShapes from "~icons/lucide/shapes";
 import IconSlidersHorizontal from "~icons/lucide/sliders-horizontal";
 import IconSquareFunction from "~icons/lucide/square-function";
+import IconTable from "~icons/lucide/table";
+import IconTableColumns from "~icons/lucide/columns-3";
 import IconToggleLeft from "~icons/lucide/toggle-left";
 import IconVariable from "~icons/lucide/variable";
 
@@ -55,6 +54,8 @@ const kindIcons: Record<CompletionKind, Component> = {
   color: IconPalette,
   icon: IconShapes,
   image: IconImage,
+  table: IconTable,
+  tableColumn: IconTableColumns,
   display: IconLayoutTemplate,
   fit: IconScaling,
   variable: IconVariable,
@@ -68,9 +69,7 @@ export function useTemplateCompletion(target: () => TemplateTarget | undefined, 
   const { t } = useI18n();
   const script = useScriptStore();
   const sheetStore = useSheetStore();
-  const icons = useIconStore();
-  const images = useImageStore();
-  const { renderedColor } = useRenderedColor();
+  const resources = useCompletionResources();
   const listId = useId();
 
   const completion = shallowRef<Completion>();
@@ -94,15 +93,6 @@ export function useTemplateCompletion(target: () => TemplateTarget | undefined, 
         ...(variable.result.ok ? { value: variable.result.value } : {}),
       })),
   );
-
-  const resources = computed((): CompletionResources => ({
-    color: sheetStore.colors.map((color) => ({ key: color.key, preview: { kind: "color", color: renderedColor(color) } })),
-    icon: [...sheetStore.icons, ...BUILT_IN_ICONS].map((icon) => ({ key: icon.key, preview: { kind: "icon", image: icons.imageOf(icon.key) ?? "none" } })),
-    image: sheetStore.images.map((image) => {
-      const url = images.urlOf(image.key);
-      return { key: image.key, ...(url === undefined ? {} : { preview: { kind: "image", url } }) };
-    }),
-  }));
 
   const items = computed((): CompletionListItem[] =>
     (completion.value?.items ?? []).map((item, index) => ({

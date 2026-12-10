@@ -30,6 +30,8 @@ function print(expression: Expression): string {
       return `{${expression.entries.map((entry) => `${entry.key}: ${print(entry.value)}`).join(", ")}}`;
     case "access":
       return `${print(expression.target)}[${print(expression.key)}]`;
+    case "lookup":
+      return `#table.${expression.table}${expression.column === undefined ? "" : `.${expression.column.name}`}[${expression.keyColumn === undefined ? "" : `${expression.keyColumn.name}: `}${print(expression.key)}]`;
   }
 }
 
@@ -204,6 +206,33 @@ describe("parseDeclaration", () => {
   it("rejects an option map that is no expression", () => {
     const result = parseDeclaration("amount = 3; :");
     expect(!result.ok && result.error.code).toBe("unexpectedToken");
+  });
+
+  it("parses table lookups with an optional value column and key column", () => {
+    expect(parsed("#table.spell_slots.slots_2[level: level]")).toBe("#table.spell_slots.slots_2[level: level]");
+    expect(parsed("#table.proficiency.bonus[level + 1]")).toBe("#table.proficiency.bonus[(level + 1)]");
+    expect(parsed("#table.spell_slots[level: 5].slots_1")).toBe('#table.spell_slots[level: 5]["slots_1"]');
+    expect(parsed("#table.t.v[a ? b : c]")).toBe("#table.t.v[(a ? b : c)]");
+  });
+
+  it("keeps the places of a lookup for renaming", () => {
+    const source = "#table.xp.level[xp: current]";
+    const result = parseExpression(source);
+    if (!result.ok || result.value.kind !== "lookup") {
+      throw new Error("Unexpected parse");
+    }
+    const text = (span: { start: number; end: number }) => source.slice(span.start, span.end);
+    expect(text(result.value.keySpan)).toBe("xp");
+    expect(text(result.value.tableSpan)).toBe("#table.xp");
+    expect(result.value.column && text(result.value.column.span)).toBe("level");
+    expect(result.value.keyColumn && text(result.value.keyColumn.span)).toBe("xp");
+    expect(text(result.value.open)).toBe("[");
+    expect(text(result.value.span)).toBe(source);
+  });
+
+  it("rejects a table without a lookup", () => {
+    expect(parseError("#table.spell_slots")).toMatchObject({ code: "tableNeedsLookup", params: { table: "spell_slots" }, span: { start: 0, end: 18 } });
+    expect(parseError("#table.spell_slots.slots_1 + 1")).toMatchObject({ code: "tableNeedsLookup", span: { start: 0, end: 26 } });
   });
 
   it("lets compound expressions span their parentheses, but not identifiers and literals", () => {

@@ -18,12 +18,12 @@ function growthOf(dialog: HTMLElement) {
   return Number.parseFloat(getComputedStyle(dialog).getPropertyValue("--dialog-growth")) || 1;
 }
 
-export function useDialogResize(dialog: Readonly<Ref<HTMLElement | null>>, handle: Readonly<Ref<HTMLElement | null>>) {
+export function useDialogResize(dialog: Readonly<Ref<HTMLElement | null>>, handle: Readonly<Ref<HTMLElement | null>>, heightKey: () => string | undefined) {
   const settings = useSettingsStore();
   const draft = ref<number>();
   let drag: ResizeDrag | undefined;
 
-  const height = computed(() => draft.value ?? settings.dialogHeight ?? undefined);
+  const height = computed(() => draft.value ?? settings.dialogHeightOf(heightKey()) ?? undefined);
 
   function renderedHeight() {
     return dialog.value?.getBoundingClientRect().height ?? 0;
@@ -50,7 +50,7 @@ export function useDialogResize(dialog: Readonly<Ref<HTMLElement | null>>, handl
     }
     drag = undefined;
     if (draft.value !== undefined) {
-      settings.setDialogHeight(renderedHeight());
+      settings.setDialogHeight(renderedHeight(), heightKey());
     }
     draft.value = undefined;
   }
@@ -64,7 +64,7 @@ export function useDialogResize(dialog: Readonly<Ref<HTMLElement | null>>, handl
       return;
     }
     event.preventDefault();
-    settings.setDialogHeight(renderedHeight() + direction * KEYBOARD_STEP * growthOf(dialog.value));
+    settings.setDialogHeight(renderedHeight() + direction * KEYBOARD_STEP * growthOf(dialog.value), heightKey());
   });
 
   return { height };

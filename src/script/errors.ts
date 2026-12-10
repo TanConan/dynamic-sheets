@@ -29,6 +29,11 @@ export interface ScriptErrorParams {
   expectedType: { expected: ValueType; actual: ValueType };
   duplicateKey: { key: string };
   unknownKey: { key: string };
+  tableNeedsLookup: { table: string };
+  unknownTableColumn: { table: string; column: string };
+  noTableRow: { table: string; value: string };
+  emptyTableCell: { table: string; column: string };
+  thresholdNeedsNumbers: { table: string; column: string };
   optionsNeedFixedValue: NoParams;
   unknownOption: { name: string; options: string };
   duplicateOption: { name: string };

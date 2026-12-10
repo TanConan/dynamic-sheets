@@ -10,6 +10,7 @@ import {
   resolveResourcePaste,
   type ResourcePastePlan,
 } from "@/model/resource-paste";
+import { iconKind, RESOURCE_KINDS, tableKind } from "@/model/resource-kinds";
 import { sameContent, validResources, type ResourceKind } from "@/model/resources";
 
 const swatches: ResourceKind = {
@@ -132,5 +133,31 @@ describe("resource contents", () => {
     expect(validResources({ swatch: { red: { value: "#f00" }, broken: { value: 3 } }, unknown: { x: {} } }, kinds)).toEqual({
       swatch: { red: { value: "#f00" } },
     });
+  });
+
+  it("renames the resources a pasted table names in its cells when they are copied under another key", () => {
+    const table = {
+      matching: "exact",
+      columns: [
+        { key: "name", label: "", type: "text" },
+        { key: "icon", label: "", type: "icon" },
+      ],
+      rows: [
+        ["Sword", "blade"],
+        ["Axe", null],
+      ],
+    };
+    const copied = { icons: { blade: { file: "a".repeat(64) } }, tables: { weapons: table } };
+    const target = { icons: { blade: { file: "b".repeat(64) } }, tables: { weapons: table } };
+    const plan = planResourcePaste(validResources(copied, RESOURCE_KINDS), target, [iconKind, tableKind]);
+    expect(entryIds(plan)).toEqual(["icons.blade"]);
+
+    const changed = { ...copied, tables: { weapons: { ...table, rows: [["Sword", "blade"]] } } };
+    const changedPlan = planResourcePaste(changed, target, [iconKind, tableKind]);
+    const { added } = resolveResourcePaste(changedPlan, { "icons.blade": "copy", "tables.weapons": "copy" }, [iconKind, tableKind]);
+    expect(added).toEqual([
+      { tab: "icons", key: "blade_2", content: { file: "a".repeat(64) } },
+      { tab: "tables", key: "weapons_2", content: { ...table, rows: [["Sword", "blade_2"]] } },
+    ]);
   });
 });

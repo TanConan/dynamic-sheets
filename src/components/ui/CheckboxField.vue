@@ -63,50 +63,12 @@ const hintId = useId();
 
 // Only the box toggles (clicking the text does nothing); on touch screens it gets an invisible, larger hit area.
 .checkbox-field__input {
-  position: relative;
-  flex-shrink: 0;
-  margin: 0;
-  appearance: none;
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-surface);
-  cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--easing-standard),
-    border-color var(--duration-fast) var(--easing-standard);
-
-  &:checked {
-    border-color: var(--color-primary);
-    background-color: var(--color-primary);
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  @media (pointer: coarse) {
-    &::after {
-      content: "";
-      position: absolute;
-      inset: calc(-1 * var(--touch-extension)) calc(-1 * var(--space-xs));
-    }
-  }
-
   &--checkbox {
-    width: var(--checkbox-size);
-    height: var(--checkbox-size);
-    border-radius: var(--radius-sm);
-
-    &:checked {
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
-      background-position: center;
-      background-size: 80%;
-      background-repeat: no-repeat;
-    }
+    @include checkbox-box;
   }
 
   &--switch {
-    position: relative;
+    @include toggle-input;
     width: 2.25rem;
     height: 1.25rem;
     border-radius: var(--radius-full);

@@ -220,6 +220,63 @@
   height: $size;
 }
 
+// The base of a checkbox or switch in the UI (not on the sheet): drawn from scratch, filled with the primary color when
+// checked. On touch screens it gets an invisible, larger hit area: `--touch-extension` above and below.
+@mixin toggle-input {
+  position: relative;
+  flex-shrink: 0;
+  margin: 0;
+  appearance: none;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--easing-standard),
+    border-color var(--duration-fast) var(--easing-standard);
+
+  &:checked {
+    border-color: var(--color-primary);
+    background-color: var(--color-primary);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: calc(-1 * var(--touch-extension, 0px)) calc(-1 * var(--space-xs));
+    }
+  }
+}
+
+// A checkbox in the UI: a box of `--checkbox-size` with a check mark when checked, and a muted dash when indeterminate
+// (a value that is not set, like an empty Yes/No cell of a table).
+@mixin checkbox-box {
+  @include toggle-input;
+  width: var(--checkbox-size);
+  height: var(--checkbox-size);
+  border-radius: var(--radius-sm);
+  background-position: center;
+  background-size: 80%;
+  background-repeat: no-repeat;
+
+  &:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  }
+
+  &:indeterminate::before {
+    content: "";
+    position: absolute;
+    inset: calc(50% - 1px) 22%;
+    border-radius: var(--radius-full);
+    background: var(--color-text-muted);
+  }
+}
+
 // --- Sheet ---------------------------------------------------------------------------------------------------------
 // Pages are scaled with a transform by `--sheet-zoom`. These helpers keep things inside a page at their size on screen.
 

@@ -9,9 +9,11 @@ import TreeList from "@/components/ui/TreeList.vue";
 import { useLocate } from "@/composables/use-locate";
 import { isNamedElement, optionLabelField, type SheetElement } from "@/model/elements";
 import type { Span } from "@/script";
-import type { Use } from "@/stores/script-store";
+import type { ElementUse, TableCellUse, Use } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
+import { useTableStore } from "@/stores/table-store";
 import IconLocate from "~icons/lucide/locate";
+import IconTable from "~icons/lucide/table";
 
 interface Label {
   text: string;
@@ -19,8 +21,9 @@ interface Label {
 }
 
 type UseItem =
-  | { id: string; kind: "element"; element: SheetElement; label: Label; uses: readonly Use[]; children?: UseItem[] }
-  | { id: string; kind: "occurrence"; use: Use; place: string; highlights: Span[] };
+  | { id: string; kind: "element"; element: SheetElement; label: Label; uses: readonly ElementUse[]; children?: UseItem[] }
+  | { id: string; kind: "occurrence"; use: ElementUse; place: string; highlights: Span[] }
+  | { id: string; kind: "table"; use: TableCellUse; column: string };
 
 const props = defineProps<{
   uses: readonly Use[];
@@ -28,10 +31,14 @@ const props = defineProps<{
 
 const { t } = useI18n();
 const sheetStore = useSheetStore();
+const tables = useTableStore();
 const { locate } = useLocate();
 
-const items = computed(() =>
-  [...Map.groupBy(props.uses, (use) => use.elementId)].flatMap(([elementId, uses]): UseItem[] => {
+const elementUses = computed(() => props.uses.filter((use) => use.kind === "element"));
+const tableUses = computed(() => props.uses.filter((use) => use.kind === "table"));
+
+const items = computed((): UseItem[] => [
+  ...[...Map.groupBy(elementUses.value, (use) => use.elementId)].flatMap(([elementId, uses]): UseItem[] => {
     const element = sheetStore.findElement(elementId);
     if (element === undefined) {
       return [];
@@ -45,9 +52,15 @@ const items = computed(() =>
     }));
     return [{ id: elementId, kind: "element", element, label: labelOf(element, uses), uses, ...(uses.length > 1 ? { children: occurrences } : {}) }];
   }),
-);
+  ...tableUses.value.map((use): UseItem => ({ id: `${use.table}.${use.column}`, kind: "table", use, column: columnLabelOf(use) })),
+]);
 
-function labelOf(element: SheetElement, uses: readonly Use[]): Label {
+function columnLabelOf(use: TableCellUse) {
+  const column = sheetStore.findTable(use.table)?.columns.find((candidate) => candidate.key === use.column);
+  return column === undefined || column.label === "" ? use.column : column.label;
+}
+
+function labelOf(element: SheetElement, uses: readonly ElementUse[]): Label {
   if (isNamedElement(element) && element.name !== "") {
     return { text: element.name, highlights: [] };
   }
@@ -66,7 +79,7 @@ function shiftSpan(span: Span, offset: number): Span {
   return { start: span.start - offset, end: span.end - offset };
 }
 
-function placeOf(element: SheetElement, use: Use) {
+function placeOf(element: SheetElement, use: ElementUse) {
   if (use.controlOption !== undefined) {
     const { option, control } = use.controlOption;
     return option === undefined ? t("uses.controlOptions", { name: control }) : t("uses.controlOption", { option, name: control });
@@ -83,8 +96,10 @@ function toggleLabel(item: UseItem) {
 }
 
 function locateUse(use: Use | undefined) {
-  if (use !== undefined) {
+  if (use?.kind === "element") {
     void locate({ elementId: use.elementId, field: use.field, caret: use.span.end });
+  } else if (use !== undefined) {
+    tables.showCells(use.table, use.column, use.rows);
   }
 }
 </script>
@@ -100,6 +115,15 @@ function locateUse(use: Use | undefined) {
           <IconButton :icon="IconLocate" :label="t('uses.show', { element: item.label.text })" size="sm" @click="locateUse(item.uses[0])" />
         </span>
         <button type="button" class="uses-tree__tap" :aria-label="t('uses.show', { element: item.label.text })" @click="locateUse(item.uses[0])" />
+      </span>
+      <span v-else-if="item.kind === 'table'" class="uses-tree__entry">
+        <IconTable class="uses-tree__icon" :aria-label="t('uses.table')" role="img" />
+        <span class="uses-tree__label">{{ item.use.table }}</span>
+        <span class="uses-tree__place">{{ t("uses.tableCells", { column: item.column, count: item.use.rows.length }, item.use.rows.length) }}</span>
+        <span class="uses-tree__locate">
+          <IconButton :icon="IconLocate" :label="t('uses.show', { element: item.use.table })" size="sm" @click="locateUse(item.use)" />
+        </span>
+        <button type="button" class="uses-tree__tap" :aria-label="t('uses.show', { element: item.use.table })" @click="locateUse(item.use)" />
       </span>
       <span v-else class="uses-tree__entry">
         <span class="uses-tree__place">{{ item.place }}</span>

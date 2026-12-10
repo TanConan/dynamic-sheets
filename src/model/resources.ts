@@ -1,7 +1,6 @@
 import type { z } from "zod";
 
 import type { Sheet } from "@/model/sheet";
-import type { ReferenceTab } from "@/script";
 
 export const RESOURCE_TABS = ["variables", "functions", "icons", "images", "colors", "tables", "groups"] as const;
 
@@ -17,12 +16,18 @@ export type ResourceRenames = ReadonlyMap<string, ReadonlyMap<string, string>>;
 
 export interface ResourceKind {
   tab: string;
-  referenceTab: ReferenceTab;
+  referenceTab: string;
   schema: z.ZodType;
   resourcesOf(sheet: Sheet): Readonly<Record<string, unknown>>;
   add(sheet: Sheet, key: string, content: unknown): void;
   renameReferences(content: unknown, renames: ResourceRenames): unknown;
   filesOf?(content: unknown): string[];
+  referencesOf?(content: unknown): ResourceReference[];
+}
+
+export interface ResourceReference {
+  referenceTab: string;
+  key: string;
 }
 
 export function resourceFiles(resources: ResourceContents, kinds: readonly ResourceKind[]): string[] {

@@ -18,8 +18,10 @@ const props = withDefaults(
     searchLabel?: string;
     tabs?: readonly ChoiceOption<Tab>[];
     tabsLabel?: string;
+    fill?: boolean;
+    heightKey?: string;
   }>(),
-  { size: "md", searchLabel: undefined, tabs: undefined, tabsLabel: undefined },
+  { size: "md", searchLabel: undefined, tabs: undefined, tabsLabel: undefined, fill: false, heightKey: undefined },
 );
 
 defineSlots<{
@@ -37,8 +39,8 @@ const titleId = useId();
 const dialog = useTemplateRef("dialog");
 const resizeHandle = useTemplateRef("resizeHandle");
 
-const resizable = computed(() => search.value !== undefined || props.tabs !== undefined);
-const { height } = useDialogResize(dialog, resizeHandle);
+const resizable = computed(() => props.fill || search.value !== undefined || props.tabs !== undefined);
+const { height } = useDialogResize(dialog, resizeHandle, () => props.heightKey);
 const sizeStyle = computed(() =>
   resizable.value
     ? { "--dialog-min-height": `${MIN_DIALOG_HEIGHT}px`, "--dialog-height": height.value === undefined ? undefined : `${height.value}px` }
@@ -120,7 +122,7 @@ onMounted(() => syncOpenState(open.value));
       </form>
     </header>
 
-    <div class="app-dialog__body">
+    <div class="app-dialog__body" :class="{ 'app-dialog__body--fill': fill }">
       <div class="app-dialog__content" :class="{ 'app-dialog__content--tabbed': tabs !== undefined }">
         <div v-if="tabs !== undefined && $slots.aboveTabs" class="app-dialog__above-tabs">
           <slot name="aboveTabs" />
@@ -221,8 +223,8 @@ onMounted(() => syncOpenState(open.value));
 
   // A dialog whose content changes while it is open – filtered by its search or switched by its tabs – keeps one height,
   // so it does not jump in size. Its height can be changed with the handle at its top edge (`useDialogResize`); every
-  // resizable dialog shares that height (`dialogHeight` of the settings store). Without a stored height it fills the
-  // available height on phones and is a bit lower on larger screens. `--dialog-growth` says how a resize moves the
+  // resizable dialog shares that height (`dialogHeight` of the settings store), unless it passes a `height-key` of its
+  // own. Without a stored height it fills the available height on phones and is a bit lower on larger screens. `--dialog-growth` says how a resize moves the
   // edges: the bottom sheet only moves its top (1), the centered dialog grows at both edges (2).
   &--resizable {
     --dialog-default-height: var(--dialog-max-height);
@@ -342,6 +344,20 @@ onMounted(() => syncOpenState(open.value));
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+
+  // With `fill` (a resizable dialog whose content scrolls its own parts, like the grid of Edit table) the content is
+  // exactly as high as the body: a flex column whose items can grow into the dialog's height or shrink below their
+  // content. The body still scrolls when the dialog is too low for the parts that cannot shrink.
+  &--fill {
+    display: flex;
+    flex-direction: column;
+
+    > .app-dialog__content {
+      @include flex(column);
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+  }
 }
 
 // With `tabs` the tab bar comes first, right at the top edge of the body where it sticks, so it never moves while the

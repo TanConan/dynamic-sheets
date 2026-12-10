@@ -13,12 +13,28 @@ export type Expression =
   | { kind: "literal"; value: Value; span: Span }
   | { kind: "identifier"; name: string; span: Span }
   | { kind: "reference"; tab: string; key: string; tabSpan: Span; keySpan: Span; span: Span }
+  | {
+      kind: "lookup";
+      table: string;
+      tableSpan: Span;
+      keySpan: Span;
+      column?: SpannedName;
+      keyColumn?: SpannedName;
+      key: Expression;
+      open: Span;
+      span: Span;
+    }
   | { kind: "unary"; operator: UnaryOperator; operand: Expression; span: Span }
   | { kind: "binary"; operator: BinaryOperator; left: Expression; right: Expression; span: Span }
   | { kind: "conditional"; condition: Expression; consequent: Expression; alternate: Expression; span: Span }
   | { kind: "call"; name: string; arguments: Expression[]; span: Span }
   | { kind: "map"; entries: MapEntry[]; span: Span }
   | { kind: "access"; target: Expression; key: Expression; span: Span };
+
+export interface SpannedName {
+  name: string;
+  span: Span;
+}
 
 export interface MapEntry {
   key: string;
@@ -97,5 +113,7 @@ function childrenOf(expression: Expression): Expression[] {
       return expression.entries.map((entry) => entry.value);
     case "access":
       return [expression.target, expression.key];
+    case "lookup":
+      return [expression.key];
   }
 }

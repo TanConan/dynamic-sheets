@@ -3,6 +3,8 @@ import type { Sheet } from "@/model/sheet";
 import { colorValue, colorValueSchema, sheetColor, type ColorValue } from "@/model/sheet-colors";
 import { iconContentSchema, type IconContent } from "@/model/sheet-icons";
 import { imageContentSchema, type ImageContent } from "@/model/sheet-images";
+import { referencedResourceKeys, renameCellReferences, tableContentSchema, type TableContent } from "@/model/sheet-tables";
+import { TABLE_TAB } from "@/script";
 
 export const colorKind: ResourceKind = {
   tab: "colors",
@@ -43,7 +45,26 @@ export const imageKind: ResourceKind = {
   },
 };
 
-export const RESOURCE_KINDS: readonly ResourceKind[] = [iconKind, imageKind, colorKind];
+const CELL_KINDS = [iconKind, imageKind, colorKind];
+
+export const tableKind: ResourceKind = {
+  tab: "tables",
+  referenceTab: TABLE_TAB,
+  schema: tableContentSchema,
+  resourcesOf: (sheet) => Object.fromEntries(sheet.resources.tables.map(({ key, matching, columns, rows }) => [key, { matching, columns, rows }])),
+  add: (sheet, key, content) => {
+    const { matching, columns, rows } = content as TableContent;
+    sheet.resources.tables.push({ key, matching, columns, rows });
+  },
+  renameReferences: (content, renames) =>
+    CELL_KINDS.reduce((table, kind) => {
+      const names = renames.get(kind.tab);
+      return names === undefined ? table : renameCellReferences(table, kind.referenceTab, names);
+    }, content as TableContent),
+  referencesOf: (content) => referencedResourceKeys(content as TableContent).map(({ tab, key }) => ({ referenceTab: tab, key })),
+};
+
+export const RESOURCE_KINDS: readonly ResourceKind[] = [...CELL_KINDS, tableKind];
 
 export function sheetFileIds(sheet: Sheet): string[] {
   return [...new Set(resourceFiles(sheetResources(sheet, RESOURCE_KINDS), RESOURCE_KINDS))];

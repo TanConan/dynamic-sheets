@@ -13,6 +13,8 @@
     "done": "Done",
     "moveUp": "Move up",
     "moveDown": "Move down",
+    "moveLeft": "Move left",
+    "moveRight": "Move right",
     "show": "Show"
   },
   "appDialog": {
@@ -299,6 +301,105 @@
       "animatedTooLarge": "{file} is an animation larger than 2048 pixels or 1 MB"
     }
   },
+  "tablesTab": {
+    "hint": "Tables hold data to look up, like a level progression or the stats of weapons. Look a value up with {example}.",
+    "add": "Add table",
+    "edit": "Edit table {key}",
+    "noMatches": "No table matches \"{query}\".",
+    "unknown": "Unknown tables",
+    "addUnknown": "Add a table as {key}",
+    "size": "{columns} × {rows}",
+    "columns": "{count} column | {count} columns",
+    "rows": "{count} row | {count} rows",
+    "matchings": {
+      "exact": "Exact",
+      "threshold": "Threshold"
+    }
+  },
+  "editTableDialog": {
+    "title": "Edit table",
+    "addTitle": "Add table",
+    "key": "Key",
+    "matching": "Matching",
+    "matchingHints": {
+      "exact": "A lookup takes the first row whose key column equals the value exactly.",
+      "threshold": "A lookup takes the row with the largest key that is not above the value – the key column holds numbers in any order."
+    },
+    "addRow": "Add row",
+    "importCsv": "Import CSV…",
+    "gridHint": "Press a column header to edit its key, label and type. Right-click or long-press a cell for more actions. Rows copied from a spreadsheet can be pasted into a cell.",
+    "fixProblems": "Fix the marked cells to save",
+    "remove": "Remove",
+    "save": "Save",
+    "add": "Add",
+    "keyProblems": {
+      "required": "A key is required",
+      "invalid": "A key may only contain letters, digits and underscores, and must not start with a digit",
+      "taken": "There already is a table named \"{key}\""
+    },
+    "removeUsedTitle": "Remove a used table?",
+    "removeUsedMessage": "The table {key} is used once. Its lookup becomes an error. | The table {key} is used {count} times. Its lookups become errors.",
+    "removeAnyway": "Remove anyway",
+    "removeColumnsTitle": "Remove a used column? | Remove used columns?",
+    "removeColumnsMessage": "A removed column is still looked up. These lookups become errors. | Removed columns are still looked up. These lookups become errors.",
+    "saveAnyway": "Save anyway",
+    "cell": "{column}, row {row}",
+    "row": "Row {row}",
+    "editColumn": "Edit column {column} ({type})",
+    "keys": "Keys",
+    "menu": {
+      "value": "Value",
+      "deleteValue": "Delete value",
+      "row": "Row",
+      "insertRowAbove": "Insert row above",
+      "insertRowBelow": "Insert row below",
+      "removeRow": "Remove row",
+      "column": "Column",
+      "editColumn": "Edit column…",
+      "insertColumnLeft": "Insert column left",
+      "insertColumnRight": "Insert column right",
+      "removeColumn": "Remove column"
+    },
+    "cellProblems": {
+      "notANumber": "Not a number – use a dot for decimals, like 1.5",
+      "notABoolean": "Not a Yes/No value",
+      "invalidKey": "Not a valid key",
+      "unknownResource": "There is no {type} \"{key}\""
+    }
+  },
+  "editColumnDialog": {
+    "title": "Edit column",
+    "key": "Key",
+    "keyHint": "Names the column in lookups.",
+    "label": "Label",
+    "labelHint": "Shown in the header instead of the key.",
+    "type": "Type",
+    "types": {
+      "number": "Number",
+      "text": "Text",
+      "boolean": "Yes/No",
+      "color": "Color",
+      "icon": "Icon",
+      "image": "Image"
+    },
+    "keyProblems": {
+      "required": "A key is required",
+      "invalid": "A key may only contain letters, digits and underscores, and must not start with a digit",
+      "taken": "There already is a column named \"{key}\""
+    },
+    "changeTypeTitle": "Change the type to {type}?",
+    "changeTypeMessage": "One cell does not fit {type} and will be marked. | {count} cells do not fit {type} and will be marked.",
+    "changeType": "Change type"
+  },
+  "importCsvDialog": {
+    "title": "Import CSV",
+    "intro": "Replaces the columns and rows of the table. The first row becomes the column headers; the column types are detected.",
+    "chooseFile": "Choose file",
+    "paste": "Or paste the data",
+    "pasteHint": "Comma, semicolon or tab separated, e.g. copied from a spreadsheet.",
+    "import": "Import",
+    "empty": "There is nothing to import"
+  },
   "editImageDialog": {
     "title": "Edit image",
     "addTitle": "Add image",
@@ -378,14 +479,16 @@
       "pageSize": "Page size",
       "cellSize": "Cell size",
       "sheetName": "Sheet name",
-      "images": "Image {name}"
+      "images": "Image {name}",
+      "tables": "Table {name}"
     },
     "quoted": "“{name}”",
     "order": {
       "colors": "Color",
       "icons": "Icon",
       "pages": "Page",
-      "images": "Image"
+      "images": "Image",
+      "tables": "Table"
     },
     "count": {
       "colors": "{count} color | {count} colors",
@@ -397,7 +500,8 @@
       "pageSize": "page size",
       "cellSize": "cell size",
       "sheetName": "sheet name",
-      "images": "{count} image | {count} images"
+      "images": "{count} image | {count} images",
+      "tables": "{count} table | {count} tables"
     },
     "restored": "{subject} restored",
     "removed": "{subject} removed",
@@ -444,6 +548,10 @@
     "images": {
       "title": "Rename image references",
       "hint": "Every reference to the unknown image {name} gets the new key, which may also be an existing image."
+    },
+    "tables": {
+      "title": "Rename table references",
+      "hint": "Every reference to the unknown table {name} gets the new key, which may also be an existing table."
     }
   },
   "uses": {
@@ -465,7 +573,9 @@
       "style": "Style"
     },
     "none": "Not used",
-    "showUses": "Show the use of {name} | Show the {count} uses of {name}"
+    "showUses": "Show the use of {name} | Show the {count} uses of {name}",
+    "table": "Table",
+    "tableCells": "{column}, {count} row | {column}, {count} rows"
   },
   "pasteResourcesDialog": {
     "title": "Paste resources",
@@ -536,7 +646,12 @@
       "reservedName": "\"{name}\" is a reserved name",
       "duplicateDeclaration": "The variable \"{name}\" is declared more than once",
       "cycle": "Circular dependency between {names}",
-      "dependencyError": "The variable \"{name}\" has an error"
+      "dependencyError": "The variable \"{name}\" has an error",
+      "tableNeedsLookup": "A table needs a lookup, e.g. #table.{table}[1]",
+      "unknownTableColumn": "The table \"{table}\" has no column \"{column}\"",
+      "noTableRow": "The table \"{table}\" has no row for {value}",
+      "emptyTableCell": "The matching row of \"{table}\" has no {column}",
+      "thresholdNeedsNumbers": "\"{table}\" looks up by threshold, so its column \"{column}\" must hold numbers"
     }
   },
   "sheetFile": {
@@ -600,7 +715,9 @@
       "resourceTab": "Resource",
       "color": "Color",
       "icon": "Icon",
-      "image": "Image"
+      "image": "Image",
+      "table": "Table",
+      "tableColumn": "Column"
     }
   },
   "file": {

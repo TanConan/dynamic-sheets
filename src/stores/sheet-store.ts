@@ -26,7 +26,18 @@ import { createPage, createSheet, type Page, type PageSize, type Sheet, type She
 import { customColors, isThemeColorKey, sheetColor, themeColors, type SheetColor } from "@/model/sheet-colors";
 import type { SheetIcon } from "@/model/sheet-icons";
 import type { SheetImage } from "@/model/sheet-images";
-import { declaredNames, renameInExpressionField, renameInTemplate, sourceLiteral, type Rename, type Span, type Value } from "@/script";
+import { renameCellReferences, type SheetTable } from "@/model/sheet-tables";
+import {
+  declaredNames,
+  isReferenceTab,
+  renameInExpressionField,
+  renameInTemplate,
+  sourceLiteral,
+  TABLE_TAB,
+  type Rename,
+  type Span,
+  type Value,
+} from "@/script";
 
 export const useSheetStore = defineStore("sheet", () => {
   const sheet = ref<Sheet>(createSheet(defaultPageName(1)));
@@ -38,6 +49,7 @@ export const useSheetStore = defineStore("sheet", () => {
   const colors = computed(() => sheet.value.resources.colors);
   const icons = computed(() => sheet.value.resources.icons);
   const images = computed(() => sheet.value.resources.images);
+  const tables = computed(() => sheet.value.resources.tables);
   const elementNames = computed(() => elements.value.filter(isNamedElement).map((element) => element.name));
 
   function findElement(elementId: string) {
@@ -178,6 +190,39 @@ export const useSheetStore = defineStore("sheet", () => {
     }
   }
 
+  function findTable(key: string) {
+    return tables.value.find((table) => table.key === key);
+  }
+
+  function addTables(added: readonly SheetTable[]) {
+    tables.value.push(...added.map(copyTable));
+  }
+
+  function updateTable(key: string, next: SheetTable, columns?: TableColumnRename) {
+    const index = tables.value.findIndex((table) => table.key === key);
+    if (index === -1) {
+      return;
+    }
+    if (columns !== undefined && (columns.names.size > 0 || columns.firstColumn !== undefined)) {
+      renameReferences({ kind: "table-columns", table: key, ...columns });
+    }
+    tables.value.splice(index, 1, copyTable(next));
+    if (next.key !== key) {
+      renameReferences({ kind: "references", tab: TABLE_TAB, names: new Map([[key, next.key]]) });
+    }
+  }
+
+  function removeTable(key: string) {
+    sheet.value.resources.tables = tables.value.filter((table) => table.key !== key);
+  }
+
+  function moveTable(key: string, index: number) {
+    const table = findTable(key);
+    if (table !== undefined) {
+      moveItem(tables.value, table, index);
+    }
+  }
+
   function addPage(): Page {
     const takenNames = new Set(pages.value.map((page) => page.name));
     let number = pages.value.length + 1;
@@ -300,6 +345,9 @@ export const useSheetStore = defineStore("sheet", () => {
   }
 
   function renameReferences(rename: Rename, elementIds?: ReadonlySet<string>) {
+    if (elementIds === undefined && rename.kind === "references" && isReferenceTab(rename.tab)) {
+      sheet.value.resources.tables = tables.value.map((table) => renameCellReferences(table, rename.tab, rename.names));
+    }
     for (const element of elements.value.filter((candidate) => elementIds?.has(candidate.id) ?? true)) {
       renameInLayout(element, rename);
       const value = renameInValue(element, sheet.value.values[element.id], rename);
@@ -501,6 +549,7 @@ export const useSheetStore = defineStore("sheet", () => {
     colors,
     icons,
     images,
+    tables,
     grid,
     elementNames,
     findElement,
@@ -524,6 +573,11 @@ export const useSheetStore = defineStore("sheet", () => {
     updateImage,
     removeImage,
     moveImage,
+    findTable,
+    addTables,
+    updateTable,
+    removeTable,
+    moveTable,
     addIcons,
     updateIcon,
     removeIcon,
@@ -556,6 +610,15 @@ export const useSheetStore = defineStore("sheet", () => {
     resetValues,
   };
 });
+
+export interface TableColumnRename {
+  names: ReadonlyMap<string, string>;
+  firstColumn?: string;
+}
+
+function copyTable({ key, matching, columns, rows }: SheetTable): SheetTable {
+  return { key, matching, columns: columns.map((column) => ({ ...column })), rows: rows.map((row) => [...row]) };
+}
 
 function renameInLayout(element: SheetElement, rename: Rename) {
   element.style = renameInExpressionField(element.style, rename);

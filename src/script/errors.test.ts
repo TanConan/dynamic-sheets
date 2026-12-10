@@ -51,6 +51,11 @@ const errorCodes = {
   duplicateDeclaration: true,
   cycle: true,
   dependencyError: true,
+  tableNeedsLookup: true,
+  unknownTableColumn: true,
+  noTableRow: true,
+  emptyTableCell: true,
+  thresholdNeedsNumbers: true,
 } satisfies Record<ScriptErrorCode, true>;
 
 describe("script errors", () => {

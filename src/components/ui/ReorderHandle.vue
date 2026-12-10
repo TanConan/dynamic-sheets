@@ -5,14 +5,21 @@ import { useI18n } from "vue-i18n";
 import IconButton from "@/components/ui/IconButton.vue";
 import { useReorderDrag } from "@/composables/use-reorder-drag";
 import IconArrowDown from "~icons/lucide/arrow-down";
+import IconArrowLeft from "~icons/lucide/arrow-left";
+import IconArrowRight from "~icons/lucide/arrow-right";
 import IconArrowUp from "~icons/lucide/arrow-up";
+import IconGripHorizontal from "~icons/lucide/grip-horizontal";
 import IconGripVertical from "~icons/lucide/grip-vertical";
 
-const props = defineProps<{
-  index: number;
-  count: number;
-  label: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    index: number;
+    count: number;
+    label: string;
+    orientation?: "vertical" | "horizontal";
+  }>(),
+  { orientation: "vertical" },
+);
 
 const emit = defineEmits<{
   move: [to: number];
@@ -24,6 +31,26 @@ const gripButton = useTemplateRef("gripButton");
 const grip = computed(() => (gripButton.value?.$el as HTMLElement | undefined) ?? null);
 const announcement = ref("");
 
+const isHorizontal = computed(() => props.orientation === "horizontal");
+const controls = computed(() =>
+  isHorizontal.value
+    ? {
+        back: IconArrowLeft,
+        forward: IconArrowRight,
+        backLabel: t("common.moveLeft"),
+        forwardLabel: t("common.moveRight"),
+        grip: IconGripHorizontal,
+        keys: ["ArrowLeft", "ArrowRight"],
+      }
+    : {
+        back: IconArrowUp,
+        forward: IconArrowDown,
+        backLabel: t("common.moveUp"),
+        forwardLabel: t("common.moveDown"),
+        grip: IconGripVertical,
+        keys: ["ArrowUp", "ArrowDown"],
+      },
+);
 const isFirst = computed(() => props.index === 0);
 const isLast = computed(() => props.index === props.count - 1);
 
@@ -43,29 +70,34 @@ async function moveTo(to: number) {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  const step = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+  const [back, forward] = controls.value.keys;
+  const step = event.key === back ? -1 : event.key === forward ? 1 : 0;
   if (step !== 0) {
     event.preventDefault();
     void moveTo(props.index + step);
   }
 }
 
-useReorderDrag(grip, (to) => void moveTo(to));
+useReorderDrag(
+  grip,
+  (to) => void moveTo(to),
+  () => (isHorizontal.value ? "x" : "y"),
+);
 </script>
 
 <template>
   <span ref="root" class="reorder-handle">
     <span class="reorder-handle__buttons">
-      <IconButton :icon="IconArrowUp" :label="t('common.moveUp')" size="sm" :disabled="isFirst" @click="moveTo(index - 1)" />
-      <IconButton :icon="IconArrowDown" :label="t('common.moveDown')" size="sm" :disabled="isLast" @click="moveTo(index + 1)" />
+      <IconButton :icon="controls.back" :label="controls.backLabel" size="sm" :disabled="isFirst" @click="moveTo(index - 1)" />
+      <IconButton :icon="controls.forward" :label="controls.forwardLabel" size="sm" :disabled="isLast" @click="moveTo(index + 1)" />
     </span>
     <span class="reorder-handle__drag">
       <IconButton
         ref="gripButton"
-        :icon="IconGripVertical"
+        :icon="controls.grip"
         :label="t('reorderHandle.label', { item: label })"
         size="sm"
-        aria-keyshortcuts="ArrowUp ArrowDown"
+        :aria-keyshortcuts="controls.keys.join(' ')"
         @keydown="handleKeydown"
       />
     </span>
@@ -74,8 +106,9 @@ useReorderDrag(grip, (to) => void moveTo(to));
 </template>
 
 <style lang="scss" scoped>
-// Move up and Move down buttons for a mouse or trackpad; with a coarse primary pointer (phones, tablets without a
-// trackpad) a drag handle instead, which also moves its item with the arrow keys. The item it sits in is marked with
+// Move up and Move down buttons for a mouse or trackpad (Move left and right with `orientation="horizontal"`, for the
+// columns of a table); with a coarse primary pointer (phones, tablets without a trackpad) a drag handle instead, which
+// also moves its item with the arrow keys. The item it sits in is marked with
 // `data-reorder-item` by the list (its siblings with the marker are the other items); see `use-reorder-drag.ts`.
 .reorder-handle {
   @include flex(row, flex-end, center);

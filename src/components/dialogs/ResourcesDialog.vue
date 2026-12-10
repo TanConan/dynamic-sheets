@@ -8,6 +8,7 @@ import ImagesTab from "@/components/dialogs/resources/ImagesTab.vue";
 import PlaceholderTab from "@/components/dialogs/resources/PlaceholderTab.vue";
 import RenameResourceDialog from "@/components/dialogs/resources/RenameResourceDialog.vue";
 import { resourceTabInfo } from "@/components/dialogs/resources/resource-tabs";
+import TablesTab from "@/components/dialogs/resources/TablesTab.vue";
 import VariablesTab from "@/components/dialogs/resources/VariablesTab.vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import AppDialog from "@/components/ui/AppDialog.vue";
@@ -18,12 +19,14 @@ import { useColorStore } from "@/stores/color-store";
 import { useDialogStore } from "@/stores/dialog-store";
 import { useIconStore } from "@/stores/icon-store";
 import { useResourceRenameStore } from "@/stores/resource-rename-store";
+import { useTableStore } from "@/stores/table-store";
 
 const { t } = useI18n();
 const dialogs = useDialogStore();
 const colors = useColorStore();
 const icons = useIconStore();
 const renames = useResourceRenameStore();
+const tables = useTableStore();
 
 const open = useDialogOpen("resources");
 const tab = ref<ResourceTab>("variables");
@@ -41,6 +44,7 @@ watch(
       highlight.value = undefined;
       colors.cancel();
       icons.cancel();
+      tables.cancel();
       renames.cancel();
       return;
     }
@@ -70,6 +74,7 @@ watch(
     <IconsTab v-else-if="tab === 'icons'" :query="query" :highlight="highlight" />
     <ImagesTab v-else-if="tab === 'images'" :query="query" :highlight="highlight" />
     <ColorsTab v-else-if="tab === 'colors'" :query="query" :highlight="highlight" />
+    <TablesTab v-else-if="tab === 'tables'" :query="query" :highlight="highlight" />
     <PlaceholderTab v-else :icon="resourceTabInfo[tab].icon" />
     <RenameResourceDialog />
 

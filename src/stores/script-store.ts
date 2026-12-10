@@ -3,9 +3,10 @@ import { computed } from "vue";
 
 import { elementStyleDefaults, optionLabelField, type ElementField, type ElementOfType, type ElementStyleDefaults, type SheetElement } from "@/model/elements";
 import { RESOURCE_KINDS } from "@/model/resource-kinds";
-import { pickResources, type ResourceContents } from "@/model/resources";
+import { pickResources, type ResourceContents, type ResourceKind } from "@/model/resources";
 import type { Sheet } from "@/model/sheet";
 import { iconKeys } from "@/model/sheet-icons";
+import type { SheetTable } from "@/model/sheet-tables";
 import {
   declarationChoiceKeys,
   evaluateExpression,
@@ -13,6 +14,8 @@ import {
   evaluateVariables,
   expressionOccurrences,
   failure,
+  isReferenceColumnType,
+  isValidIdentifier,
   parseExpressionField,
   parseTemplate,
   referenceTarget,
@@ -20,6 +23,7 @@ import {
   scriptError,
   scriptErrorKey,
   success,
+  TABLE_TAB,
   templateDeclarations,
   templateOccurrences,
   typeOf,
@@ -52,7 +56,8 @@ import { useSheetStore } from "@/stores/sheet-store";
 
 export type VariableOrigin = { kind: "element"; elementId: string } | { kind: "declaration"; elementId: string; span: Span; valueSpan: Span };
 
-export interface Use {
+export interface ElementUse {
+  kind: "element";
   target: string;
   elementId: string;
   field: ElementField;
@@ -61,6 +66,18 @@ export interface Use {
   expressionStart: number;
   controlOption?: ControlOptionPlace;
 }
+
+export interface TableCellUse {
+  kind: "table";
+  target: string;
+  table: string;
+  column: string;
+  rows: number[];
+}
+
+export type Use = ElementUse | TableCellUse;
+
+export type UnknownResourceTab = ReferenceTab | typeof TABLE_TAB;
 
 export interface VariableEntry {
   name: string;
@@ -114,7 +131,9 @@ export const useScriptStore = defineStore("script", () => {
     image: new Set(sheetStore.images.map((image) => image.key)),
   }));
 
-  const evaluation = computed(() => evaluateVariables(definitions.value, hasResource));
+  const tablesByKey = computed(() => new Map(sheetStore.tables.map((table) => [table.key, table])));
+
+  const evaluation = computed(() => evaluateVariables(definitions.value, { hasResource, tableOf }));
 
   const declaredChoiceKeys = computed(() => {
     const keys = new Map<string, string[]>();
@@ -136,7 +155,7 @@ export const useScriptStore = defineStore("script", () => {
     const readingOrder = parsedElements.value.toSorted(
       (a, b) => (pageIndex.get(a.element.id) ?? 0) - (pageIndex.get(b.element.id) ?? 0) || a.element.y - b.element.y || a.element.x - b.element.x,
     );
-    return Map.groupBy(readingOrder.flatMap(usesIn), (use) => use.target);
+    return Map.groupBy([...readingOrder.flatMap(usesIn), ...sheetStore.tables.flatMap(tableCellUses)], (use) => use.target);
   });
 
   const variableEntries = computed((): VariableEntry[] =>
@@ -152,17 +171,18 @@ export const useScriptStore = defineStore("script", () => {
     ),
   );
 
-  const unknownResources = computed((): Record<ReferenceTab, UnknownResourceEntry[]> => ({
+  const unknownResources = computed((): Record<UnknownResourceTab, UnknownResourceEntry[]> => ({
     color: unknownResourcesOf("color"),
     icon: unknownResourcesOf("icon"),
     image: unknownResourcesOf("image"),
+    table: unknownResourcesOf(TABLE_TAB),
   }));
 
-  function unknownResourcesOf(tab: ReferenceTab) {
+  function unknownResourcesOf(tab: UnknownResourceTab) {
     return unknownEntries(
       (target) => {
         const key = referencedKey(tab, target);
-        return key === undefined || hasResource(tab, key) ? undefined : key;
+        return key === undefined || isKnownResource(tab, key) ? undefined : key;
       },
       (key) => scriptError("unknownResource", { tab, key }),
     );
@@ -281,12 +301,20 @@ export const useScriptStore = defineStore("script", () => {
     return resourceKeys.value[tab].has(key);
   }
 
+  function tableOf(key: string): SheetTable | undefined {
+    return tablesByKey.value.get(key);
+  }
+
+  function isKnownResource(tab: UnknownResourceTab, key: string) {
+    return tab === TABLE_TAB ? tablesByKey.value.has(key) : hasResource(tab, key);
+  }
+
   function elementStyleOf(element: SheetElement): ElementStyle {
     const style = elementStyles.value.get(element.id);
     return { ...elementStyleDefaults(element.type), ...(style?.ok ? style.value : {}) };
   }
 
-  function referencedKeys(tab: ReferenceTab, elementIds: readonly string[]): string[] {
+  function referencedKeys(tab: string, elementIds: readonly string[]): string[] {
     const ids = new Set(elementIds);
     const keys = parsedElements.value
       .filter((parsed) => ids.has(parsed.element.id))
@@ -296,10 +324,20 @@ export const useScriptStore = defineStore("script", () => {
   }
 
   function referencedResources(elementIds: readonly string[]): ResourceContents {
-    return Object.fromEntries(
+    const direct = pickedResources((kind) => referencedKeys(kind.referenceTab, elementIds));
+    const indirect = RESOURCE_KINDS.flatMap((kind) => Object.values(direct.get(kind) ?? {}).flatMap((content) => kind.referencesOf?.(content) ?? []));
+    const resources = pickedResources((kind) => [
+      ...referencedKeys(kind.referenceTab, elementIds),
+      ...indirect.filter((reference) => reference.referenceTab === kind.referenceTab).map((reference) => reference.key),
+    ]);
+    return Object.fromEntries([...resources].map(([kind, picked]) => [kind.tab, picked]));
+  }
+
+  function pickedResources(keysOf: (kind: ResourceKind) => string[]) {
+    return new Map(
       RESOURCE_KINDS.flatMap((kind) => {
-        const resources = pickResources(kind.resourcesOf(sheetStore.sheet), referencedKeys(kind.referenceTab, elementIds));
-        return Object.keys(resources).length === 0 ? [] : [[kind.tab, resources]];
+        const resources = pickResources(kind.resourcesOf(sheetStore.sheet), keysOf(kind));
+        return Object.keys(resources).length === 0 ? [] : [[kind, resources] as const];
       }),
     );
   }
@@ -385,6 +423,7 @@ export const useScriptStore = defineStore("script", () => {
     unknownResources,
     usesOf,
     hasResource,
+    tableOf,
     elementStyleOf,
     referencedKeys,
     referencedResources,
@@ -478,15 +517,35 @@ function definitionsOf({ element, content, numberFields: fields }: ParsedElement
   }
 }
 
-function referencedKey(tab: ReferenceTab, target: string) {
+function referencedKey(tab: string, target: string) {
   const prefix = referenceTarget(tab, "");
-  return target.startsWith(prefix) ? target.slice(prefix.length) : undefined;
+  const key = target.slice(prefix.length);
+  return target.startsWith(prefix) && isValidIdentifier(key) ? key : undefined;
 }
 
-function usesIn({ element, content, optionLabels, numberFields: fields, source, style }: ParsedElement): Use[] {
+function tableCellUses(table: SheetTable): TableCellUse[] {
+  const uses = new Map<string, TableCellUse>();
+  table.columns.forEach((column, columnIndex) => {
+    table.rows.forEach((row, rowIndex) => {
+      const cell = row[columnIndex];
+      if (!isReferenceColumnType(column.type) || typeof cell !== "string") {
+        return;
+      }
+      const target = referenceTarget(column.type, cell);
+      const id = `${target} ${column.key}`;
+      const use = uses.get(id) ?? { kind: "table", target, table: table.key, column: column.key, rows: [] };
+      use.rows.push(rowIndex);
+      uses.set(id, use);
+    });
+  });
+  return [...uses.values()];
+}
+
+function usesIn({ element, content, optionLabels, numberFields: fields, source, style }: ParsedElement): ElementUse[] {
   const toUse =
     (field: ElementField, source: string) =>
-    (occurrence: Occurrence): Use => ({
+    (occurrence: Occurrence): ElementUse => ({
+      kind: "element",
       target: occurrence.target,
       elementId: element.id,
       field,

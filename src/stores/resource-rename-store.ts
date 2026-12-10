@@ -7,7 +7,7 @@ import { useHistoryStore } from "@/stores/history-store";
 import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
-export type RenamedTab = "variables" | "colors" | "icons" | "images";
+export type RenamedTab = "variables" | "colors" | "icons" | "images" | "tables";
 
 interface Renaming {
   tab: RenamedTab;

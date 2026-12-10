@@ -3,6 +3,7 @@ import type { Component } from "vue";
 import ColorPreview from "@/components/dialogs/resources/ColorPreview.vue";
 import IconPreview from "@/components/dialogs/resources/IconPreview.vue";
 import ImagePreview from "@/components/dialogs/resources/ImagePreview.vue";
+import TablePreview from "@/components/dialogs/resources/TablePreview.vue";
 import type { ResourceTab } from "@/model/resources";
 
 import IconGroup from "~icons/lucide/group";
@@ -24,6 +25,6 @@ export const resourceTabInfo: Record<ResourceTab, ResourceTabInfo> = {
   icons: { icon: IconShapes, preview: IconPreview },
   images: { icon: IconImage, preview: ImagePreview },
   colors: { icon: IconPalette, preview: ColorPreview },
-  tables: { icon: IconTable },
+  tables: { icon: IconTable, preview: TablePreview },
   groups: { icon: IconGroup },
 };
