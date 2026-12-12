@@ -1,6 +1,7 @@
 import { useEventListener } from "@vueuse/core";
-import type { MaybeRefOrGetter } from "vue";
+import { watch, type MaybeRefOrGetter } from "vue";
 
+import { INTERACTIVE_CONTROLS } from "@/components/ui/interactive";
 import { isWithinTapTolerance } from "@/composables/use-tap";
 import type { Position } from "@/model/layout";
 
@@ -10,10 +11,16 @@ export interface ContextMenuRequest extends Position {
   target: EventTarget | null;
 }
 
-export function useContextMenuTrigger(target: MaybeRefOrGetter<HTMLElement | null | undefined>, open: (request: ContextMenuRequest) => void) {
+export function useContextMenuTrigger(
+  target: MaybeRefOrGetter<HTMLElement | null | undefined>,
+  open: (request: ContextMenuRequest) => void,
+  isMenuOpen: () => boolean,
+) {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let heldControl: HTMLElement | null = null;
   let press: (Position & { pointerId: number }) | undefined;
   let openedByLongPress = false;
+  let pressOpenedMenu = false;
   const touches = new Set<number>();
   let multiTouch = false;
 
@@ -22,6 +29,26 @@ export function useContextMenuTrigger(target: MaybeRefOrGetter<HTMLElement | nul
     timer = undefined;
     press = undefined;
   };
+
+  const holdControl = (pressed: EventTarget | null) => {
+    heldControl = pressed instanceof Element ? pressed.closest<HTMLElement>(INTERACTIVE_CONTROLS) : null;
+    if (heldControl !== null) {
+      heldControl.inert = true;
+    }
+  };
+
+  const releaseControl = () => {
+    if (heldControl !== null) {
+      heldControl.inert = false;
+      heldControl = null;
+    }
+  };
+
+  watch(isMenuOpen, (isOpen) => {
+    if (!isOpen) {
+      releaseControl();
+    }
+  });
 
   useEventListener(target, "contextmenu", (event: MouseEvent) => {
     event.preventDefault();
@@ -35,6 +62,7 @@ export function useContextMenuTrigger(target: MaybeRefOrGetter<HTMLElement | nul
 
   useEventListener(target, "pointerdown", (event: PointerEvent) => {
     openedByLongPress = false;
+    pressOpenedMenu = false;
     if (event.pointerType !== "touch") {
       return;
     }
@@ -50,7 +78,9 @@ export function useContextMenuTrigger(target: MaybeRefOrGetter<HTMLElement | nul
     press = { ...position, pointerId: event.pointerId };
     timer = setTimeout(() => {
       openedByLongPress = true;
+      pressOpenedMenu = true;
       cancelLongPress();
+      holdControl(event.target);
       open({ ...position, target: event.target });
     }, LONG_PRESS_DELAY);
   });
@@ -61,9 +91,24 @@ export function useContextMenuTrigger(target: MaybeRefOrGetter<HTMLElement | nul
     }
   });
 
+  useEventListener(
+    target,
+    "touchend",
+    (event: TouchEvent) => {
+      if (pressOpenedMenu) {
+        pressOpenedMenu = false;
+        event.preventDefault();
+      }
+    },
+    { passive: false },
+  );
+
   useEventListener(window, ["pointerup", "pointercancel"], (event: PointerEvent) => {
     touches.delete(event.pointerId);
     cancelLongPress();
+    if (!isMenuOpen()) {
+      releaseControl();
+    }
     if (touches.size === 0) {
       multiTouch = false;
     }

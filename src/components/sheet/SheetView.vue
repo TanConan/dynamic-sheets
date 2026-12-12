@@ -31,7 +31,11 @@ const { pinching } = useZoomGestures(viewport, pages);
 useDesignShortcuts();
 const { band } = useDesignPointer(viewport);
 
-useContextMenuTrigger(() => (editor.mode === "design" ? viewport.value : null), openContextMenu);
+useContextMenuTrigger(
+  () => (editor.mode === "design" ? viewport.value : null),
+  openContextMenu,
+  () => contextMenu.value?.isOpen ?? false,
+);
 
 watch(width, (available) => editor.setViewportWidth(available), { immediate: true });
 

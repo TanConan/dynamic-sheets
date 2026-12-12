@@ -72,7 +72,7 @@ export const useTableStore = defineStore("table", () => {
 
   const original = computed(() => (editedKey.value === null ? undefined : sheetStore.findTable(editedKey.value)));
   const keyProblem = computed(() => (isEditing.value ? tableKeyProblem(sheetStore.tables, draft.value.key, editedKey.value ?? undefined) : undefined));
-  const canSave = computed(() => keyProblem.value === undefined && !hasProblems(draft.value, isKnownResource));
+  const canSave = computed(() => keyProblem.value === undefined && !hasProblems(draft.value));
   const editedColumn = computed(() => draft.value.columns.find((column) => column.id === editedColumnId.value));
 
   const removedColumnUses = computed((): RemovedColumnUses[] => {
@@ -308,7 +308,7 @@ export const useTableStore = defineStore("table", () => {
   }
 
   function misfitsOf(column: DraftColumn, type: ColumnType) {
-    return misfitCount(draft.value, column, type, isKnownResource);
+    return misfitCount(draft.value, column, type);
   }
 
   function pasteAt(rowId: string, columnId: string, text: string) {

@@ -9,6 +9,10 @@ export function isWithinTapTolerance(start: Position, end: Position) {
   return Math.hypot(end.x - start.x, end.y - start.y) <= TAP_TOLERANCE;
 }
 
+export function focusOpensKeyboard() {
+  return matchMedia("(pointer: coarse)").matches;
+}
+
 export interface TapOptions {
   touchOnly?: boolean;
 }

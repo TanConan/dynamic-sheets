@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useEventListener } from "@vueuse/core";
+import { useElementSize, useEventListener } from "@vueuse/core";
 import { computed, nextTick, ref, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -32,6 +32,8 @@ const { t } = useI18n();
 const tables = useTableStore();
 const root = useTemplateRef("root");
 const scroller = useTemplateRef("scroller");
+const table = useTemplateRef("table");
+const { height: tableHeight } = useElementSize(table);
 const contextMenu = useTemplateRef("contextMenu");
 const menuTarget = ref<MenuTarget>();
 const completingCell = ref<string>();
@@ -203,7 +205,7 @@ function insertColumn(offset: number) {
   }
 }
 
-useContextMenuTrigger(scroller, openMenu);
+useContextMenuTrigger(scroller, openMenu, () => contextMenu.value?.isOpen ?? false);
 defineExpose({ focusCell });
 useEventListener(scroller, "scroll", () => completion.close(), { passive: true });
 </script>
@@ -211,7 +213,7 @@ useEventListener(scroller, "scroll", () => completion.close(), { passive: true }
 <template>
   <div ref="root" class="table-grid">
     <div ref="scroller" class="table-grid__scroller" @keydown="handleKeydown" @input="handleInput" @focusout="handleFocusout" @paste="handlePaste">
-      <table class="table-grid__table">
+      <table ref="table" class="table-grid__table" :style="{ '--table-grid-height': `${tableHeight}px` }">
         <thead>
           <tr>
             <th
@@ -308,8 +310,8 @@ useEventListener(scroller, "scroll", () => completion.close(), { passive: true }
 
 <style lang="scss" scoped>
 // The grid of a table: a header row with the columns (a press edits a column, the handles move it), one row per table
-// row with its handle at the end (rows are removed from the context menu). The grid scrolls on its own, in both
-// directions; the header row, the first column (the key column) and the row handles stay in view. The completion list
+// row with its handle at the end (rows are removed from the context menu). The grid is as high as the table and
+// scrolls sideways on its own; the first column (the key column) and the row handles stay in view. The completion list
 // lives outside the scrolling part, so it is never clipped.
 .table-grid {
   @include flex(column);
@@ -317,15 +319,12 @@ useEventListener(scroller, "scroll", () => completion.close(), { passive: true }
   min-width: 0;
 }
 
-// As high and as wide as the table, or as the grid's own size allows when its parent makes it smaller – so its frame
-// always ends at the table.
+// As wide as the table, or as the grid when the table is wider – so its frame always ends at the table.
 .table-grid__scroller {
-  flex: 0 1 auto;
   align-self: flex-start;
-  min-height: 0;
   max-width: 100%;
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
@@ -333,6 +332,8 @@ useEventListener(scroller, "scroll", () => completion.close(), { passive: true }
 // The grid draws its lines: every cell the line below and after it, except where the frame of the scroller already
 // draws one (the last row, the end column). The end column draws the line before it instead of the last column, so a
 // line stays between it and the cells scrolling below it.
+// The sticky cells (first column, end column) need no z-index: being positioned already paints them above the cells
+// scrolling below them, and a dragged row or column (lifted by the reorder styles) passes over them.
 .table-grid__table {
   border-collapse: separate;
   border-spacing: 0;
@@ -341,7 +342,8 @@ useEventListener(scroller, "scroll", () => completion.close(), { passive: true }
     border-block-end: 1px solid var(--color-border);
     border-inline-end: 1px solid var(--color-border);
 
-    &:nth-last-child(2) {
+    &:nth-last-child(2),
+    &:last-child {
       border-inline-end: none;
     }
   }
@@ -349,26 +351,73 @@ useEventListener(scroller, "scroll", () => completion.close(), { passive: true }
   > tbody > tr:last-child > * {
     border-block-end: none;
   }
+
+  // While a row or column is dragged, the lines the cells do not draw themselves are added as inset shadows, which
+  // take no space: around the dragged one while it moves between places, the line before the one after the gap
+  // (`data-reorder-gap="start"`) and the outer line of the last one when it leaves the end (`end`). A dragged one that
+  // exactly fills its place (`data-reorder-in-place`) needs no extra line, and the one lying at the end against the
+  // frame (`data-reorder-last`) drops its own line after it, keeping its size.
+  > * > tr > * {
+    box-shadow:
+      var(--table-grid-row-start, 0 0 transparent), var(--table-grid-row-end, 0 0 transparent), var(--table-grid-column-start, 0 0 transparent),
+      var(--table-grid-column-end, 0 0 transparent);
+  }
+
+  > tbody > tr {
+    &[data-reorder="dragging"]:not([data-reorder-in-place]),
+    &[data-reorder-gap="start"] {
+      --table-grid-row-start: inset 0 1px var(--color-border);
+    }
+
+    &:last-child:is([data-reorder="dragging"], [data-reorder-gap="end"]):not([data-reorder-last]) {
+      --table-grid-row-end: inset 0 -1px var(--color-border);
+    }
+
+    &[data-reorder-last] > * {
+      border-block-end-color: transparent;
+    }
+  }
+
+  > * > tr > [data-reorder] {
+    &[data-reorder="dragging"]:not([data-reorder-in-place]),
+    &[data-reorder-gap="start"] {
+      --table-grid-column-start: inset 1px 0 var(--color-border);
+    }
+
+    &:nth-last-child(2):is([data-reorder="dragging"], [data-reorder-gap="end"]):not([data-reorder-last]) {
+      --table-grid-column-end: inset -1px 0 var(--color-border);
+    }
+
+    &[data-reorder-last] {
+      border-inline-end-color: transparent;
+    }
+  }
+
+  // A dragged column is lifted with one shadow around the whole column (a shadow per cell would show between them):
+  // the dragged header carries a box as high as the table (`--table-grid-height`), behind the cells of the column.
+  > thead > tr > [data-reorder="dragging"]::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: var(--table-grid-height);
+    box-shadow: var(--shadow-lg);
+    pointer-events: none;
+  }
 }
 
 thead > tr > * {
-  position: sticky;
-  top: 0;
-  z-index: 2;
   background: var(--color-background);
 }
 
 .table-grid__end {
   position: sticky;
   right: 0;
-  z-index: 1;
   padding: 0 var(--space-2xs);
   border-inline-start: 1px solid var(--color-border);
-  border-inline-end: none;
-  background: var(--color-surface);
+  background: var(--reorder-fill, var(--color-surface));
 
   thead & {
-    z-index: 3;
     background: var(--color-background);
   }
 }
@@ -381,8 +430,12 @@ thead > tr > * {
   white-space: nowrap;
 
   &--first {
+    position: sticky;
     left: 0;
-    z-index: 3;
+
+    &[data-reorder] {
+      position: relative;
+    }
   }
 
   &--invalid {
@@ -390,10 +443,15 @@ thead > tr > * {
   }
 }
 
+// The first column stays in view while the grid scrolls sideways – except while a column is dragged: then it moves like
+// every other column, in its real place (the drag measures it there), and after the drop the new first column sticks.
 .table-grid__first {
   position: sticky;
   left: 0;
-  z-index: 1;
+
+  &[data-reorder] {
+    position: relative;
+  }
 }
 
 .table-grid__heading {

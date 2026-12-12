@@ -8,6 +8,7 @@ import SearchField from "@/components/ui/SearchField.vue";
 import type { ChoiceOption } from "@/components/ui/types";
 import { useDialogLightDismiss } from "@/composables/use-dialog-light-dismiss";
 import { useDialogResize } from "@/composables/use-dialog-resize";
+import { focusOpensKeyboard } from "@/composables/use-tap";
 import { MIN_DIALOG_HEIGHT } from "@/stores/settings-store";
 import IconX from "~icons/lucide/x";
 
@@ -18,10 +19,10 @@ const props = withDefaults(
     searchLabel?: string;
     tabs?: readonly ChoiceOption<Tab>[];
     tabsLabel?: string;
-    fill?: boolean;
+    resizable?: boolean;
     heightKey?: string;
   }>(),
-  { size: "md", searchLabel: undefined, tabs: undefined, tabsLabel: undefined, fill: false, heightKey: undefined },
+  { size: "md", searchLabel: undefined, tabs: undefined, tabsLabel: undefined, resizable: false, heightKey: undefined },
 );
 
 defineSlots<{
@@ -39,18 +40,21 @@ const titleId = useId();
 const dialog = useTemplateRef("dialog");
 const resizeHandle = useTemplateRef("resizeHandle");
 
-const resizable = computed(() => props.fill || search.value !== undefined || props.tabs !== undefined);
+const isResizable = computed(() => props.resizable || search.value !== undefined || props.tabs !== undefined);
 const { height } = useDialogResize(dialog, resizeHandle, () => props.heightKey);
 const sizeStyle = computed(() =>
-  resizable.value
+  isResizable.value
     ? { "--dialog-min-height": `${MIN_DIALOG_HEIGHT}px`, "--dialog-height": height.value === undefined ? undefined : `${height.value}px` }
     : undefined,
 );
 
 async function focusInitialControl(element: HTMLDialogElement) {
   element.focus();
+  if (focusOpensKeyboard()) {
+    return;
+  }
   await nextTick();
-  const control = element.querySelector<HTMLElement>("[autofocus]");
+  const control = element.querySelector<HTMLElement>("[data-autofocus]");
   control?.focus();
   if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) {
     control.select();
@@ -89,7 +93,7 @@ onMounted(() => syncOpenState(open.value));
   <dialog
     ref="dialog"
     class="app-dialog"
-    :class="[`app-dialog--${size}`, { 'app-dialog--resizable': resizable }]"
+    :class="[`app-dialog--${size}`, { 'app-dialog--resizable': isResizable }]"
     :style="sizeStyle"
     closedby="any"
     tabindex="-1"
@@ -97,7 +101,7 @@ onMounted(() => syncOpenState(open.value));
     @close="handleClose"
   >
     <span
-      v-if="resizable"
+      v-if="isResizable"
       ref="resizeHandle"
       class="app-dialog__resize-handle"
       role="separator"
@@ -122,7 +126,7 @@ onMounted(() => syncOpenState(open.value));
       </form>
     </header>
 
-    <div class="app-dialog__body" :class="{ 'app-dialog__body--fill': fill }">
+    <div class="app-dialog__body">
       <div class="app-dialog__content" :class="{ 'app-dialog__content--tabbed': tabs !== undefined }">
         <div v-if="tabs !== undefined && $slots.aboveTabs" class="app-dialog__above-tabs">
           <slot name="aboveTabs" />
@@ -152,8 +156,9 @@ onMounted(() => syncOpenState(open.value));
 // and sits at its bottom, so at most it reaches up to the header. From `sm` on: a centered dialog that fades and
 // scales in.
 // The dialog itself never scrolls (the UA makes modal dialogs scrollable); only its body does. The dialog itself gets
-// the initial focus, so opening it does not highlight the close button – unless a control is marked with `autofocus`
-// (`TextField` has the prop): that one is focused, with its text selected.
+// the initial focus, so opening it does not highlight the close button – unless a control is marked with
+// `data-autofocus` (the `autofocus` prop of `TextField`): that one is focused, with its text selected. Not on touch
+// screens, where focusing a field would open the keyboard before the user asked for it.
 .app-dialog {
   --dialog-width: 32rem;
   --dialog-max-height: 100%;
@@ -221,11 +226,12 @@ onMounted(() => syncOpenState(open.value));
     --dialog-width: 48rem;
   }
 
-  // A dialog whose content changes while it is open – filtered by its search or switched by its tabs – keeps one height,
-  // so it does not jump in size. Its height can be changed with the handle at its top edge (`useDialogResize`); every
-  // resizable dialog shares that height (`dialogHeight` of the settings store), unless it passes a `height-key` of its
-  // own. Without a stored height it fills the available height on phones and is a bit lower on larger screens. `--dialog-growth` says how a resize moves the
-  // edges: the bottom sheet only moves its top (1), the centered dialog grows at both edges (2).
+  // A dialog whose content changes while it is open – filtered by its search or switched by its tabs, or passing
+  // `resizable` – keeps one height, so it does not jump in size. Its height can be changed with the handle at its top
+  // edge (`useDialogResize`); every resizable dialog shares that height (`dialogHeight` of the settings store), unless
+  // it passes a `height-key` of its own. Without a stored height it fills the available height on phones and is a bit
+  // lower on larger screens. `--dialog-growth` says how a resize moves the edges: the bottom sheet only moves its top
+  // (1), the centered dialog grows at both edges (2).
   &--resizable {
     --dialog-default-height: var(--dialog-max-height);
     --dialog-growth: 1;
@@ -344,20 +350,6 @@ onMounted(() => syncOpenState(open.value));
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-
-  // With `fill` (a resizable dialog whose content scrolls its own parts, like the grid of Edit table) the content is
-  // exactly as high as the body: a flex column whose items can grow into the dialog's height or shrink below their
-  // content. The body still scrolls when the dialog is too low for the parts that cannot shrink.
-  &--fill {
-    display: flex;
-    flex-direction: column;
-
-    > .app-dialog__content {
-      @include flex(column);
-      flex: 1 1 auto;
-      min-height: 0;
-    }
-  }
 }
 
 // With `tabs` the tab bar comes first, right at the top edge of the body where it sticks, so it never moves while the

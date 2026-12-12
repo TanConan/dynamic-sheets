@@ -1,25 +1,25 @@
 import { useEventListener } from "@vueuse/core";
 import { onBeforeUnmount, type Ref } from "vue";
 
+import { gapNeighbors, lastAfterMove, reorderTarget, targetStart, type ReorderSlot } from "@/composables/reorder-target";
+
 export const REORDER_ITEM = "data-reorder-item";
 export const REORDER_FOLLOWS = "data-reorder-follows";
 const REORDER_STATE = "data-reorder";
+const REORDER_GAP = "data-reorder-gap";
+const REORDER_IN_PLACE = "data-reorder-in-place";
+const REORDER_LAST = "data-reorder-last";
 const AUTO_SCROLL_EDGE = 48;
 const AUTO_SCROLL_SPEED = 12;
 
 export type ReorderAxis = "x" | "y";
-
-interface Slot {
-  top: number;
-  height: number;
-}
 
 interface Drag {
   pointerId: number;
   item: HTMLElement;
   items: HTMLElement[];
   followers: HTMLElement[][];
-  slots: Slot[];
+  slots: ReorderSlot[];
   from: number;
   to: number;
   step: number;
@@ -98,20 +98,6 @@ function siblingItems(item: HTMLElement) {
   );
 }
 
-function center(slot: Slot) {
-  return slot.top + slot.height / 2;
-}
-
-function targetIndex(slots: readonly Slot[], from: number, draggedCenter: number) {
-  let to = from;
-  slots.forEach((slot, index) => {
-    if ((index < from && draggedCenter < center(slot) && index < to) || (index > from && draggedCenter > center(slot))) {
-      to = index;
-    }
-  });
-  return to;
-}
-
 export function useReorderDrag(handle: Readonly<Ref<HTMLElement | null>>, onDrop: (to: number) => void, axisOf: () => ReorderAxis = () => "y") {
   let drag: Drag | undefined;
 
@@ -140,15 +126,33 @@ export function useReorderDrag(handle: Readonly<Ref<HTMLElement | null>>, onDrop
     return Math.min(Math.max(moved, first.top - slot.top), last.top + last.height - slot.top - slot.height);
   }
 
+  function mark(elements: readonly HTMLElement[], name: string, value: string | boolean) {
+    elements.forEach((element) => {
+      if (value === false) {
+        element.removeAttribute(name);
+      } else {
+        element.setAttribute(name, value === true ? "" : value);
+      }
+    });
+  }
+
+  function elementsOf(current: Drag, index: number) {
+    const item = current.items[index];
+    return item === undefined ? [] : [item, ...(current.followers[index] ?? [])];
+  }
+
   function update(current: Drag) {
-    const slot = current.slots[current.from];
-    if (slot === undefined) {
-      return;
-    }
     const { translate } = axis();
     const moved = offset(current);
     place(current, current.from, translate(moved));
-    current.to = targetIndex(current.slots, current.from, center(slot) + moved);
+    current.to = reorderTarget(current.slots, current.from, moved);
+    const start = (current.slots[current.from]?.top ?? 0) + moved;
+    const inPlace = Math.abs(start - targetStart(current.slots, current.from, current.to)) < 0.5;
+    const gap = inPlace ? { before: undefined, after: undefined } : gapNeighbors(current.items.length, current.from, current.to);
+    const last = lastAfterMove(current.items.length, current.from, current.to);
+    const dragged = elementsOf(current, current.from);
+    mark(dragged, REORDER_IN_PLACE, inPlace);
+    mark(dragged, REORDER_LAST, inPlace && last === current.from);
     current.items.forEach((item, index) => {
       if (item === current.item) {
         return;
@@ -156,6 +160,9 @@ export function useReorderDrag(handle: Readonly<Ref<HTMLElement | null>>, onDrop
       const shiftsUp = index > current.from && index <= current.to;
       const shiftsDown = index < current.from && index >= current.to;
       place(current, index, shiftsUp ? translate(-current.step) : shiftsDown ? translate(current.step) : "");
+      const elements = elementsOf(current, index);
+      mark(elements, REORDER_GAP, index === gap.before ? "end" : index === gap.after ? "start" : false);
+      mark(elements, REORDER_LAST, index === last);
     });
   }
 
@@ -182,10 +189,20 @@ export function useReorderDrag(handle: Readonly<Ref<HTMLElement | null>>, onDrop
     }
     const metrics = axis();
     const items = siblingItems(item);
-    const rects = items.map((candidate) => candidate.getBoundingClientRect());
-    const scroller = scrollParent(item, metrics);
-    const slots = rects.map((rect) => ({ top: metrics.start(rect) + metrics.scroll(scroller), height: metrics.size(rect) }));
     const from = items.indexOf(item);
+    if (items.length < 2) {
+      return;
+    }
+    const scroller = scrollParent(item, metrics);
+    const followers = items.map((candidate) => followersOf(candidate, scroller));
+    items.forEach((candidate, index) => {
+      const state = candidate === item ? "dragging" : "shifting";
+      [candidate, ...(followers[index] ?? [])].forEach((element) => element.setAttribute(REORDER_STATE, state));
+    });
+    const slots = items.map((candidate) => {
+      const rect = candidate.getBoundingClientRect();
+      return { top: metrics.start(rect) + metrics.scroll(scroller), height: metrics.size(rect) };
+    });
     const next = slots[from + 1] ?? slots[from - 1];
     const own = slots[from];
     if (own === undefined || next === undefined) {
@@ -198,7 +215,7 @@ export function useReorderDrag(handle: Readonly<Ref<HTMLElement | null>>, onDrop
       pointerId: event.pointerId,
       item,
       items,
-      followers: items.map((candidate) => followersOf(candidate, scroller)),
+      followers,
       slots,
       from,
       to: from,
@@ -209,10 +226,6 @@ export function useReorderDrag(handle: Readonly<Ref<HTMLElement | null>>, onDrop
       pointerY: pointer,
       frame: 0,
     };
-    items.forEach((candidate, index) => {
-      const state = candidate === item ? "dragging" : "shifting";
-      [candidate, ...(drag?.followers[index] ?? [])].forEach((element) => element.setAttribute(REORDER_STATE, state));
-    });
     drag.frame = requestAnimationFrame(autoScroll);
   }
 
@@ -232,6 +245,9 @@ export function useReorderDrag(handle: Readonly<Ref<HTMLElement | null>>, onDrop
     cancelAnimationFrame(current.frame);
     [...current.items, ...current.followers.flat()].forEach((element) => {
       element.removeAttribute(REORDER_STATE);
+      element.removeAttribute(REORDER_GAP);
+      element.removeAttribute(REORDER_IN_PLACE);
+      element.removeAttribute(REORDER_LAST);
       element.style.translate = "";
     });
     if (dropped && current.to !== current.from) {

@@ -52,7 +52,7 @@ defineExpose({ control: input });
           :aria-describedby="describedBy(control['aria-describedby'])"
           :placeholder="placeholder"
           :spellcheck="!code"
-          :autofocus="autofocus"
+          :data-autofocus="autofocus || undefined"
           @change="emit('commit')"
         />
         <input
@@ -68,7 +68,7 @@ defineExpose({ control: input });
           :placeholder="placeholder"
           :spellcheck="!code"
           :autocomplete="code ? 'off' : undefined"
-          :autofocus="autofocus"
+          :data-autofocus="autofocus || undefined"
           @change="emit('commit')"
         />
       </span>

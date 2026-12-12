@@ -51,16 +51,19 @@ a {
 }
 
 // Lists reordered with `ReorderHandle` mark their items with `data-reorder-item`. While a handle drags its item, the item
-// is lifted above its siblings (`data-reorder="dragging"`) and the siblings slide aside to show the gap
+// is lifted above its siblings and lights up (`data-reorder="dragging"`), and the siblings slide aside to show the gap
 // (`data-reorder="shifting"`); both follow the pointer with an inline `translate`. An item with a value
 // (`data-reorder-item="id"`) takes the elements marked `data-reorder-follows="id"` along – the cells of a table column
-// below its header.
+// below its header. The fill of the dragged item is `--reorder-fill`, so parts that paint their own background (the
+// cells of a dragged table row) can take it too.
 [data-reorder-item],
 [data-reorder-follows] {
   &[data-reorder="dragging"] {
+    --reorder-fill: var(--color-surface-hover);
+
     position: relative;
     z-index: 1;
-    background: var(--color-surface);
+    background: var(--reorder-fill);
   }
 
   &[data-reorder="shifting"] {

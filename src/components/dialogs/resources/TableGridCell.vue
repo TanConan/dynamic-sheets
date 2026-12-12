@@ -85,13 +85,15 @@ function toggle() {
 // One cell of the table grid (the grid draws the lines between its cells): a plain text field (numbers, text, keys of
 // resources with a preview of the resource) or a checkbox for Yes/No – indeterminate while the cell is empty. An empty
 // cell shows a muted dash. A value that does not fit the column's type (or names an unknown resource) is marked; its
-// message is the tooltip.
+// message is the tooltip. A cell of a dragged row or column lights up with it (`--reorder-fill`).
 .table-grid-cell {
+  --table-grid-cell-fill: var(--reorder-fill, var(--color-surface));
+
   padding: 0;
-  background: var(--color-surface);
+  background: var(--table-grid-cell-fill);
 
   &--invalid {
-    background: color-mix(in srgb, var(--color-danger) 10%, var(--color-surface));
+    background: color-mix(in srgb, var(--color-danger) 10%, var(--table-grid-cell-fill));
   }
 }
 
@@ -116,6 +118,14 @@ function toggle() {
 
   &::placeholder {
     color: var(--color-text-muted);
+  }
+
+  // A long press on a cell that is not being edited opens the grid's context menu; without this, iOS would start its
+  // own text selection instead and cancel the press.
+  &:not(:focus) {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
   }
 
   &:focus-visible {

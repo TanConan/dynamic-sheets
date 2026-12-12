@@ -118,12 +118,16 @@ export function cellProblemOf(text: CellText, type: ColumnType, isKnown: IsKnown
   return parsed.ok ? undefined : parsed.problem;
 }
 
+function blocksSave(text: CellText, type: ColumnType) {
+  return cellProblemOf(text, type, () => true) !== undefined;
+}
+
 export function convertedCellText(text: CellText, type: ColumnType): CellText {
   return text === "" && type !== "text" ? null : text;
 }
 
-export function misfitCount(draft: TableDraft, column: DraftColumn, type: ColumnType, isKnown: IsKnownResource) {
-  return draft.rows.filter((row) => cellProblemOf(convertedCellText(cellTextOf(row, column), type), type, isKnown) !== undefined).length;
+export function misfitCount(draft: TableDraft, column: DraftColumn, type: ColumnType) {
+  return draft.rows.filter((row) => blocksSave(convertedCellText(cellTextOf(row, column), type), type)).length;
 }
 
 export function changeColumnType(draft: TableDraft, column: DraftColumn, type: ColumnType) {
@@ -137,10 +141,10 @@ export function columnKeyProblem(draft: TableDraft, column: DraftColumn, key: st
   return keyProblem(key, undefined, (taken) => draft.columns.some((candidate) => candidate !== column && candidate.key === taken));
 }
 
-export function hasProblems(draft: TableDraft, isKnown: IsKnownResource) {
+export function hasProblems(draft: TableDraft) {
   return (
     draft.columns.some((column) => columnKeyProblem(draft, column, column.key) !== undefined) ||
-    draft.rows.some((row) => draft.columns.some((column) => cellProblemOf(cellTextOf(row, column), column.type, isKnown) !== undefined))
+    draft.rows.some((row) => draft.columns.some((column) => blocksSave(cellTextOf(row, column), column.type)))
   );
 }
 

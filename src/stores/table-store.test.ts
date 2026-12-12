@@ -114,8 +114,8 @@ describe("table store", () => {
     expect(sheet.tables[0]?.columns.map((column) => column.key)).toEqual(["name", "icon"]);
   });
 
-  it("blocks save while a cell does not fit its column or names an unknown resource", () => {
-    const { sheet, tables } = setup();
+  it("blocks save while a cell does not fit its column, but saves cells that name a missing resource", () => {
+    const { sheet, tables, script } = setup();
     sheet.addTables([weapons]);
     tables.edit("weapons");
     expect(tables.canSave).toBe(true);
@@ -124,13 +124,15 @@ describe("table store", () => {
     if (row === undefined || icon === undefined) {
       throw new Error("Missing cell");
     }
-    tables.setCell(row.id, icon.id, "nothere");
-    expect(tables.problemOf(row, icon)).toBe("unknownResource");
-    expect(tables.canSave).toBe(false);
     tables.setCell(row.id, icon.id, "2nd");
     expect(tables.problemOf(row, icon)).toBe("invalidKey");
-    tables.clearCell(row.id, icon.id);
+    expect(tables.canSave).toBe(false);
+    tables.setCell(row.id, icon.id, "nothere");
+    expect(tables.problemOf(row, icon)).toBe("unknownResource");
     expect(tables.canSave).toBe(true);
+    tables.save();
+    expect(sheet.tables[0]?.rows[0]?.[2]).toBe("nothere");
+    expect(script.unknownResources.icon.map((entry) => entry.key)).toEqual(["nothere"]);
   });
 
   it("counts cells as uses of the resources they name and renames them with the resource", () => {

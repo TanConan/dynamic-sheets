@@ -37,8 +37,6 @@ const weapons: SheetTable = {
   ],
 };
 
-const known = () => true;
-
 function texts(draft: TableDraft) {
   return draft.rows.map((row) => draft.columns.map((column) => row.cells[column.id] ?? null));
 }
@@ -61,7 +59,7 @@ describe("table drafts", () => {
     expect(committedCellText(null, "number")).toBeNull();
   });
 
-  it("marks cells that do not fit their column and blocks duplicate column keys", () => {
+  it("marks cells that do not fit their column or name a missing resource, and blocks duplicate column keys", () => {
     const isKnown = (_type: string, key: string) => key !== "nothere";
     expect(cellProblemOf("1,5", "number", isKnown)).toBe("notANumber");
     expect(cellProblemOf("maybe", "boolean", isKnown)).toBe("notABoolean");
@@ -70,13 +68,26 @@ describe("table drafts", () => {
     expect(cellProblemOf(null, "number", isKnown)).toBeUndefined();
 
     const draft = draftOf(weapons, ids());
-    expect(hasProblems(draft, known)).toBe(false);
+    expect(hasProblems(draft)).toBe(false);
     const [first, second] = draft.columns;
     if (first === undefined || second === undefined) {
       throw new Error("Missing columns");
     }
     second.key = first.key;
-    expect(hasProblems(draft, known)).toBe(true);
+    expect(hasProblems(draft)).toBe(true);
+  });
+
+  it("saves cells that name a missing resource, but not cells the column cannot hold", () => {
+    const draft = draftOf(weapons, ids());
+    const icon = insertColumn(draft, 0, ids(), "icon");
+    const row = draft.rows[0];
+    if (row === undefined) {
+      throw new Error("Missing row");
+    }
+    row.cells[icon.id] = "nothere";
+    expect(hasProblems(draft)).toBe(false);
+    row.cells[icon.id] = "2nd";
+    expect(hasProblems(draft)).toBe(true);
   });
 
   it("names renamed and removed columns, and the old first column when it no longer comes first", () => {
@@ -113,7 +124,7 @@ describe("table drafts", () => {
     if (row !== undefined) {
       row.cells[name.id] = "";
     }
-    expect(misfitCount(draft, name, "number", known)).toBe(1);
+    expect(misfitCount(draft, name, "number")).toBe(1);
     changeColumnType(draft, name, "number");
     expect(texts(draft).map((cells) => cells[0])).toEqual(["Sword", null]);
   });

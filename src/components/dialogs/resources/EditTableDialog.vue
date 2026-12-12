@@ -14,6 +14,7 @@ import TextField from "@/components/ui/TextField.vue";
 import type { ChoiceOption } from "@/components/ui/types";
 import { useHighlight } from "@/composables/use-highlight";
 import { useOpenModel } from "@/composables/use-open-model";
+import { focusOpensKeyboard } from "@/composables/use-tap";
 import type { TableMatching } from "@/script";
 import { useTableStore } from "@/stores/table-store";
 import IconEqual from "~icons/lucide/equal";
@@ -66,6 +67,9 @@ const removedColumnCount = computed(() => tables.removedColumnUses.length);
 
 async function addRow() {
   tables.addRow();
+  if (focusOpensKeyboard()) {
+    return;
+  }
   await nextTick();
   grid.value?.focusCell(tables.draft.rows.length - 1, 0);
 }
@@ -74,7 +78,13 @@ useHighlight(content, () => tables.highlight);
 </script>
 
 <template>
-  <AppDialog v-model:open="open" :title="tables.isAdding ? t('editTableDialog.addTitle') : t('editTableDialog.title')" size="lg" fill height-key="edit-table">
+  <AppDialog
+    v-model:open="open"
+    :title="tables.isAdding ? t('editTableDialog.addTitle') : t('editTableDialog.title')"
+    size="lg"
+    resizable
+    height-key="edit-table"
+  >
     <div ref="content" class="edit-table">
       <form :id="formId" class="edit-table__settings" @submit.prevent="tables.save">
         <TextField v-model="key" autofocus class="edit-table__key" :label="t('editTableDialog.key')" :error="keyError" code />
@@ -127,22 +137,10 @@ useHighlight(content, () => tables.highlight);
 </template>
 
 <style lang="scss" scoped>
-// The key and matching of a table, its grid with Add row and Import CSV below.
-// The grid takes the height the dialog has to spare and scrolls itself when the table is taller; the other parts keep
-// their height.
+// The key and matching of a table, its grid with Add row and Import CSV below. The grid is always as high as the
+// table and only scrolls sideways; the dialog scrolls when the table is taller.
 .edit-table {
   @include flex(column, flex-start, stretch, var(--space-md));
-  flex: 1 1 auto;
-  min-height: 0;
-
-  > * {
-    flex-shrink: 0;
-  }
-}
-
-.edit-table__grid {
-  flex: 0 1 auto;
-  min-height: 8rem;
 }
 
 .edit-table__settings {
