@@ -2,6 +2,7 @@ import { createElement, createOption, isLabelable, type ElementOfType, type Elem
 import type { FontWeight, TextAlign } from "@/script/style";
 import type { EmbeddedFiles } from "@/model/files";
 import { createPage, createSheet, type Sheet, type SheetValue } from "@/model/sheet";
+import { createGroup } from "@/model/sheet-groups";
 
 const MARGIN = 2;
 const CONTENT_WIDTH = 38;
@@ -983,6 +984,66 @@ function addErrorPage(sheet: Sheet) {
   );
 }
 
+function addVisibilityPage(sheet: Sheet) {
+  const page = addPage(sheet, "Visibility & groups");
+  const spells = createGroup("vis_spells", 'vis_tab == "spells"');
+  const broken = createGroup("vis_broken", "vis_tab ==");
+  sheet.resources.groups.push(spells, broken, createGroup("vis_empty"));
+  const anonymous = crypto.randomUUID();
+
+  page.heading("Visibility & groups");
+  page.note(
+    "Elements and named groups have a Visible when condition. Hidden elements keep their values; design mode hides them too unless Show hidden elements is on. The Groups tab also lists vis_empty, a named group without elements.",
+    3,
+  );
+
+  page.row(
+    show(
+      "A segment choice switches the tabs below",
+      "choice",
+      {
+        w: 18,
+        h: 2,
+        name: "vis_tab",
+        display: "segment",
+        options: [createOption("attacks", "Attacks"), createOption("spells", "Spells"), createOption("notes", "Notes")],
+      },
+      { value: "spells" },
+    ),
+  );
+  page.row(
+    group("Three tabs on one area: a text and a textarea with a condition each, and the named group vis_spells", 38, 4, (canvas, x, y) => {
+      const attacks = canvas.add("text", x, y, { w: 38, h: 4, content: "Longsword +5, 1d8 + 3 slashing", visibleWhen: 'vis_tab == "attacks"' });
+      canvas.add("text", x, y, { w: 30, h: 4, z: 1, content: "Fire Bolt, Mage Hand, Shield", group: spells.id });
+      canvas.add("checkbox", x + 31, y, { w: 1, h: 1, z: 1, name: "vis_concentrating", group: spells.id });
+      canvas.add("text", x + 33, y, { w: 5, h: 1, z: 1, content: "Focus", style: style(8), group: spells.id });
+      canvas.add("textarea", x, y, { w: 38, h: 4, z: 2, style: style(10), visibleWhen: 'vis_tab == "notes"' }, "Notes about the adventure.");
+      return attacks;
+    }),
+  );
+  page.row(
+    show("Shows the text on its right", "checkbox", { w: 1, h: 1, name: "vis_extra" }, { width: 11, value: true }),
+    show("Visible when vis_extra", "text", { w: 11, h: 2, content: "Extra details", visibleWhen: "vis_extra" }),
+    show("This label stays: its number is hidden (visible when false)", "number", { w: 11, h: 2, name: "vis_secret", visibleWhen: "false" }),
+  );
+  page.row(
+    group("An anonymous group: selected and moved as one in design mode", 18, 2, (canvas, x, y) => {
+      const label = canvas.add("text", x, y, { w: 10, h: 2, content: "Gold", group: anonymous });
+      canvas.add("number", x + 11, y, { w: 7, h: 2, name: "vis_gold", group: anonymous });
+      return label;
+    }),
+  );
+  page.subheading("Errors");
+  page.row(
+    show("Condition without a boolean result: stays visible", "text", { w: 18, h: 2, content: "Visible when 1 + 1", visibleWhen: "1 + 1" }),
+    group("Group vis_broken with a broken condition: its badge sits at the group", 18, 2, (canvas, x, y) => {
+      const first = canvas.add("text", x, y, { w: 8, h: 2, content: "Still", group: broken.id });
+      canvas.add("text", x + 10, y, { w: 8, h: 2, content: "visible", group: broken.id });
+      return first;
+    }),
+  );
+}
+
 function addLayoutPage(sheet: Sheet) {
   const page = addPage(sheet, "Layout", false);
   page.heading("Layout");
@@ -1017,6 +1078,7 @@ export function createShowcaseSheet(): Sheet {
   addInlineImagePage(sheet);
   addTablePage(sheet);
   addErrorPage(sheet);
+  addVisibilityPage(sheet);
   addLayoutPage(sheet);
 
   return sheet;

@@ -58,4 +58,13 @@ describe("showcase sheet", () => {
       ).toBe(true);
     }
   });
+
+  it("shows conditions, named and anonymous groups and an empty group", () => {
+    const named = new Set(sheet.resources.groups.map((group) => group.id));
+    const groupIds = new Set(elements.flatMap((element) => (element.group === null ? [] : [element.group])));
+    expect(elements.some((element) => element.visibleWhen !== "")).toBe(true);
+    expect(sheet.resources.groups.some((group) => group.visibleWhen !== "" && groupIds.has(group.id))).toBe(true);
+    expect([...groupIds].some((groupId) => !named.has(groupId))).toBe(true);
+    expect(sheet.resources.groups.some((group) => !groupIds.has(group.id))).toBe(true);
+  });
 });

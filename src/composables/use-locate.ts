@@ -6,6 +6,8 @@ import type { ElementField } from "@/model/elements";
 import { useDesignStore } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
 import { useEditorStore, type EditorMode } from "@/stores/editor-store";
+import { useGroupStore } from "@/stores/group-store";
+import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
 export interface LocateTarget {
@@ -19,6 +21,15 @@ export function useLocate() {
   const dialogs = useDialogStore();
   const editor = useEditorStore();
   const design = useDesignStore();
+  const script = useScriptStore();
+  const groups = useGroupStore();
+
+  function showInDesign(elementIds: readonly string[]) {
+    editor.setMode("design");
+    if (elementIds.some((elementId) => script.isHidden(elementId))) {
+      design.setShowHidden(true);
+    }
+  }
 
   async function locate({ elementId, field, caret }: LocateTarget) {
     const element = sheetStore.findElement(elementId);
@@ -26,17 +37,20 @@ export function useLocate() {
       return;
     }
     dialogs.close();
-    if (element.type === "textarea" && field === "content") {
+    const editsValue = element.type === "textarea" && field === "content";
+    if (editsValue && !script.isHidden(elementId)) {
       editor.setMode("fill");
       editor.startEditing(element, caret);
     } else {
-      editor.setMode("design");
+      showInDesign([elementId]);
       await nextTick();
       design.select(elementId);
-      dialogs.open({ kind: "element", elementId, focus: { field, caret } });
+      if (!editsValue && field !== "group") {
+        dialogs.open({ kind: "element", elementId, focus: { field, caret } });
+      }
     }
     await nextTick();
-    if (editor.mode === "fill") {
+    if (editor.mode === "fill" || dialogs.current === null) {
       highlightIn(document, [elementId]);
     } else {
       findElementNode(elementId)?.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
@@ -49,9 +63,13 @@ export function useLocate() {
       return;
     }
     dialogs.close();
-    editor.setMode(mode);
+    if (mode === "design" || shown.some((elementId) => script.isHidden(elementId))) {
+      showInDesign(shown);
+    } else {
+      editor.setMode(mode);
+    }
     await nextTick();
-    if (mode === "design") {
+    if (editor.mode === "design") {
       design.setSelection(shown);
     }
     await nextTick();
@@ -64,5 +82,10 @@ export function useLocate() {
     highlightIn(document, ["sheetName"]);
   }
 
-  return { locate, showElements, showSheetName };
+  function locateGroup(groupKey: string) {
+    dialogs.open({ kind: "resources", tab: "groups", highlight: [groupKey] });
+    groups.edit(groupKey, "resources");
+  }
+
+  return { locate, locateGroup, showElements, showSheetName };
 }

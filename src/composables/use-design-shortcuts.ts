@@ -131,6 +131,13 @@ export function useDesignShortcuts() {
     } else if (command && event.key.toLowerCase() === "x") {
       event.preventDefault();
       void clipboard.cutSelection();
+    } else if (command && event.key.toLowerCase() === "g") {
+      event.preventDefault();
+      if (event.shiftKey) {
+        design.ungroupSelection();
+      } else {
+        design.groupSelection();
+      }
     } else if (event.key === "Enter" && design.singleSelection !== undefined) {
       event.preventDefault();
       dialogs.open({ kind: "element", elementId: design.singleSelection.id });

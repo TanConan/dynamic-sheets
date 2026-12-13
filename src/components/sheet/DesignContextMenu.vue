@@ -6,23 +6,30 @@ import ElementTypeMenuGroups from "@/components/sheet/ElementTypeMenuGroups.vue"
 import MenuItem from "@/components/ui/MenuItem.vue";
 import MenuSeparator from "@/components/ui/MenuSeparator.vue";
 import MenuSubmenu from "@/components/ui/MenuSubmenu.vue";
-import { commandKey, isApplePlatform } from "@/components/ui/shortcut-keys";
+import { commandKey, isApplePlatform, shiftKey } from "@/components/ui/shortcut-keys";
 import { useAddElement } from "@/composables/use-add-element";
 import { useElementClipboard } from "@/composables/use-element-clipboard";
 import { isNamedElement, type ElementType } from "@/model/elements";
 import { useDesignStore, type PageCell } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
+import { useGroupStore } from "@/stores/group-store";
+import { useSheetStore } from "@/stores/sheet-store";
 import IconBringToFront from "~icons/lucide/bring-to-front";
 import IconClipboardPaste from "~icons/lucide/clipboard-paste";
 import IconCopy from "~icons/lucide/copy";
 import IconCopyPlus from "~icons/lucide/copy-plus";
 import IconFileCog from "~icons/lucide/file-cog";
+import IconFolderMinus from "~icons/lucide/folder-minus";
+import IconFolderPlus from "~icons/lucide/folder-plus";
+import IconGroup from "~icons/lucide/group";
+import IconPencil from "~icons/lucide/pencil";
 import IconPlus from "~icons/lucide/plus";
 import IconScissors from "~icons/lucide/scissors";
 import IconSendToBack from "~icons/lucide/send-to-back";
 import IconSlidersHorizontal from "~icons/lucide/sliders-horizontal";
 import IconTag from "~icons/lucide/tag";
 import IconTrash from "~icons/lucide/trash";
+import IconUngroup from "~icons/lucide/ungroup";
 
 export type DesignMenuTarget = { kind: "selection" } | { kind: "space"; cell?: PageCell };
 
@@ -33,6 +40,8 @@ const props = defineProps<{
 const { t } = useI18n();
 const design = useDesignStore();
 const dialogs = useDialogStore();
+const groups = useGroupStore();
+const sheetStore = useSheetStore();
 const { addAt, addInView, addLabelFor } = useAddElement();
 const clipboard = useElementClipboard();
 
@@ -50,6 +59,16 @@ function configure() {
 function addLabel() {
   if (labelTarget.value !== undefined) {
     addLabelFor(labelTarget.value.id);
+  }
+}
+
+const selectedGroup = computed(() => (design.selectedGroupId === undefined ? undefined : sheetStore.findGroupById(design.selectedGroupId)));
+const isAnonymousGroupSelected = computed(() => design.selectedGroupId !== undefined && selectedGroup.value === undefined);
+const joinableGroups = computed(() => design.offeredGroups.filter((group) => !design.selectedElements.every((element) => element.group === group.id)));
+
+function editGroup() {
+  if (design.selectedGroupId !== undefined) {
+    groups.editById(design.selectedGroupId);
   }
 }
 
@@ -72,6 +91,27 @@ function addElement(type: ElementType) {
   <template v-if="target.kind === 'selection'">
     <MenuItem :icon="IconSlidersHorizontal" :disabled="single === undefined" shortcut="↵" @select="configure">{{ t("design.configure") }}</MenuItem>
     <MenuItem v-if="labelTarget" :icon="IconTag" @select="addLabel">{{ t("design.addLabel") }}</MenuItem>
+    <MenuSeparator />
+    <MenuItem v-if="design.selectedGroupIds.length > 0" :icon="IconUngroup" :shortcut="`${shiftKey}${commandKey}G`" @select="design.ungroupSelection">
+      {{ t("design.ungroup") }}
+    </MenuItem>
+    <MenuItem v-else :icon="IconGroup" :shortcut="`${commandKey}G`" :disabled="!design.canGroup" @select="design.groupSelection">
+      {{ t("design.group") }}
+    </MenuItem>
+    <MenuItem v-if="isAnonymousGroupSelected" :icon="IconPencil" @select="editGroup">{{ t("design.nameGroup") }}</MenuItem>
+    <MenuItem v-else-if="selectedGroup" :icon="IconPencil" @select="editGroup">{{ t("design.editGroup") }}</MenuItem>
+    <MenuSubmenu v-if="joinableGroups.length > 0" :icon="IconFolderPlus" :label="t('design.addToGroup')">
+      <MenuItem v-for="group in joinableGroups" :key="group.id" @select="design.addSelectionToGroup(group.id)">
+        <code>{{ group.key }}</code>
+      </MenuItem>
+    </MenuSubmenu>
+    <MenuItem
+      v-if="design.groupedSelection.length > 0 && design.selectedGroupIds.length === 0"
+      :icon="IconFolderMinus"
+      @select="design.removeSelectionFromGroup"
+    >
+      {{ t("design.removeFromGroup") }}
+    </MenuItem>
     <MenuSeparator />
     <MenuItem :icon="IconScissors" :shortcut="`${commandKey}X`" @select="clipboard.cutSelection">{{ t("design.cut") }}</MenuItem>
     <MenuItem :icon="IconCopy" :shortcut="`${commandKey}C`" @select="clipboard.copySelection">{{ t("design.copy") }}</MenuItem>

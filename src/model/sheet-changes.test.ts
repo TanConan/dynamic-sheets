@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { colorKind, iconKind } from "@/model/resource-kinds";
 import { resourceChanges, sheetChanges } from "@/model/sheet-changes";
+import { groupChangeKind } from "@/model/sheet-groups";
 import { createElement } from "@/model/elements";
 import { createPage, createSheet, type Sheet } from "@/model/sheet";
 import type { SheetColor } from "@/model/sheet-colors";
 
 function sheetWith(colors: SheetColor[]): Sheet {
-  return { ...createSheet("Page 1"), resources: { colors, icons: [], images: [], tables: [] } };
+  return { ...createSheet("Page 1"), resources: { colors, icons: [], images: [], tables: [], groups: [] } };
 }
 
 const red = { key: "red", light: "#ff0000" };
@@ -50,8 +51,8 @@ describe("sheet changes", () => {
 
   it("finds the changes of custom icons", () => {
     const shield = { key: "shield_2", file: "a".repeat(64) };
-    const before = { ...sheetWith([]), resources: { colors: [], icons: [shield], images: [], tables: [] } };
-    const replaced = { ...before, resources: { colors: [], icons: [{ ...shield, file: "b".repeat(64) }], images: [], tables: [] } };
+    const before = { ...sheetWith([]), resources: { colors: [], icons: [shield], images: [], tables: [], groups: [] } };
+    const replaced = { ...before, resources: { colors: [], icons: [{ ...shield, file: "b".repeat(64) }], images: [], tables: [], groups: [] } };
     expect(resourceChanges(before, replaced, {}, [iconKind])).toEqual([{ subject: "icons", key: "shield_2", effect: "changed" }]);
     expect(resourceChanges(before, sheetWith([]), {}, [iconKind])).toEqual([{ subject: "icons", key: "shield_2", effect: "removed" }]);
   });
@@ -128,5 +129,18 @@ describe("sheet changes", () => {
     expect(sheetChanges(before, after, {}, [colorKind])).toEqual([{ subject: "pageSize", key: "", effect: "changed" }]);
     const coarser: Sheet = { ...after, layout: { ...after.layout, page: before.layout.page, grid: { cellSize: 10 } } };
     expect(sheetChanges(before, coarser, {}, [colorKind])).toEqual([{ subject: "cellSize", key: "", effect: "changed" }]);
+  });
+
+  it("finds added, changed and renamed groups", () => {
+    const before = sheetWith([]);
+    const spells = { id: "g", key: "spells", visibleWhen: "" };
+    const added = { ...before, resources: { ...before.resources, groups: [spells] } };
+    const changed = { ...before, resources: { ...before.resources, groups: [{ ...spells, visibleWhen: "true" }] } };
+    const renamed = { ...before, resources: { ...before.resources, groups: [{ ...spells, key: "magic" }] } };
+    expect(resourceChanges(before, added, {}, [groupChangeKind])).toEqual([{ subject: "groups", key: "spells", effect: "restored" }]);
+    expect(resourceChanges(added, changed, {}, [groupChangeKind])).toEqual([{ subject: "groups", key: "spells", effect: "changed" }]);
+    expect(resourceChanges(added, renamed, { renames: [{ subject: "groups", from: "spells", to: "magic" }] }, [groupChangeKind])).toEqual([
+      { subject: "groups", key: "magic", effect: "renamed", from: "spells" },
+    ]);
   });
 });

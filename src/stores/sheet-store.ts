@@ -24,6 +24,7 @@ import { i18n } from "@/i18n";
 import { moveItem } from "@/model/reorder";
 import { createPage, createSheet, type Page, type PageSize, type Sheet, type SheetValue } from "@/model/sheet";
 import { customColors, isThemeColorKey, sheetColor, themeColors, type SheetColor } from "@/model/sheet-colors";
+import { MIN_ANONYMOUS_GROUP_SIZE, type SheetGroup } from "@/model/sheet-groups";
 import type { SheetIcon } from "@/model/sheet-icons";
 import type { SheetImage } from "@/model/sheet-images";
 import { renameCellReferences, type SheetTable } from "@/model/sheet-tables";
@@ -50,6 +51,7 @@ export const useSheetStore = defineStore("sheet", () => {
   const icons = computed(() => sheet.value.resources.icons);
   const images = computed(() => sheet.value.resources.images);
   const tables = computed(() => sheet.value.resources.tables);
+  const groups = computed(() => sheet.value.resources.groups);
   const elementNames = computed(() => elements.value.filter(isNamedElement).map((element) => element.name));
 
   function findElement(elementId: string) {
@@ -223,6 +225,81 @@ export const useSheetStore = defineStore("sheet", () => {
     }
   }
 
+  function findGroup(key: string) {
+    return groups.value.find((group) => group.key === key);
+  }
+
+  function findGroupById(groupId: string) {
+    return groups.value.find((group) => group.id === groupId);
+  }
+
+  function addGroup(group: SheetGroup) {
+    groups.value.push({ ...group });
+  }
+
+  function updateGroup(key: string, next: Pick<SheetGroup, "key" | "visibleWhen">) {
+    const group = findGroup(key);
+    if (group !== undefined) {
+      group.key = next.key;
+      group.visibleWhen = next.visibleWhen;
+    }
+  }
+
+  function removeGroup(key: string) {
+    const group = findGroup(key);
+    if (group === undefined) {
+      return;
+    }
+    sheet.value.resources.groups = groups.value.filter((candidate) => candidate !== group);
+    ungroup(group.id);
+  }
+
+  function moveGroup(key: string, index: number) {
+    const group = findGroup(key);
+    if (group !== undefined) {
+      moveItem(groups.value, group, index);
+    }
+  }
+
+  function membersOfGroup(groupId: string) {
+    return elements.value.filter((element) => element.group === groupId);
+  }
+
+  function groupElements(elementIds: readonly string[]) {
+    const groupId = crypto.randomUUID();
+    setElementGroup(elementIds, groupId);
+    return groupId;
+  }
+
+  function ungroup(groupId: string) {
+    setElementGroup(
+      membersOfGroup(groupId).map((element) => element.id),
+      null,
+    );
+  }
+
+  function setElementGroup(elementIds: readonly string[], groupId: string | null) {
+    for (const element of elementsByIds(elementIds)) {
+      element.group = groupId;
+    }
+    settleGroups();
+  }
+
+  function settleGroups() {
+    const named = new Set(groups.value.map((group) => group.id));
+    const sizes = new Map<string, number>();
+    for (const { group } of elements.value) {
+      if (group !== null) {
+        sizes.set(group, (sizes.get(group) ?? 0) + 1);
+      }
+    }
+    for (const element of elements.value) {
+      if (element.group !== null && !named.has(element.group) && (sizes.get(element.group) ?? 0) < MIN_ANONYMOUS_GROUP_SIZE) {
+        element.group = null;
+      }
+    }
+  }
+
   function addPage(): Page {
     const takenNames = new Set(pages.value.map((page) => page.name));
     let number = pages.value.length + 1;
@@ -348,7 +425,12 @@ export const useSheetStore = defineStore("sheet", () => {
     if (elementIds === undefined && rename.kind === "references" && isReferenceTab(rename.tab)) {
       sheet.value.resources.tables = tables.value.map((table) => renameCellReferences(table, rename.tab, rename.names));
     }
-    for (const element of elements.value.filter((candidate) => elementIds?.has(candidate.id) ?? true)) {
+    const renamedElements = elements.value.filter((candidate) => elementIds?.has(candidate.id) ?? true);
+    const renamedGroups = new Set(renamedElements.map((element) => element.group));
+    for (const group of groups.value.filter((candidate) => elementIds === undefined || renamedGroups.has(candidate.id))) {
+      group.visibleWhen = renameInExpressionField(group.visibleWhen, rename);
+    }
+    for (const element of renamedElements) {
       renameInLayout(element, rename);
       const value = renameInValue(element, sheet.value.values[element.id], rename);
       if (value !== undefined) {
@@ -368,14 +450,18 @@ export const useSheetStore = defineStore("sheet", () => {
 
   function duplicateElements(elementIds: readonly string[], takenNames: Iterable<string> = elementNames.value): string[] {
     const ids = new Set(elementIds);
-    const groups = pages.value.map((page) => ({ page, originals: byZ(page.elements.filter((element) => ids.has(element.id))) }));
-    const { copies, values } = copyGroup(
-      groups.flatMap((group) => group.originals),
+    const placed = pages.value.map((page) => ({ page, originals: byZ(page.elements.filter((element) => ids.has(element.id))) }));
+    const copied = copyElements(
+      placed.flatMap((entry) => entry.originals),
       sheet.value.values,
       takenNames,
+      groups.value,
+      groups.value.map((group) => group.key),
     );
+    const { copies, values } = copied;
+    groups.value.push(...copied.groups);
     let start = 0;
-    for (const { page, originals } of groups) {
+    for (const { page, originals } of placed) {
       const pageCopies = copies.slice(start, start + originals.length);
       placeOnTop(page, pageCopies, cascadeOffset(page, pageCopies));
       start += originals.length;
@@ -386,7 +472,7 @@ export const useSheetStore = defineStore("sheet", () => {
 
   function pasteElements(
     pageId: string,
-    pasted: Pick<CopiedElements, "elements" | "values">,
+    pasted: Pick<CopiedElements, "elements" | "values" | "groups">,
     position?: Position,
     takenNames: Iterable<string> = elementNames.value,
   ): string[] {
@@ -394,8 +480,15 @@ export const useSheetStore = defineStore("sheet", () => {
     if (page === undefined || pasted.elements.length === 0) {
       return [];
     }
-    const group = copyGroup(byZ(pasted.elements), pasted.values, takenNames);
-    const copies = group.copies.map((copy) => ({ ...copy, ...clampRect(copy, grid.value) }));
+    const copied = copyElements(
+      byZ(pasted.elements),
+      pasted.values,
+      takenNames,
+      pasted.groups,
+      groups.value.map((group) => group.key),
+    );
+    groups.value.push(...copied.groups);
+    const copies = copied.copies.map((copy) => ({ ...copy, ...clampRect(copy, grid.value) }));
     const copiedIds = new Set(copies.map((copy) => copy.id));
     for (const copy of copies) {
       if (copy.type === "label" && copy.for !== null && !copiedIds.has(copy.for) && !isExistingLabelTarget(copy.for)) {
@@ -404,7 +497,7 @@ export const useSheetStore = defineStore("sheet", () => {
     }
     const offset = position === undefined ? cascadeOffset(page, copies) : { x: position.x - minOf(copies, "x"), y: position.y - minOf(copies, "y") };
     placeOnTop(page, copies, clampDelta(copies, offset, grid.value));
-    Object.assign(sheet.value.values, group.values);
+    Object.assign(sheet.value.values, copied.values);
     return copies.map((copy) => copy.id);
   }
 
@@ -458,6 +551,7 @@ export const useSheetStore = defineStore("sheet", () => {
     for (const elementId of removed) {
       delete sheet.value.values[elementId];
     }
+    settleGroups();
   }
 
   function moveElements(elementIds: readonly string[], delta: Position, pageId?: string) {
@@ -486,6 +580,12 @@ export const useSheetStore = defineStore("sheet", () => {
       element.z = ++z;
       target.elements.push(element);
     }
+    for (const element of arriving) {
+      if (element.group !== null && membersOfGroup(element.group).some((member) => !arrivingIds.has(member.id))) {
+        element.group = null;
+      }
+    }
+    settleGroups();
   }
 
   function resizeElement(elementId: string, rect: Rect) {
@@ -550,6 +650,7 @@ export const useSheetStore = defineStore("sheet", () => {
     icons,
     images,
     tables,
+    groups,
     grid,
     elementNames,
     findElement,
@@ -578,6 +679,16 @@ export const useSheetStore = defineStore("sheet", () => {
     updateTable,
     removeTable,
     moveTable,
+    findGroup,
+    findGroupById,
+    addGroup,
+    updateGroup,
+    removeGroup,
+    moveGroup,
+    membersOfGroup,
+    groupElements,
+    ungroup,
+    setElementGroup,
     addIcons,
     updateIcon,
     removeIcon,
@@ -622,6 +733,7 @@ function copyTable({ key, matching, columns, rows }: SheetTable): SheetTable {
 
 function renameInLayout(element: SheetElement, rename: Rename) {
   element.style = renameInExpressionField(element.style, rename);
+  element.visibleWhen = renameInExpressionField(element.visibleWhen, rename);
   switch (element.type) {
     case "text":
     case "label":
@@ -651,11 +763,13 @@ function renameInValue(element: SheetElement, value: SheetValue | undefined, ren
   return element.type === "textarea" && typeof value === "string" ? renameInTemplate(value, { allowDeclarations: true }, rename) : value;
 }
 
-function copyGroup(
+function copyElements(
   originals: readonly SheetElement[],
   originalValues: Readonly<Record<string, SheetValue>>,
   takenNames: Iterable<string>,
-): { copies: SheetElement[]; values: Record<string, SheetValue> } {
+  originalGroups: readonly SheetGroup[],
+  takenGroupKeys: Iterable<string>,
+): { copies: SheetElement[]; values: Record<string, SheetValue>; groups: SheetGroup[] } {
   const taken = new Set(takenNames);
   const renamed = new Map<string, string>();
   const nameCopy = (name: string) => {
@@ -686,6 +800,7 @@ function copyGroup(
   }
 
   const rename: Rename = { kind: "variables", names: renamed };
+  const groups = copyGroups(copies, originalGroups, takenGroupKeys, rename);
   const values: Record<string, SheetValue> = {};
   for (const [index, copy] of copies.entries()) {
     if (copy.type === "label" && copy.for !== null) {
@@ -697,7 +812,35 @@ function copyGroup(
       values[copy.id] = value;
     }
   }
-  return { copies, values };
+  return { copies, values, groups };
+}
+
+function copyGroups(copies: readonly SheetElement[], originalGroups: readonly SheetGroup[], takenGroupKeys: Iterable<string>, rename: Rename) {
+  const takenKeys = new Set(takenGroupKeys);
+  const sizes = new Map<string, number>();
+  for (const { group } of copies) {
+    if (group !== null) {
+      sizes.set(group, (sizes.get(group) ?? 0) + 1);
+    }
+  }
+  const groups: SheetGroup[] = [];
+  const copiedIds = new Map<string, string | null>();
+  for (const [groupId, size] of sizes) {
+    const original = originalGroups.find((group) => group.id === groupId);
+    if (original === undefined) {
+      copiedIds.set(groupId, size >= MIN_ANONYMOUS_GROUP_SIZE ? crypto.randomUUID() : null);
+      continue;
+    }
+    const key = copyName(original.key, takenKeys);
+    takenKeys.add(key);
+    const copy = { id: crypto.randomUUID(), key, visibleWhen: renameInExpressionField(original.visibleWhen, rename) };
+    groups.push(copy);
+    copiedIds.set(groupId, copy.id);
+  }
+  for (const copy of copies) {
+    copy.group = copy.group === null ? null : (copiedIds.get(copy.group) ?? null);
+  }
+  return groups;
 }
 
 function placeOnTop(page: Page, copies: readonly SheetElement[], offset: Position) {

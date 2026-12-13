@@ -32,12 +32,12 @@ Work happens in phases: one phase is finished before the next one starts. When a
 | 16    | File store, images: Images tab, image element, inline images with width/height/fit, inserting files by drop and paste       | [3.11](docs/spec.md#311-resource-references), [4.2](docs/spec.md#42-element-types), [6.9.6](docs/spec.md#696-images-tab), [8.4](docs/spec.md#84-file-store) |
 | 17    | Tables and lookups: Tables tab, Edit table dialog with grid, CSV import, `#table.key.column[…]` lookups                      | [3.14](docs/spec.md#314-table-lookups), [6.9.7](docs/spec.md#697-tables-tab) |
 | 18    | Anonymous inline controls, `;` makes every inline control, `verticalAlign` for inline images, pasting a cancelled image link | [3.10](docs/spec.md#310-inline-controls), [3.11](docs/spec.md#311-resource-references), [3.12](docs/spec.md#312-options-of-rendered-values-and-style) |
+| 19    | Visibility conditions and groups: Visible when of elements and named groups, anonymous and named groups, Groups tab        | [4.4](docs/spec.md#44-visibility-and-groups), [6.9.8](docs/spec.md#698-groups-tab) |
 
 ### Next
 
 | Phase | Scope                                   | Todo                                          |
 | ----- | --------------------------------------- | --------------------------------------------- |
-| 19    | Visibility conditions and groups        | [10](docs/todo.md#10-visibility-and-groups)   |
 | 20    | Functions and buttons                   | [12](docs/todo.md#12-functions-and-buttons)   |
 | 21    | Number formatting                       | [16](docs/todo.md#16-number-formatting)       |
 | 22    | Element styling (border, background, …) | [19](docs/todo.md#19-element-styling)         |

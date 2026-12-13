@@ -47,7 +47,7 @@ function openContextMenu(request: ContextMenuRequest) {
 
   if (node !== null && elementId !== undefined) {
     if (!design.isSelected(elementId)) {
-      design.select(elementId);
+      design.pick(elementId);
     }
     if (request.x === 0 && request.y === 0) {
       const rect = node.getBoundingClientRect();

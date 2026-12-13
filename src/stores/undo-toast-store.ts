@@ -5,6 +5,7 @@ import { i18n } from "@/i18n";
 import type { SheetElement } from "@/model/elements";
 import { RESOURCE_KINDS } from "@/model/resource-kinds";
 import { isResourceTab } from "@/model/resources";
+import { groupChangeKind } from "@/model/sheet-groups";
 import type { Sheet } from "@/model/sheet";
 import { reversedNote, sheetChanges, type ChangeEffect, type ChangeNote, type SheetChange } from "@/model/sheet-changes";
 import { useDialogStore } from "@/stores/dialog-store";
@@ -15,6 +16,8 @@ import IconRedo2 from "~icons/lucide/redo-2";
 import IconUndo2 from "~icons/lucide/undo-2";
 
 const EFFECT_TONES: Partial<Record<ChangeEffect, Tone>> = { restored: "success", removed: "warning" };
+
+const CHANGE_KINDS = [...RESOURCE_KINDS, groupChangeKind];
 
 const DIRECTED_EFFECTS: ReadonlySet<ChangeEffect> = new Set(["changed", "moved", "renamed", "reordered"]);
 
@@ -131,7 +134,7 @@ export const useUndoToastStore = defineStore("undo-toast", () => {
     const note = direction === "undo" ? reversedNote(stepNote) : stepNote;
     const before = JSON.parse(from) as Sheet;
     const after = JSON.parse(to) as Sheet;
-    const changes = sheetChanges(before, after, note, RESOURCE_KINDS);
+    const changes = sheetChanges(before, after, note, CHANGE_KINDS);
     const [first] = changes;
     const effect = first !== undefined && changes.every((change) => change.effect === first.effect) ? first.effect : undefined;
     toasts.show({

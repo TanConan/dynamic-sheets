@@ -124,7 +124,7 @@ describe("design store", () => {
   it("pastes into the most visible page, at the copied position when it is in view", () => {
     const { sheet, design, pageId } = setup();
     const second = sheet.addPage();
-    const copied = { elements: [createElement("checkbox", { x: 20, y: 30 })], values: {}, resources: {}, files: {} };
+    const copied = { elements: [createElement("checkbox", { x: 20, y: 30 })], values: {}, groups: [], resources: {}, files: {} };
     const areas = [
       { pageId, area: { x: 0, y: 50, w: 42, h: 9 } },
       { pageId: second.id, area: { x: 0, y: 0, w: 42, h: 40 } },
@@ -147,7 +147,7 @@ describe("design store", () => {
     sheet.setValue(textarea?.id ?? "", "@{amount = 1}");
 
     design.paste(
-      { elements: [{ ...createElement("number", { x: 0, y: 20 }), name: "amount" }], values: {}, resources: {}, files: {} },
+      { elements: [{ ...createElement("number", { x: 0, y: 20 }), name: "amount" }], values: {}, groups: [], resources: {}, files: {} },
       { kind: "view", areas: [] },
     );
     expect(design.selectedElements).toMatchObject([{ name: "amount_2" }]);
@@ -159,5 +159,86 @@ describe("design store", () => {
     useEditorStore().setMode("fill");
     await nextTick();
     expect(design.selectedIds).toEqual([]);
+  });
+
+  it("selects whole groups first and single elements of a selected group second", () => {
+    const { sheet, design, add } = setup();
+    const [a, b, c] = [add(0, 0), add(5, 0), add(10, 0)];
+    sheet.groupElements([a.id, b.id]);
+
+    design.pick(a.id);
+    expect(design.selectedIds).toEqual([a.id, b.id]);
+    expect(design.selectedGroupId).toBe(a.group);
+
+    design.collapseTo(b.id);
+    expect(design.selectedIds).toEqual([b.id]);
+    expect(design.enclosingGroupId).toBe(a.group);
+
+    design.pick(a.id);
+    expect(design.selectedIds).toEqual([a.id]);
+
+    design.toggle(c.id);
+    design.toggle(b.id);
+    expect(design.selectedIds).toEqual([a.id, c.id, b.id]);
+    design.toggle(a.id);
+    expect(design.selectedIds).toEqual([c.id]);
+  });
+
+  it("groups and ungroups the selection as one undo step each", () => {
+    const { sheet, design, pageId, add } = setup();
+    const [a, b] = [add(0, 0), add(5, 0)];
+    const other = sheet.addPage();
+    const elsewhere = sheet.addElement(other.id, "number", { x: 0, y: 0 });
+
+    design.setSelection([a.id]);
+    expect(design.canGroup).toBe(false);
+    design.setSelection([a.id, elsewhere?.id ?? ""]);
+    expect(design.canGroup).toBe(false);
+
+    design.setSelection([a.id, b.id]);
+    design.groupSelection();
+    const groupId = sheet.findElement(a.id)?.group;
+    expect(groupId).not.toBeNull();
+    expect(sheet.findElement(b.id)?.group).toBe(groupId);
+    expect(design.canGroup).toBe(false);
+
+    design.ungroupSelection();
+    expect(sheet.findElement(a.id)?.group).toBeNull();
+    expect(sheet.findElement(b.id)?.group).toBeNull();
+    expect(pageId).toBeTruthy();
+  });
+
+  it("offers only named groups on the same page or without elements", () => {
+    const { sheet, design, add } = setup();
+    const [a, b] = [add(0, 0), add(5, 0)];
+    const other = sheet.addPage();
+    const elsewhere = sheet.addElement(other.id, "number", { x: 0, y: 0 });
+    sheet.addGroup({ id: "here", key: "here", visibleWhen: "" });
+    sheet.addGroup({ id: "there", key: "there", visibleWhen: "" });
+    sheet.addGroup({ id: "empty", key: "empty", visibleWhen: "" });
+    sheet.setElementGroup([a.id], "here");
+    sheet.setElementGroup([elsewhere?.id ?? ""], "there");
+
+    expect(design.groupsOfferedFor([b.id]).map((group) => group.key)).toEqual(["here", "empty"]);
+    design.addToGroup([b.id], "there");
+    expect(sheet.findElement(b.id)?.group).toBeNull();
+    design.addToGroup([b.id], "here");
+    expect(sheet.findElement(b.id)?.group).toBe("here");
+  });
+
+  it("drops hidden elements from the selection when hidden elements are no longer shown", async () => {
+    const { sheet, design, add } = setup();
+    const [shown, hidden] = [add(0, 0), add(5, 0)];
+    sheet.updateElement(hidden.id, { visibleWhen: "false" });
+    useEditorStore().setMode("design");
+    await nextTick();
+
+    expect(design.isShown(hidden.id)).toBe(false);
+    design.setShowHidden(true);
+    expect(design.isShown(hidden.id)).toBe(true);
+    design.setSelection([shown.id, hidden.id]);
+    design.setShowHidden(false);
+    await nextTick();
+    expect(design.selectedIds).toEqual([shown.id]);
   });
 });

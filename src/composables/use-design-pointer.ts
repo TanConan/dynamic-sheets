@@ -99,7 +99,7 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
         startTap(event, event.target);
         return;
       }
-      design.select(elementId);
+      design.pick(elementId);
     }
     const start = clientPoint(event);
     press = {
@@ -205,7 +205,7 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
     }
     if (finished.kind === "element" && !finished.dragging) {
       if (finished.collapseOnClick) {
-        design.select(finished.elementId);
+        design.collapseTo(finished.elementId);
       }
       return finished.elementId;
     }
@@ -230,7 +230,7 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
     if (elementId === undefined) {
       design.clearSelection();
     } else if (!design.isSelected(elementId)) {
-      design.select(elementId);
+      design.pick(elementId);
     }
     return elementId;
   }
@@ -263,7 +263,7 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
       const bounds = node.getBoundingClientRect();
       return bounds.left < rect.left + rect.width && rect.left < bounds.right && bounds.top < rect.top + rect.height && rect.top < bounds.bottom;
     });
-    design.setSelection([...base, ...hits.flatMap((node) => node.dataset.elementId ?? [])]);
+    design.setSelection([...base, ...hits.flatMap((node) => (node.dataset.elementId === undefined ? [] : design.unitOf(node.dataset.elementId)))]);
   }
 
   useEventListener(viewport, "pointerdown", handlePointerDown);

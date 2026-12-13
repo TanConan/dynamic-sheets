@@ -5,6 +5,7 @@ import { elementStyleDefaults, optionLabelField, type ElementField, type Element
 import { RESOURCE_KINDS } from "@/model/resource-kinds";
 import { pickResources, type ResourceContents, type ResourceKind } from "@/model/resources";
 import type { Sheet } from "@/model/sheet";
+import type { SheetGroup } from "@/model/sheet-groups";
 import { iconKeys } from "@/model/sheet-icons";
 import type { SheetTable } from "@/model/sheet-tables";
 import {
@@ -75,7 +76,25 @@ export interface TableCellUse {
   rows: number[];
 }
 
-export type Use = ElementUse | TableCellUse;
+export interface GroupUse {
+  kind: "group";
+  target: string;
+  groupId: string;
+  group: string;
+  span: Span;
+  expression: string;
+  expressionStart: number;
+}
+
+export interface MemberUse {
+  kind: "member";
+  target: string;
+  elementId: string;
+}
+
+export type Use = ElementUse | TableCellUse | GroupUse | MemberUse;
+
+export const GROUP_TAB = "group";
 
 export type UnknownResourceTab = ReferenceTab | typeof TABLE_TAB;
 
@@ -103,6 +122,7 @@ export interface ElementFieldErrors {
   segments: ScriptError[];
   source: ScriptError[];
   style: ScriptError[];
+  visibleWhen: ScriptError[];
 }
 
 interface ParsedElement {
@@ -112,6 +132,12 @@ interface ParsedElement {
   optionLabels?: Template[];
   numberFields?: NumberFieldExpressions;
   source?: Result<Expression>;
+  visibleWhen?: Result<Expression>;
+}
+
+interface ParsedGroup {
+  group: SheetGroup;
+  visibleWhen?: Result<Expression>;
 }
 
 type Values = Sheet["values"];
@@ -124,6 +150,8 @@ export const useScriptStore = defineStore("script", () => {
   const parsedElements = computed(() => sheetStore.elements.map((element) => parseElement(element, sheetStore.values)));
 
   const definitions = computed(() => parsedElements.value.flatMap((parsed) => definitionsOf(parsed, sheetStore.values)));
+
+  const parsedGroups = computed(() => sheetStore.groups.map(parseGroup));
 
   const resourceKeys = computed((): Record<ReferenceTab, ReadonlySet<string>> => ({
     color: new Set(sheetStore.colors.map((color) => color.key)),
@@ -155,7 +183,14 @@ export const useScriptStore = defineStore("script", () => {
     const readingOrder = parsedElements.value.toSorted(
       (a, b) => (pageIndex.get(a.element.id) ?? 0) - (pageIndex.get(b.element.id) ?? 0) || a.element.y - b.element.y || a.element.x - b.element.x,
     );
-    return Map.groupBy([...readingOrder.flatMap(usesIn), ...sheetStore.tables.flatMap(tableCellUses)], (use) => use.target);
+    const memberUses = readingOrder.flatMap(({ element }): MemberUse[] => {
+      const group = element.group === null ? undefined : sheetStore.findGroupById(element.group);
+      return group === undefined ? [] : [{ kind: "member", target: referenceTarget(GROUP_TAB, group.key), elementId: element.id }];
+    });
+    return Map.groupBy(
+      [...readingOrder.flatMap(usesIn), ...parsedGroups.value.flatMap(groupUsesIn), ...memberUses, ...sheetStore.tables.flatMap(tableCellUses)],
+      (use) => use.target,
+    );
   });
 
   const variableEntries = computed((): VariableEntry[] =>
@@ -250,6 +285,37 @@ export const useScriptStore = defineStore("script", () => {
     return sources;
   });
 
+  const elementConditions = computed(() => {
+    const conditions = new Map<string, Result<boolean>>();
+    for (const { element, visibleWhen } of parsedElements.value) {
+      if (visibleWhen !== undefined) {
+        conditions.set(element.id, evaluateCondition(visibleWhen, evaluation.value));
+      }
+    }
+    return conditions;
+  });
+
+  const groupConditions = computed(() => {
+    const conditions = new Map<string, Result<boolean>>();
+    for (const { group, visibleWhen } of parsedGroups.value) {
+      if (visibleWhen !== undefined) {
+        conditions.set(group.id, evaluateCondition(visibleWhen, evaluation.value));
+      }
+    }
+    return conditions;
+  });
+
+  const hiddenIds = computed(
+    () =>
+      new Set(
+        sheetStore.elements
+          .filter(
+            (element) => isFalse(elementConditions.value.get(element.id)) || (element.group !== null && isFalse(groupConditions.value.get(element.group))),
+          )
+          .map((element) => element.id),
+      ),
+  );
+
   const numberSettings = computed(() => new Map([...numberFields.value].map(([elementId, fields]) => [elementId, combineNumberFields(fields)])));
 
   const inputValues = computed(() => {
@@ -282,7 +348,7 @@ export const useScriptStore = defineStore("script", () => {
         .flat()
         .forEach((error) => add(elementId, error));
     }
-    for (const [elementId, result] of [...elementStyles.value, ...imageSources.value]) {
+    for (const [elementId, result] of [...elementStyles.value, ...imageSources.value, ...elementConditions.value]) {
       if (!result.ok) {
         add(elementId, result.error);
       }
@@ -296,6 +362,10 @@ export const useScriptStore = defineStore("script", () => {
 
     return new Map([...errors].map(([elementId, elementErrorMap]) => [elementId, [...elementErrorMap.values()]]));
   });
+
+  const groupErrors = computed(
+    () => new Map([...groupConditions.value].flatMap(([groupId, result]): [string, ScriptError[]][] => (result.ok ? [] : [[groupId, [result.error]]]))),
+  );
 
   function hasResource(tab: ReferenceTab, key: string) {
     return resourceKeys.value[tab].has(key);
@@ -316,10 +386,10 @@ export const useScriptStore = defineStore("script", () => {
 
   function referencedKeys(tab: string, elementIds: readonly string[]): string[] {
     const ids = new Set(elementIds);
-    const keys = parsedElements.value
-      .filter((parsed) => ids.has(parsed.element.id))
-      .flatMap(usesIn)
-      .flatMap((use) => referencedKey(tab, use.target) ?? []);
+    const elements = parsedElements.value.filter((parsed) => ids.has(parsed.element.id));
+    const groupIds = new Set(elements.map((parsed) => parsed.element.group));
+    const groups = parsedGroups.value.filter((parsed) => groupIds.has(parsed.group.id));
+    const keys = [...elements.flatMap(usesIn), ...groups.flatMap(groupUsesIn)].flatMap((use) => referencedKey(tab, use.target) ?? []);
     return [...new Set(keys)];
   }
 
@@ -370,6 +440,22 @@ export const useScriptStore = defineStore("script", () => {
     return elementErrors.value.get(elementId) ?? [];
   }
 
+  function groupErrorsOf(groupId: string): ScriptError[] {
+    return groupErrors.value.get(groupId) ?? [];
+  }
+
+  function conditionErrorsOf(source: string): ScriptError[] {
+    if (source.trim() === "") {
+      return [];
+    }
+    const result = evaluateCondition(parseExpressionField(source), evaluation.value);
+    return result.ok ? [] : [result.error];
+  }
+
+  function isHidden(elementId: string) {
+    return hiddenIds.value.has(elementId);
+  }
+
   function usesOf(target: string): Use[] {
     return uses.value.get(target) ?? [];
   }
@@ -394,12 +480,14 @@ export const useScriptStore = defineStore("script", () => {
     const fields = numberFields.value.get(elementId);
     const style = elementStyles.value.get(elementId);
     const source = imageSources.value.get(elementId);
+    const visibleWhen = elementConditions.value.get(elementId);
     return {
       content: partErrors(contentOf(elementId)),
       optionLabels: optionLabelsOf(elementId).map(partErrors),
       ...(fields === undefined ? { min: [], max: [], step: [], segments: [] } : numberFieldErrors(fields)),
       source: source === undefined || source.ok ? [] : [source.error],
       style: style === undefined || style.ok ? [] : [style.error],
+      visibleWhen: visibleWhen === undefined || visibleWhen.ok ? [] : [visibleWhen.error],
     };
   }
 
@@ -432,6 +520,11 @@ export const useScriptStore = defineStore("script", () => {
     numberSettings,
     inputValues,
     elementErrors,
+    groupErrors,
+    hiddenIds,
+    isHidden,
+    groupErrorsOf,
+    conditionErrorsOf,
     contentOf,
     choiceKeysOf,
     optionLabelsOf,
@@ -449,7 +542,15 @@ export const useScriptStore = defineStore("script", () => {
 
 function parseElement(element: SheetElement, values: Values): ParsedElement {
   const parsed = parseElementContent(element, values);
-  return element.style.trim() === "" ? parsed : { ...parsed, style: parseExpressionField(element.style) };
+  return {
+    ...parsed,
+    ...(element.style.trim() === "" ? {} : { style: parseExpressionField(element.style) }),
+    ...(element.visibleWhen.trim() === "" ? {} : { visibleWhen: parseExpressionField(element.visibleWhen) }),
+  };
+}
+
+function parseGroup(group: SheetGroup): ParsedGroup {
+  return group.visibleWhen.trim() === "" ? { group } : { group, visibleWhen: parseExpressionField(group.visibleWhen) };
 }
 
 function parseElementContent(element: SheetElement, values: Values): ParsedElement {
@@ -541,7 +642,21 @@ function tableCellUses(table: SheetTable): TableCellUse[] {
   return [...uses.values()];
 }
 
-function usesIn({ element, content, optionLabels, numberFields: fields, source, style }: ParsedElement): ElementUse[] {
+function groupUsesIn({ group, visibleWhen }: ParsedGroup): GroupUse[] {
+  return visibleWhen?.ok
+    ? expressionOccurrences(visibleWhen.value).map((occurrence) => ({
+        kind: "group",
+        target: occurrence.target,
+        groupId: group.id,
+        group: group.key,
+        span: occurrence.span,
+        expression: group.visibleWhen.slice(occurrence.expression.start, occurrence.expression.end),
+        expressionStart: occurrence.expression.start,
+      }))
+    : [];
+}
+
+function usesIn({ element, content, optionLabels, numberFields: fields, source, style, visibleWhen }: ParsedElement): ElementUse[] {
   const toUse =
     (field: ElementField, source: string) =>
     (occurrence: Occurrence): ElementUse => ({
@@ -571,7 +686,8 @@ function usesIn({ element, content, optionLabels, numberFields: fields, source, 
         });
   const sourceUses = element.type === "image" && source?.ok ? expressionOccurrences(source.value).map(toUse("source", element.source)) : [];
   const styleUses = style?.ok ? expressionOccurrences(style.value).map(toUse("style", element.style)) : [];
-  return [...contentUses, ...optionUses, ...fieldUses, ...sourceUses, ...styleUses];
+  const visibilityUses = visibleWhen?.ok ? expressionOccurrences(visibleWhen.value).map(toUse("visibleWhen", element.visibleWhen)) : [];
+  return [...contentUses, ...optionUses, ...fieldUses, ...sourceUses, ...styleUses, ...visibilityUses];
 }
 
 function inputValueOf(element: SheetElement, values: Values, min: Result<number> | undefined): Value | undefined {
@@ -602,6 +718,23 @@ function evaluateImage(parsed: Result<Expression>, scope: Scope): Result<Referen
   return isImageReference(result.value)
     ? success(result.value)
     : failure(scriptError("expectedType", { expected: "image", actual: typeOf(result.value) }, parsed.value.span));
+}
+
+function evaluateCondition(parsed: Result<Expression>, scope: Scope): Result<boolean> {
+  if (!parsed.ok) {
+    return parsed;
+  }
+  const result = evaluateExpression(parsed.value, scope);
+  if (!result.ok) {
+    return result;
+  }
+  return typeof result.value === "boolean"
+    ? success(result.value)
+    : failure(scriptError("expectedType", { expected: "boolean", actual: typeOf(result.value) }, parsed.value.span));
+}
+
+function isFalse(condition: Result<boolean> | undefined) {
+  return condition?.ok === true && !condition.value;
 }
 
 function selectedKey(element: ElementOfType<"choice">, values: Values) {

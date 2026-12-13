@@ -9,9 +9,10 @@ import TreeList from "@/components/ui/TreeList.vue";
 import { useLocate } from "@/composables/use-locate";
 import { isNamedElement, optionLabelField, type SheetElement } from "@/model/elements";
 import type { Span } from "@/script";
-import type { ElementUse, TableCellUse, Use } from "@/stores/script-store";
+import type { ElementUse, GroupUse, MemberUse, TableCellUse, Use } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import { useTableStore } from "@/stores/table-store";
+import IconGroup from "~icons/lucide/group";
 import IconLocate from "~icons/lucide/locate";
 import IconTable from "~icons/lucide/table";
 
@@ -20,9 +21,13 @@ interface Label {
   highlights: Span[];
 }
 
+type PlacedUse = ElementUse | GroupUse;
+
 type UseItem =
   | { id: string; kind: "element"; element: SheetElement; label: Label; uses: readonly ElementUse[]; children?: UseItem[] }
-  | { id: string; kind: "occurrence"; use: ElementUse; place: string; highlights: Span[] }
+  | { id: string; kind: "group"; group: string; uses: readonly GroupUse[]; children?: UseItem[] }
+  | { id: string; kind: "member"; element: SheetElement; label: Label; use: MemberUse }
+  | { id: string; kind: "occurrence"; use: PlacedUse; place: string; highlights: Span[] }
   | { id: string; kind: "table"; use: TableCellUse; column: string };
 
 const props = defineProps<{
@@ -32,10 +37,22 @@ const props = defineProps<{
 const { t } = useI18n();
 const sheetStore = useSheetStore();
 const tables = useTableStore();
-const { locate } = useLocate();
+const { locate, locateGroup, showElements } = useLocate();
 
 const elementUses = computed(() => props.uses.filter((use) => use.kind === "element"));
+const groupUses = computed(() => props.uses.filter((use) => use.kind === "group"));
+const memberUses = computed(() => props.uses.filter((use) => use.kind === "member"));
 const tableUses = computed(() => props.uses.filter((use) => use.kind === "table"));
+
+function occurrencesOf(id: string, uses: readonly PlacedUse[], placeOf: (use: PlacedUse) => string): UseItem[] {
+  return uses.map((use, index): UseItem => ({
+    id: `${id}:${index}`,
+    kind: "occurrence",
+    use,
+    place: placeOf(use),
+    highlights: [shiftSpan(use.span, use.expressionStart)],
+  }));
+}
 
 const items = computed((): UseItem[] => [
   ...[...Map.groupBy(elementUses.value, (use) => use.elementId)].flatMap(([elementId, uses]): UseItem[] => {
@@ -43,14 +60,16 @@ const items = computed((): UseItem[] => [
     if (element === undefined) {
       return [];
     }
-    const occurrences = uses.map((use, index): UseItem => ({
-      id: `${elementId}:${index}`,
-      kind: "occurrence",
-      use,
-      place: placeOf(element, use),
-      highlights: [shiftSpan(use.span, use.expressionStart)],
-    }));
+    const occurrences = occurrencesOf(elementId, uses, (use) => (use.kind === "element" ? placeOf(element, use) : ""));
     return [{ id: elementId, kind: "element", element, label: labelOf(element, uses), uses, ...(uses.length > 1 ? { children: occurrences } : {}) }];
+  }),
+  ...[...Map.groupBy(groupUses.value, (use) => use.groupId)].map(([groupId, uses]): UseItem => {
+    const occurrences = occurrencesOf(groupId, uses, () => t("uses.fields.visibleWhen"));
+    return { id: groupId, kind: "group", group: uses[0]?.group ?? "", uses, ...(uses.length > 1 ? { children: occurrences } : {}) };
+  }),
+  ...memberUses.value.flatMap((use): UseItem[] => {
+    const element = sheetStore.findElement(use.elementId);
+    return element === undefined ? [] : [{ id: `member:${use.elementId}`, kind: "member", element, label: labelOf(element, []), use }];
   }),
   ...tableUses.value.map((use): UseItem => ({ id: `${use.table}.${use.column}`, kind: "table", use, column: columnLabelOf(use) })),
 ]);
@@ -92,14 +111,28 @@ function placeOf(element: SheetElement, use: ElementUse) {
 }
 
 function toggleLabel(item: UseItem) {
+  if (item.kind === "group") {
+    return t("uses.showOccurrences", { element: t("uses.group", { name: item.group }) });
+  }
   return item.kind === "element" ? t("uses.showOccurrences", { element: item.label.text }) : "";
 }
 
 function locateUse(use: Use | undefined) {
-  if (use?.kind === "element") {
-    void locate({ elementId: use.elementId, field: use.field, caret: use.span.end });
-  } else if (use !== undefined) {
-    tables.showCells(use.table, use.column, use.rows);
+  switch (use?.kind) {
+    case "element":
+      void locate({ elementId: use.elementId, field: use.field, caret: use.span.end });
+      break;
+    case "group":
+      locateGroup(use.group);
+      break;
+    case "member":
+      void showElements([use.elementId], "design");
+      break;
+    case "table":
+      tables.showCells(use.table, use.column, use.rows);
+      break;
+    case undefined:
+      break;
   }
 }
 </script>
@@ -115,6 +148,34 @@ function locateUse(use: Use | undefined) {
           <IconButton :icon="IconLocate" :label="t('uses.show', { element: item.label.text })" size="sm" @click="locateUse(item.uses[0])" />
         </span>
         <button type="button" class="uses-tree__tap" :aria-label="t('uses.show', { element: item.label.text })" @click="locateUse(item.uses[0])" />
+      </span>
+      <span v-else-if="item.kind === 'group'" class="uses-tree__entry">
+        <IconGroup class="uses-tree__icon" :aria-label="t('uses.groupIcon')" role="img" />
+        <code class="uses-tree__label">{{ item.group }}</code>
+        <span v-if="item.uses.length > 1" class="uses-tree__count">{{ t("uses.occurrences", { count: item.uses.length }, item.uses.length) }}</span>
+        <span v-else class="uses-tree__place">{{ t("uses.fields.visibleWhen") }}</span>
+        <span class="uses-tree__locate">
+          <IconButton
+            :icon="IconLocate"
+            :label="t('uses.show', { element: t('uses.group', { name: item.group }) })"
+            size="sm"
+            @click="locateUse(item.uses[0])"
+          />
+        </span>
+        <button
+          type="button"
+          class="uses-tree__tap"
+          :aria-label="t('uses.show', { element: t('uses.group', { name: item.group }) })"
+          @click="locateUse(item.uses[0])"
+        />
+      </span>
+      <span v-else-if="item.kind === 'member'" class="uses-tree__entry">
+        <component :is="elementIcons[item.element.type]" class="uses-tree__icon" :aria-label="t(`elements.types.${item.element.type}`)" role="img" />
+        <span class="uses-tree__label">{{ item.label.text }}</span>
+        <span class="uses-tree__locate">
+          <IconButton :icon="IconLocate" :label="t('uses.show', { element: item.label.text })" size="sm" @click="locateUse(item.use)" />
+        </span>
+        <button type="button" class="uses-tree__tap" :aria-label="t('uses.show', { element: item.label.text })" @click="locateUse(item.use)" />
       </span>
       <span v-else-if="item.kind === 'table'" class="uses-tree__entry">
         <IconTable class="uses-tree__icon" :aria-label="t('uses.table')" role="img" />

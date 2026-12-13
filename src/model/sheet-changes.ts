@@ -24,6 +24,8 @@ export interface ChangeNote {
   moves?: readonly ChangeMove[];
 }
 
+export type ChangeKind = Pick<ResourceKind, "tab" | "resourcesOf">;
+
 export type ChangeEffect = "restored" | "removed" | "changed" | "renamed" | "moved" | "reordered";
 
 export interface SheetChange {
@@ -47,7 +49,7 @@ function orderChange(subject: string, beforeKeys: readonly string[], afterKeys: 
   return [{ subject, key: moved?.key ?? "", effect: "reordered" }];
 }
 
-function resourceChangesOf(kind: ResourceKind, before: Sheet, after: Sheet, { renames = [], moves = [] }: ChangeNote): SheetChange[] {
+function resourceChangesOf(kind: ChangeKind, before: Sheet, after: Sheet, { renames = [], moves = [] }: ChangeNote): SheetChange[] {
   const subject = kind.tab;
   const beforeResources = kind.resourcesOf(before);
   const afterResources = kind.resourcesOf(after);
@@ -79,7 +81,7 @@ function resourceChangesOf(kind: ResourceKind, before: Sheet, after: Sheet, { re
   return [...changes, ...orderChange(subject, beforeOrder, afterOrder, moves)];
 }
 
-export function resourceChanges(before: Sheet, after: Sheet, note: ChangeNote, kinds: readonly ResourceKind[]): SheetChange[] {
+export function resourceChanges(before: Sheet, after: Sheet, note: ChangeNote, kinds: readonly ChangeKind[]): SheetChange[] {
   const kindSubjects = new Set(kinds.map((kind) => kind.tab));
   const otherRenames = (note.renames ?? [])
     .filter((rename) => !kindSubjects.has(rename.subject))
@@ -166,7 +168,7 @@ function settingChanges(before: Sheet, after: Sheet): SheetChange[] {
   return changed.filter(([, differs]) => differs).map(([subject]) => ({ subject, key: "", effect: "changed" }));
 }
 
-export function sheetChanges(before: Sheet, after: Sheet, note: ChangeNote, kinds: readonly ResourceKind[]): SheetChange[] {
+export function sheetChanges(before: Sheet, after: Sheet, note: ChangeNote, kinds: readonly ChangeKind[]): SheetChange[] {
   const resources = resourceChanges(before, after, note, kinds);
   if ((note.renames ?? []).length > 0) {
     return resources;

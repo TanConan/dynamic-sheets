@@ -6,29 +6,29 @@ import { useI18n } from "vue-i18n";
 import ProblemList from "@/components/sheet/ProblemList.vue";
 import { problemsId } from "@/components/sheet/sheet-ids";
 import { useTap } from "@/composables/use-tap";
-import type { SheetElement } from "@/model/elements";
-import { gridAreaOf } from "@/model/layout";
-import { useDesignStore } from "@/stores/design-store";
+import { gridAreaOf, type Rect } from "@/model/layout";
+import type { ScriptError } from "@/script";
 import { useEditorStore } from "@/stores/editor-store";
-import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
 
 const props = defineProps<{
-  element: SheetElement;
+  ownerId: string;
+  rect: Rect;
+  errors: readonly ScriptError[];
+}>();
+
+defineSlots<{
+  action?(props: { error: ScriptError }): unknown;
 }>();
 
 const { t } = useI18n();
 const editor = useEditorStore();
-const design = useDesignStore();
-const script = useScriptStore();
 const sheetStore = useSheetStore();
 
 const panel = useTemplateRef("panel");
-const errors = computed(() => script.errorsOf(props.element.id));
-const rect = computed(() => design.rectOf(props.element));
-const opensToEnd = computed(() => rect.value.x + rect.value.w <= sheetStore.grid.columns / 2);
+const opensToEnd = computed(() => props.rect.x + props.rect.w <= sheetStore.grid.columns / 2);
 
-const badge = () => document.querySelector<HTMLElement>(`[data-problems-for="${CSS.escape(props.element.id)}"]`);
+const badge = () => document.querySelector<HTMLElement>(`[data-problems-for="${CSS.escape(props.ownerId)}"]`);
 const isInside = (target: EventTarget | null) => target instanceof Node && (panel.value?.contains(target) === true || badge()?.contains(target) === true);
 
 useTap(document, (event, pressTarget) => {
@@ -46,31 +46,35 @@ useEventListener(document, "keydown", (event: KeyboardEvent) => {
 });
 
 onBeforeUnmount(() => {
-  if (editor.openProblems === props.element.id) {
+  if (editor.openProblems === props.ownerId) {
     editor.closeProblems();
   }
 });
 </script>
 
 <template>
-  <div class="element-problems-panel" :style="{ gridArea: gridAreaOf(rect) }" data-overlay>
+  <div class="problems-panel" :style="{ gridArea: gridAreaOf(rect) }" data-overlay>
     <section
-      :id="problemsId(element.id)"
+      :id="problemsId(ownerId)"
       ref="panel"
-      class="element-problems-panel__surface"
-      :class="{ 'element-problems-panel__surface--to-end': opensToEnd }"
+      class="problems-panel__surface"
+      :class="{ 'problems-panel__surface--to-end': opensToEnd }"
       :aria-label="t('sheet.problems', errors.length)"
     >
-      <ProblemList :errors="errors" />
+      <ProblemList :errors="errors">
+        <template v-if="$slots.action" #action="{ error }">
+          <slot name="action" :error="error" />
+        </template>
+      </ProblemList>
     </section>
   </div>
 </template>
 
 <style lang="scss" scoped>
-// The problems of an element, opened from its error badge. The panel is part of the page – drawn above all elements
-// at the element's top-right corner, right below the badge – instead of a top-layer popover: anchored popovers lag
+// The problems of an element or a group, opened from its error badge. The panel is part of the page – drawn above all elements
+// at the top-right corner of the element or group, right below the badge – instead of a top-layer popover: anchored popovers lag
 // behind native scrolling on iOS, this one moves with the page. It keeps its size on screen at every zoom level.
-.element-problems-panel {
+.problems-panel {
   position: relative;
   z-index: 2147483647;
   pointer-events: none;
@@ -78,7 +82,7 @@ onBeforeUnmount(() => {
 
 // Placed against the element's top-right corner and scaled back from there: below the badge (whose center sits on
 // the corner) and towards the page's center, so it stays on the page.
-.element-problems-panel__surface {
+.problems-panel__surface {
   position: absolute;
   top: 0;
   right: 0;

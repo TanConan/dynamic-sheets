@@ -167,7 +167,7 @@ describe("sheet store", () => {
     expect(pasted[1]).toMatchObject({ for: pasted[0]?.id, content: "number_1" });
     expect(store.values[pasted[0]?.id ?? ""]).toBe(4);
 
-    const again = store.pasteElements(pageId, { elements: copied, values: {} }).map((id) => store.findElement(id));
+    const again = store.pasteElements(pageId, { elements: copied, values: {}, groups: [] }).map((id) => store.findElement(id));
     expect(again).toMatchObject([
       { name: "number_3", x: 12, y: 7 },
       { x: 6, y: 7 },
@@ -179,11 +179,11 @@ describe("sheet store", () => {
     const pageId = firstPageId(store);
     const elements = [createElement("checkbox", { x: 4, y: 4 }), createElement("checkbox", { x: 8, y: 6 })];
 
-    expect(store.pasteElements(pageId, { elements, values: {} }, { x: 0, y: 1 }).map((id) => store.findElement(id))).toMatchObject([
+    expect(store.pasteElements(pageId, { elements, values: {}, groups: [] }, { x: 0, y: 1 }).map((id) => store.findElement(id))).toMatchObject([
       { x: 0, y: 1 },
       { x: 4, y: 3 },
     ]);
-    expect(store.pasteElements(pageId, { elements, values: {} }, { x: 40, y: 0 }).map((id) => store.findElement(id))).toMatchObject([
+    expect(store.pasteElements(pageId, { elements, values: {}, groups: [] }, { x: 40, y: 0 }).map((id) => store.findElement(id))).toMatchObject([
       { x: 37, y: 0 },
       { x: 41, y: 2 },
     ]);
@@ -202,6 +202,7 @@ describe("sheet store", () => {
           { ...label, id: "other", for: "missing" },
         ],
         values: {},
+        groups: [],
       })
       .map((id) => store.findElement(id));
 
@@ -315,5 +316,108 @@ describe("sheet store", () => {
     expect(store.findElement(number?.id ?? "")).toMatchObject({ min: "tier", max: "${tier * 2}", step: "1" });
     expect(store.findElement(select?.id ?? "")).toMatchObject({ options: [{ key: "a", label: "${tier} A" }] });
     expect(store.values[notes?.id ?? ""]).toBe("@{hp = tier * 8} @{rolls = 1; max: tier}");
+  });
+
+  describe("groups", () => {
+    function setupGroup() {
+      const store = useSheetStore();
+      const pageId = firstPageId(store);
+      const add = (x: number) => {
+        const element = store.addElement(pageId, "number", { x, y: 0 });
+        if (element === undefined) {
+          throw new Error("Element was not added");
+        }
+        return element;
+      };
+      return { store, pageId, add };
+    }
+
+    it("dissolves an anonymous group that keeps fewer than two elements", () => {
+      const { store, add } = setupGroup();
+      const [a, b, c] = [add(0), add(3), add(6)];
+      const groupId = store.groupElements([a.id, b.id, c.id]);
+
+      store.removeElements([a.id]);
+      expect(store.membersOfGroup(groupId).map((element) => element.id)).toEqual([b.id, c.id]);
+
+      store.setElementGroup([b.id], null);
+      expect(store.findElement(c.id)?.group).toBeNull();
+    });
+
+    it("keeps an empty named group and ungroups the elements of a removed one", () => {
+      const { store, add } = setupGroup();
+      const [a, b] = [add(0), add(3)];
+      store.addGroup({ id: "g", key: "spells", visibleWhen: "" });
+      store.setElementGroup([a.id, b.id], "g");
+
+      store.removeElements([a.id, b.id]);
+      expect(store.findGroup("spells")).toBeDefined();
+
+      const c = add(6);
+      store.setElementGroup([c.id], "g");
+      store.removeGroup("spells");
+      expect(store.groups).toEqual([]);
+      expect(store.findElement(c.id)?.group).toBeNull();
+    });
+
+    it("drops elements from their group when they move to another page without it", () => {
+      const { store, add } = setupGroup();
+      const [a, b, c] = [add(0), add(3), add(6)];
+      const groupId = store.groupElements([a.id, b.id, c.id]);
+      const other = store.addPage();
+
+      store.moveElements([a.id], { x: 0, y: 0 }, other.id);
+      expect(store.findElement(a.id)?.group).toBeNull();
+      expect(store.membersOfGroup(groupId)).toHaveLength(2);
+
+      store.moveElements([b.id, c.id], { x: 0, y: 0 }, other.id);
+      expect(store.membersOfGroup(groupId)).toHaveLength(2);
+    });
+
+    it("gives duplicates new groups and named copies a free key", () => {
+      const { store, add } = setupGroup();
+      const [a, b, c] = [add(0), add(3), add(6)];
+      const anonymous = store.groupElements([a.id, b.id]);
+      store.addGroup({ id: "g", key: "spells", visibleWhen: "number_3 > 1" });
+      store.setElementGroup([c.id], "g");
+
+      const copies = store.duplicateElements([a.id, b.id, c.id]).map((id) => store.findElement(id));
+      const [copyA, copyB, copyC] = copies;
+      expect(copyA?.group).not.toBe(anonymous);
+      expect(copyA?.group).toBe(copyB?.group);
+      expect(store.groups.map((group) => group.key)).toEqual(["spells", "spells_2"]);
+      expect(store.findGroup("spells_2")).toMatchObject({ id: copyC?.group, visibleWhen: "number_6 > 1" });
+
+      const [single] = store.duplicateElements([a.id]).map((id) => store.findElement(id));
+      expect(single?.group).toBeNull();
+    });
+
+    it("pastes the groups carried by the clipboard as new groups", () => {
+      const { store, pageId, add } = setupGroup();
+      const [a, b] = [add(0), add(3)];
+      store.addGroup({ id: "g", key: "spells", visibleWhen: "" });
+      store.setElementGroup([a.id, b.id], "g");
+      const copied = copiedElements(
+        [a, b].map((element) => cloneElement(element)),
+        store.values,
+        store.groups,
+      );
+
+      const pasted = store.pasteElements(pageId, copied).map((id) => store.findElement(id));
+      expect(copied.groups).toEqual([{ id: "g", key: "spells", visibleWhen: "" }]);
+      expect(store.findGroup("spells_2")?.id).toBe(pasted[0]?.group);
+      expect(pasted[1]?.group).toBe(pasted[0]?.group);
+    });
+
+    it("renames variables in the conditions of elements and groups", () => {
+      const { store, add } = setupGroup();
+      const element = add(0);
+      store.updateElement(element.id, { visibleWhen: "number_1 > 2" });
+      store.addGroup({ id: "g", key: "spells", visibleWhen: "number_1 == 1" });
+
+      store.renameVariable("number_1", "level");
+      expect(store.findElement(element.id)?.visibleWhen).toBe("level > 2");
+      expect(store.findGroup("spells")?.visibleWhen).toBe("level == 1");
+    });
   });
 });

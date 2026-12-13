@@ -6,33 +6,33 @@ import { problemsId } from "@/components/sheet/sheet-ids";
 import { useEditorStore } from "@/stores/editor-store";
 
 const props = defineProps<{
-  elementId: string;
+  ownerId: string;
   count: number;
 }>();
 
 const { t } = useI18n();
 const editor = useEditorStore();
 
-const expanded = computed(() => editor.openProblems === props.elementId);
+const expanded = computed(() => editor.openProblems === props.ownerId);
 </script>
 
 <template>
   <button
     type="button"
-    class="element-error-badge"
+    class="error-badge"
     :aria-label="t('sheet.problems', count)"
     :title="t('sheet.problems', count)"
     :aria-expanded="expanded"
-    :aria-controls="expanded ? problemsId(elementId) : undefined"
-    :data-problems-for="elementId"
-    @click="editor.toggleProblems(elementId)"
+    :aria-controls="expanded ? problemsId(ownerId) : undefined"
+    :data-problems-for="ownerId"
+    @click="editor.toggleProblems(ownerId)"
   >
     {{ count }}
   </button>
 </template>
 
 <style lang="scss" scoped>
-.element-error-badge {
+.error-badge {
   @include flex(row, center, center);
   position: absolute;
   top: 0;

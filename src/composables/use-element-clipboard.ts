@@ -25,7 +25,7 @@ export function useElementClipboard() {
     const resources = script.referencedResources(design.selectedIds);
     const text = files
       .exportFiles(resourceFiles(resources, RESOURCE_KINDS))
-      .then((embedded) => serializeElements(copiedElements(elements, sheetStore.values, resources, embedded)));
+      .then((embedded) => serializeElements(copiedElements(elements, sheetStore.values, sheetStore.groups, resources, embedded)));
     try {
       await writeClipboardText(text);
       return true;

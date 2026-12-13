@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import ElementDialog from "@/components/dialogs/ElementDialog.vue";
+import EditGroupDialog from "@/components/dialogs/resources/EditGroupDialog.vue";
 import EditImageDialog from "@/components/dialogs/resources/EditImageDialog.vue";
 import LeaveSheetDialog from "@/components/dialogs/LeaveSheetDialog.vue";
 import OpenSheetDialog from "@/components/dialogs/OpenSheetDialog.vue";
@@ -45,6 +46,7 @@ if (devSheet !== undefined) {
     <SheetView v-else-if="persistence.ready" />
     <ElementDialog />
     <EditImageDialog host="sheet" />
+    <EditGroupDialog host="sheet" />
     <SettingsDialog />
     <ResourcesDialog />
     <PasteResourcesDialog />

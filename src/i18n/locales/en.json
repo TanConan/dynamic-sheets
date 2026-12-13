@@ -45,7 +45,8 @@
     "redo": "Redo",
     "resources": "Resources",
     "settings": "Settings",
-    "more": "More"
+    "more": "More",
+    "showHidden": "Show hidden elements"
   },
   "elements": {
     "types": {
@@ -75,7 +76,18 @@
     "delete": "Delete",
     "sheetSettings": "Sheet settings…",
     "overflow": "The content does not fit into the element",
-    "deleteKey": "Del"
+    "deleteKey": "Del",
+    "group": "Group",
+    "ungroup": "Ungroup",
+    "nameGroup": "Name group…",
+    "editGroup": "Edit group…",
+    "addToGroup": "Add to group",
+    "removeFromGroup": "Remove from group"
+  },
+  "groups": {
+    "group": "Group",
+    "anonymous": "Unnamed group",
+    "edit": "Edit group {name}"
   },
   "elementDialog": {
     "content": "Content",
@@ -145,7 +157,12 @@
       "contain": "Contain",
       "cover": "Cover",
       "stretch": "Stretch"
-    }
+    },
+    "group": "Group",
+    "groupHint": "Grouped elements are selected and moved together. Only groups on this page are offered.",
+    "noGroup": "None",
+    "visibleWhen": "Visible when",
+    "visibleWhenHint": "Shown only while this is true, like {example}. Empty means always visible."
   },
   "displays": {
     "checkbox": {
@@ -468,6 +485,32 @@
     "removeUsedMessage": "The color {key} is used once. Its reference becomes an error. | The color {key} is used {count} times. Its references become errors.",
     "removeAnyway": "Remove anyway"
   },
+  "editGroupDialog": {
+    "title": "Edit group",
+    "addTitle": "Add group",
+    "nameTitle": "Name group",
+    "key": "Key",
+    "visibleWhen": "Visible when",
+    "visibleWhenHint": "The group's elements are shown only while this is true, like {example}. Empty means always visible.",
+    "elements": "Elements",
+    "noElements": "No elements yet. Add elements with the Group field of their Layout tab or from the context menu.",
+    "required": "A key is required",
+    "invalid": "A key may only contain letters, digits and underscores, and must not start with a digit",
+    "taken": "There already is a group named \"{key}\"",
+    "remove": "Remove",
+    "save": "Save",
+    "add": "Add",
+    "removeUsedTitle": "Remove a group with elements?",
+    "removeUsedMessage": "The group {key} has one element. It stays on the sheet without a group. | The group {key} has {count} elements. They stay on the sheet without a group.",
+    "removeAnyway": "Remove anyway"
+  },
+  "groupsTab": {
+    "hint": "Named groups show and hide several elements together and move them as one. Group elements on the sheet with the context menu, or add a group here.",
+    "edit": "Edit group {key}",
+    "add": "Add group",
+    "noMatches": "No group matches \"{query}\".",
+    "alwaysVisible": "Always visible"
+  },
   "undoToast": {
     "subject": {
       "colors": "Color {name}",
@@ -480,7 +523,8 @@
       "cellSize": "Cell size",
       "sheetName": "Sheet name",
       "images": "Image {name}",
-      "tables": "Table {name}"
+      "tables": "Table {name}",
+      "groups": "Group {name}"
     },
     "quoted": "“{name}”",
     "order": {
@@ -488,7 +532,8 @@
       "icons": "Icon",
       "pages": "Page",
       "images": "Image",
-      "tables": "Table"
+      "tables": "Table",
+      "groups": "Group"
     },
     "count": {
       "colors": "{count} color | {count} colors",
@@ -501,7 +546,8 @@
       "cellSize": "cell size",
       "sheetName": "sheet name",
       "images": "{count} image | {count} images",
-      "tables": "{count} table | {count} tables"
+      "tables": "{count} table | {count} tables",
+      "groups": "{count} group | {count} groups"
     },
     "restored": "{subject} restored",
     "removed": "{subject} removed",
@@ -570,12 +616,16 @@
       "step": "Step",
       "segments": "Segments",
       "source": "Image",
-      "style": "Style"
+      "style": "Style",
+      "visibleWhen": "Visible when",
+      "group": "Group"
     },
     "none": "Not used",
     "showUses": "Show the use of {name} | Show the {count} uses of {name}",
     "table": "Table",
-    "tableCells": "{column}, {count} row | {column}, {count} rows"
+    "tableCells": "{column}, {count} row | {column}, {count} rows",
+    "group": "group {name}",
+    "groupIcon": "Group"
   },
   "pasteResourcesDialog": {
     "title": "Paste resources",
@@ -596,7 +646,8 @@
     "increase": "Increase",
     "decreaseNamed": "Decrease {name}",
     "increaseNamed": "Increase {name}",
-    "problems": "{n} problem | {n} problems"
+    "problems": "{n} problem | {n} problems",
+    "hiddenElement": "{name} (hidden)"
   },
   "script": {
     "errors": {

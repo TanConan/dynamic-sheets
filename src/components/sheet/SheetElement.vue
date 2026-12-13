@@ -2,7 +2,7 @@
 import { computed, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 
-import ElementErrorBadge from "@/components/sheet/ElementErrorBadge.vue";
+import ErrorBadge from "@/components/sheet/ErrorBadge.vue";
 import ElementOverflowBadge from "@/components/sheet/ElementOverflowBadge.vue";
 import CheckboxElement from "@/components/sheet/elements/CheckboxElement.vue";
 import LabelElement from "@/components/sheet/elements/LabelElement.vue";
@@ -35,6 +35,7 @@ const root = useTemplateRef("root");
 const isDesign = computed(() => editor.mode === "design");
 const isSelected = computed(() => isDesign.value && design.isSelected(props.element.id));
 const errors = computed(() => script.errorsOf(props.element.id));
+const isHidden = computed(() => isDesign.value && script.isHidden(props.element.id));
 const framed = computed(() => {
   const { element } = props;
   return element.type === "textarea" || element.type === "number" || (element.type === "choice" && element.display !== "radio");
@@ -43,7 +44,8 @@ const overflowing = useContentOverflow(root, isDesign);
 
 const accessibleName = computed(() => {
   const type = t(`elements.types.${props.element.type}`);
-  return isNamedElement(props.element) && props.element.name !== "" ? `${type} ${props.element.name}` : type;
+  const name = isNamedElement(props.element) && props.element.name !== "" ? `${type} ${props.element.name}` : type;
+  return isHidden.value ? t("sheet.hiddenElement", { name }) : name;
 });
 
 const EDITING_LAYER = 2147483640;
@@ -61,7 +63,7 @@ const style = computed(() => {
 function selectOnKeyboardFocus(event: FocusEvent) {
   const node = event.currentTarget;
   if (isDesign.value && node instanceof HTMLElement && event.target === node && node.matches(":focus-visible") && !design.isSelected(props.element.id)) {
-    design.select(props.element.id);
+    design.pick(props.element.id);
   }
 }
 
@@ -78,7 +80,10 @@ function configure() {
   <div
     ref="root"
     class="sheet-element"
-    :class="[`sheet-element--${element.type}`, { 'sheet-element--design': isDesign, 'sheet-element--framed': framed, 'sheet-element--selected': isSelected }]"
+    :class="[
+      `sheet-element--${element.type}`,
+      { 'sheet-element--design': isDesign, 'sheet-element--framed': framed, 'sheet-element--selected': isSelected, 'sheet-element--hidden': isHidden },
+    ]"
     :style="style"
     :data-element-id="element.id"
     :data-highlight-key="element.id"
@@ -98,7 +103,7 @@ function configure() {
       <ChoiceElement v-else-if="element.type === 'choice'" :element="element" />
       <ImageElement v-else-if="element.type === 'image'" :element="element" />
     </div>
-    <ElementErrorBadge v-if="errors.length > 0" :element-id="element.id" :count="errors.length" />
+    <ErrorBadge v-if="errors.length > 0" :owner-id="element.id" :count="errors.length" />
     <ElementOverflowBadge v-if="overflowing" />
   </div>
 </template>
@@ -159,10 +164,15 @@ function configure() {
   height: 100%;
 }
 
+// A hidden element shown with "Show hidden elements" is dimmed; its box and badges stay as they are.
+.sheet-element--hidden .sheet-element__content {
+  opacity: 0.35;
+}
+
 // Move the badges of a selected element away from the corner handles, so both stay visible and clickable. The badges
 // are scaled back to their size on screen first, so the offsets are screen pixels at every zoom level.
 .sheet-element--selected {
-  :deep(.element-error-badge) {
+  :deep(.error-badge) {
     --badge-offset-x: calc(100% + 6px);
     --badge-offset-y: calc(-100% - 6px);
   }

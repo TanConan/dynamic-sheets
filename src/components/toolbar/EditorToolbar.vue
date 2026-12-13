@@ -13,10 +13,13 @@ import PopoverMenu from "@/components/ui/PopoverMenu.vue";
 import SegmentedControl from "@/components/ui/SegmentedControl.vue";
 import type { ChoiceOption } from "@/components/ui/types";
 import { useDraft } from "@/composables/use-draft";
+import { useDesignStore } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
 import { useEditorStore, type EditorMode } from "@/stores/editor-store";
 import { useHistoryStore } from "@/stores/history-store";
 import { useSheetStore } from "@/stores/sheet-store";
+import IconEye from "~icons/lucide/eye";
+import IconEyeOff from "~icons/lucide/eye-off";
 import IconLibraryBig from "~icons/lucide/library-big";
 import IconMenu from "~icons/lucide/menu";
 import IconPencilRuler from "~icons/lucide/pencil-ruler";
@@ -28,6 +31,7 @@ import IconUserPen from "~icons/lucide/user-pen";
 const { t } = useI18n();
 const editor = useEditorStore();
 const dialogs = useDialogStore();
+const design = useDesignStore();
 const sheetStore = useSheetStore();
 const history = useHistoryStore();
 
@@ -76,6 +80,13 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
         <AddElementMenu v-if="editor.mode === 'design'" />
         <span class="editor-toolbar__sheet-buttons">
           <IconButton
+            v-if="editor.mode === 'design'"
+            :icon="design.showHidden ? IconEye : IconEyeOff"
+            :label="t('toolbar.showHidden')"
+            :pressed="design.showHidden"
+            @click="design.setShowHidden(!design.showHidden)"
+          />
+          <IconButton
             v-for="action in sheetActions"
             :key="action.dialog"
             :icon="action.icon"
@@ -88,6 +99,9 @@ const modeOptions = computed<ChoiceOption<EditorMode>[]>(() => [
             <template #trigger="{ trigger }">
               <IconButton v-bind="trigger" :icon="IconMenu" :label="t('toolbar.more')" />
             </template>
+            <MenuItem v-if="editor.mode === 'design'" :icon="IconEye" :checked="design.showHidden" @select="design.setShowHidden(!design.showHidden)">
+              {{ t("toolbar.showHidden") }}
+            </MenuItem>
             <MenuItem v-for="action in sheetActions" :key="action.dialog" :icon="action.icon" @select="dialogs.open({ kind: action.dialog })">
               {{ action.label }}
             </MenuItem>

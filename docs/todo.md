@@ -6,12 +6,11 @@ Each section lists what is **decided** and what is still **open**.
 
 ## 1. Resources tab
 
-The Resources dialog with its Variables, Icons, Images, Colors and Tables tabs, the uses of variables and the paste dialog exist (spec 6.9). The other tabs are there as placeholders ("Not yet implemented"); later phases fill them:
+The Resources dialog with its Variables, Icons, Images, Colors, Tables and Groups tabs, the uses of variables and the paste dialog exist (spec 6.9). The Functions tab is there as a placeholder ("Not yet implemented"); a later phase fills it:
 
-| Tab           | Content                                              | Section |
-| ------------- | ---------------------------------------------------- | ------- |
-| **Functions** | procedures run by buttons                            | 12      |
-| **Groups**    | named groups of elements with a visibility condition | 10      |
+| Tab           | Content                   | Section |
+| ------------- | ------------------------- | ------- |
+| **Functions** | procedures run by buttons | 12      |
 
 Decided for every new tab:
 
@@ -22,42 +21,6 @@ Decided for every new tab:
 - The settings are not part of the resources: they have their own toolbar button (spec 6.10).
 - A tab whose resources can be pasted registers a `ResourceKind` in `RESOURCE_KINDS` (spec 6.9.3) and, where it has one, a preview component in `resourceTabInfo`. Copied elements carry the resources they reference and pasted ones follow the renames (spec 6.9.3): a new tab's `ResourceKind` names its reference tab.
 - Every change in a tab is an undo step of its own, and undoing it shows the undo toast with the tab's resource name ("Color red restored", spec 6.6) – a new tab adds its `undoToast.subject`, `undoToast.count` (and `undoToast.order` when it can be reordered) messages. Lists that can be reordered use `ReorderHandle` (spec 6.6). The tab marks its rows with `data-highlight-key`, so the toast's Show can highlight a row (spec 6.9).
-
-## 10. Visibility and groups
-
-Switch parts of the sheet in fill mode – e.g. tabs "Attacks | Spells | Notes" on the same area, controlled by a choice element shown as `segment`. There is no accordion element: collapsing is covered by visibility.
-
-### 10.1 Visibility condition
-
-- **Every element** and **every named group** may have an optional **visible when** expression with a boolean result: `tab == "spells"`, `wild_shape`, `level >= 3`. `""` (the default) means always visible.
-- An element in a group is visible only when **both** its own condition and the group's are `true`.
-- Hidden means **not shown only**: variables of hidden elements still exist, keep their values and are evaluated as usual. Switching a tab never changes a calculation. Hidden inputs are not reachable with Tab either.
-- A condition with an error or without a boolean result (`tab == `, `level`) **keeps the element or group visible** and shows the error in its badge, so nothing disappears silently.
-- **Element field:** "Visible when" in the **Layout** tab of the element configuration, below position and size – an `ƒx` field with type `boolean` and completion. It is a place of uses (6.9.2) and a locate target, like the other expression fields.
-- **Labels** follow only their own condition – a label whose `for` element is hidden stays visible unless it is hidden itself (group it or give it the same condition).
-- **Design mode** hides the same elements as fill mode, so overlapping tabs do not pile up. A toolbar switch **"Show hidden elements"** (design mode only) shows them dimmed; dimmed elements can be selected and edited like any other. The switch is kept for the session only (off at every app start).
-- **Switching tabs while designing** works through fill mode: change the controlling value there and go back to design mode. Inputs stay non-interactive in design mode.
-- **Locate** (Variables tab, problems, uses) to a hidden element switches to design mode, turns on "Show hidden elements" and selects and highlights the element.
-- **Printing** (section 15) prints the current state, like fill mode shows it.
-
-### 10.2 Groups
-
-- **Anonymous groups** (no key) only move several elements together. They have no configuration dialog and no condition. An anonymous group **always has at least 2 elements**: whatever leaves it with fewer – Remove from group, deleting or cutting elements, dragging an element to another page, an element joining a named group – dissolves it (its last element becomes ungrouped), in the same undo step.
-- **Named groups** have a key and an optional visibility condition and are listed in the **Groups** tab of the Resources dialog. A named group may exist without elements (it stays when its last element leaves or is deleted) and can get elements again later.
-- A group holds any number of elements. **An element belongs to at most one group**, and groups are **flat** (no groups in groups). All elements of a group lie on **one page**; an empty named group belongs to no page until it gets an element.
-- **Creating and dissolving** in design mode: context menu **Group** (Ctrl/Cmd+G) makes an anonymous group of the selection – disabled for fewer than 2 selected elements and while the selection contains an element that already belongs to a group (ungroup first) or elements of several pages. **Ungroup** (Ctrl/Cmd+Shift+G) removes the selected group's elements from it; an anonymous group disappears, a named one stays empty.
-- **Naming:** the context menu of an anonymous group offers **Name group…**, which opens the **Edit group** dialog with an empty key (required); saving makes it a named group. A named group's context menu offers **Edit group…** instead. Edit group is a resource edit dialog like Edit color (`useEditedResource`, Save/Cancel, one undo step): **Key**, **Visible when** (`ƒx`, `boolean`), the group's elements as its uses (with locate), and **Remove** – removing a group ungroups its elements and keeps them (asks first when it has elements, listing them like other uses).
-- **Joining and leaving:** the Layout tab gets a **Group** dropdown (None and the named groups), and the context menu **Add to group ▸** (named groups) and **Remove from group**. Only groups on the element's page and empty groups are offered, so a group stays on one page. A single element of a group dragged to another page leaves its group.
-- **Selecting (group first):** a click on an element of a group selects the whole group; a second click on an element of the already selected group selects only that element. Shift/Ctrl+click toggles whole groups, and a selection rectangle that touches an element of a group selects the whole group. Focusing a grouped element with the keyboard selects its group like a click. Dragging moves what is selected; a selected group has **no resize handles** (to resize an element, select it inside the group). A **double click** always opens the configuration of the element under the pointer, even when only its group was selected – Edit group opens only from the context menu (and the Groups tab).
-- **Look in design mode:** a selected group gets one outline around all its elements and a caption with a group icon and its key (or "Group"). While a single element of a group is selected, the group's outline is shown dashed and the element's caption names the group.
-- **Group badge:** a group whose condition has an error shows an **error badge of its own** (at the group's outline, in both modes), listing the problem with a locate that opens Edit group. Group badges are allowed wherever a problem belongs to the group rather than to one element.
-- **Actions on a selected group** apply to all its elements: Cut, Copy, Duplicate, Bring to front, Send to back, Delete. Deleting a named group's elements keeps the (empty) named group.
-- **Duplicate and paste always create new groups:** copies of a group's elements form a new group – an anonymous group a new anonymous group (a single copy stays ungrouped), a named group a new named group with the same condition and the key with a `_2` (`_3`, …) suffix when it is taken, like variable names. Copies never join an existing group, so groups do not go through the paste dialog. The clipboard carries the groups of the copied elements (key and condition).
-- **Groups tab:** a reorderable list (`ReorderHandle`) like the Colors tab. Each row shows the key, the condition and the number of elements and opens Edit group on press; a row with a condition error shows it. **Add group** creates an empty named group (opens Edit group). The search matches key and condition. The uses of a group are its elements (locate selects them in design mode). Removing, renaming, reordering and adding are undo steps with the undo toast's group messages (`undoToast.subject`, `count`, `order`), and rows are marked with `data-highlight-key`.
-- Groups are no values: there is no `#group.key` reference (yet).
-- **Also:** renaming a variable rewrites the conditions of elements and groups like every other expression (6.5); turning "Show hidden elements" off drops hidden elements from the selection; a group's condition is a place of uses ("Visible when of group spells"). The showcase gets a page "Visibility & groups": tabs switched by a segment choice, a condition on an element and on a named group, an anonymous group, an empty named group, a label next to a hidden element, and the errors (condition without a boolean result, a group's condition error with its badge).
-
-Open: nothing.
 
 ## 12. Functions and buttons
 
@@ -165,7 +128,7 @@ Open: update prompt when a new version is available; whether opening `.sheet.jso
 - Printing renders every page at its real size (`@page` with the sheet's page size), one sheet page per printed page, in fill-mode rendering without design frames, badges or selection UI.
 - PDF export uses the browser's print dialog ("Save as PDF") – no PDF library.
 
-Decided: hidden elements (section 10) are not printed – printing shows the current state, like fill mode.
+Decided: hidden elements (spec 4.4) are not printed – printing shows the current state, like fill mode.
 
 Open: how scrolling content that does not fit its element is printed; light colors only, even in dark mode.
 

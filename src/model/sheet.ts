@@ -3,6 +3,7 @@ import { z } from "zod";
 import { isBuiltInIconKey } from "@/model/built-in-icons";
 import { elementSchema, type SheetElement } from "@/model/elements";
 import { defaultColors, sheetColorSchema, THEME_COLOR_KEYS } from "@/model/sheet-colors";
+import { groupProblems, sheetGroupSchema } from "@/model/sheet-groups";
 import { sheetIconSchema } from "@/model/sheet-icons";
 import { sheetImageSchema } from "@/model/sheet-images";
 import { sheetTableSchema } from "@/model/sheet-tables";
@@ -47,11 +48,12 @@ export const sheetSchema = z
       icons: z.array(sheetIconSchema).default([]),
       images: z.array(sheetImageSchema).default([]),
       tables: z.array(sheetTableSchema).default([]),
+      groups: z.array(sheetGroupSchema).default([]),
     }),
     values: z.record(z.string(), valueSchema),
   })
   .superRefine((sheet, context) => {
-    const ids = sheet.layout.pages.flatMap((page) => [page.id, ...page.elements.flatMap(elementIds)]);
+    const ids = [...sheet.layout.pages.flatMap((page) => [page.id, ...page.elements.flatMap(elementIds)]), ...sheet.resources.groups.map((group) => group.id)];
     for (const id of duplicates(ids)) {
       context.addIssue({ code: "custom", message: `Duplicate id "${id}"`, path: ["layout", "pages"] });
     }
@@ -74,6 +76,12 @@ export const sheetSchema = z
     }
     for (const key of duplicates(sheet.resources.tables.map((table) => table.key))) {
       context.addIssue({ code: "custom", message: `Duplicate table "${key}"`, path: ["resources", "tables"] });
+    }
+    for (const key of duplicates(sheet.resources.groups.map((group) => group.key))) {
+      context.addIssue({ code: "custom", message: `Duplicate group "${key}"`, path: ["resources", "groups"] });
+    }
+    for (const message of groupProblems(sheet)) {
+      context.addIssue({ code: "custom", message, path: ["layout", "pages"] });
     }
   });
 
@@ -126,7 +134,7 @@ export function createSheet(firstPageName: string): Sheet {
       grid: { cellSize: 5 },
       pages: [createPage(firstPageName)],
     },
-    resources: { colors: defaultColors(), icons: [], images: [], tables: [] },
+    resources: { colors: defaultColors(), icons: [], images: [], tables: [], groups: [] },
     values: {},
   };
 }

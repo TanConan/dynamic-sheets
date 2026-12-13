@@ -2,15 +2,23 @@
 import { computed, shallowRef, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
-import ElementProblemsPanel from "@/components/sheet/ElementProblemsPanel.vue";
+import { elementIcons } from "@/components/sheet/element-icons";
+import ErrorBadge from "@/components/sheet/ErrorBadge.vue";
+import ProblemsPanel from "@/components/sheet/ProblemsPanel.vue";
+import type { SelectionCaption } from "@/components/sheet/selection-caption";
 import SelectionFrame from "@/components/sheet/SelectionFrame.vue";
 import SheetElement from "@/components/sheet/SheetElement.vue";
-import { gridAreaOf, type Position } from "@/model/layout";
+import IconButton from "@/components/ui/IconButton.vue";
+import { isNamedElement, type SheetElement as Element } from "@/model/elements";
+import { boundingRect, gridAreaOf, type Position } from "@/model/layout";
 import type { Page } from "@/model/sheet";
 import { useDesignStore } from "@/stores/design-store";
 import { useEditorStore } from "@/stores/editor-store";
+import { useGroupStore } from "@/stores/group-store";
 import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
+import IconGroup from "~icons/lucide/group";
+import IconLocate from "~icons/lucide/locate";
 
 const props = defineProps<{
   page: Page;
@@ -27,11 +35,54 @@ const fallbackName = computed(() => t("sheet.page", { number: props.number }));
 const showsName = computed(() => props.page.showName && props.page.name !== "");
 
 const script = useScriptStore();
+const groups = useGroupStore();
 const shownElements = computed(() => design.elementsShownOn(props.page));
 const problemsElement = computed(() => shownElements.value.find((element) => element.id === editor.openProblems && script.errorsOf(element.id).length > 0));
 
+const shownGroups = computed(() => {
+  const grouped = shownElements.value.filter((element) => element.group !== null);
+  return new Map([...Map.groupBy(grouped, (element) => element.group ?? "")].map(([groupId, members]) => [groupId, groupRectOf(members)]));
+});
+const framedGroups = computed(() =>
+  editor.mode === "design" ? design.selectedGroupIds.filter((groupId) => shownGroups.value.has(groupId) && sheetStore.membersOfGroup(groupId).length > 1) : [],
+);
+const framedMembers = computed(() => new Set(framedGroups.value.flatMap((groupId) => sheetStore.membersOfGroup(groupId).map((member) => member.id))));
+const enclosingGroup = computed(() =>
+  editor.mode === "design" && design.enclosingGroupId !== undefined && shownGroups.value.has(design.enclosingGroupId) ? design.enclosingGroupId : undefined,
+);
+const badgedGroups = computed(() => [...shownGroups.value.keys()].filter((groupId) => script.groupErrorsOf(groupId).length > 0));
+const problemsGroup = computed(() => badgedGroups.value.find((groupId) => groupId === editor.openProblems));
+
+function groupRectOf(members: readonly Element[]) {
+  return boundingRect(members.map((member) => design.rectOf(member)));
+}
+
+function rectOfGroup(groupId: string) {
+  return shownGroups.value.get(groupId) ?? boundingRect([]);
+}
+
+function groupLabel(groupId: string) {
+  return sheetStore.findGroupById(groupId)?.key ?? t("groups.anonymous");
+}
+
+function elementCaption(element: Element): SelectionCaption {
+  return {
+    icon: elementIcons[element.type],
+    label: t(`elements.types.${element.type}`),
+    ...(isNamedElement(element) && element.name !== "" ? { name: element.name } : {}),
+    ...(element.group === null ? {} : { group: groupLabel(element.group) }),
+  };
+}
+
+function groupCaption(groupId: string): SelectionCaption {
+  const key = sheetStore.findGroupById(groupId)?.key;
+  return { icon: IconGroup, label: t("groups.group"), ...(key === undefined ? {} : { name: key }) };
+}
+
 const elementsInReadingOrder = computed(() => shownElements.value.toSorted((a, b) => a.y - b.y || a.x - b.x));
-const selectedElements = computed(() => (editor.mode === "design" ? shownElements.value.filter((element) => design.isSelected(element.id)) : []));
+const selectedElements = computed(() =>
+  editor.mode === "design" ? shownElements.value.filter((element) => design.isSelected(element.id) && !framedMembers.value.has(element.id)) : [],
+);
 const linkedElements = computed(() => {
   if (editor.mode !== "design") {
     return [];
@@ -82,15 +133,46 @@ const gridStyle = computed(() => ({
             :style="{ gridArea: gridAreaOf(design.rectOf(element)) }"
             aria-hidden="true"
           />
+          <SelectionFrame v-if="enclosingGroup !== undefined" :key="`enclosing-${enclosingGroup}`" :rect="rectOfGroup(enclosingGroup)" dashed />
+          <SelectionFrame
+            v-for="groupId in framedGroups"
+            :key="`group-${groupId}`"
+            :rect="rectOfGroup(groupId)"
+            :caption="design.selectedGroupId === groupId ? groupCaption(groupId) : undefined"
+          />
           <SelectionFrame
             v-for="element in selectedElements"
             :key="`selection-${element.id}`"
-            :element="element"
             :rect="design.rectOf(element)"
-            :resizable="resizable"
-            :captioned="design.singleSelection?.id === element.id"
+            :resize-for="resizable ? element.id : undefined"
+            :caption="design.singleSelection?.id === element.id ? elementCaption(element) : undefined"
           />
-          <ElementProblemsPanel v-if="problemsElement" :key="problemsElement.id" :element="problemsElement" />
+          <div
+            v-for="groupId in badgedGroups"
+            :key="`badge-${groupId}`"
+            class="sheet-page__group-badge"
+            :style="{ gridArea: gridAreaOf(rectOfGroup(groupId)) }"
+          >
+            <ErrorBadge :owner-id="groupId" :count="script.groupErrorsOf(groupId).length" />
+          </div>
+          <ProblemsPanel
+            v-if="problemsElement"
+            :key="problemsElement.id"
+            :owner-id="problemsElement.id"
+            :rect="design.rectOf(problemsElement)"
+            :errors="script.errorsOf(problemsElement.id)"
+          />
+          <ProblemsPanel
+            v-else-if="problemsGroup !== undefined"
+            :key="problemsGroup"
+            :owner-id="problemsGroup"
+            :rect="rectOfGroup(problemsGroup)"
+            :errors="script.groupErrorsOf(problemsGroup)"
+          >
+            <template #action>
+              <IconButton :icon="IconLocate" :label="t('groups.edit', { name: groupLabel(problemsGroup) })" size="sm" @click="groups.editById(problemsGroup)" />
+            </template>
+          </ProblemsPanel>
         </div>
       </div>
     </div>
@@ -120,6 +202,18 @@ const gridStyle = computed(() => ({
   flex-shrink: 0;
   width: calc(var(--page-width) * var(--sheet-zoom, 1));
   height: calc(var(--page-height) * var(--sheet-zoom, 1));
+}
+
+// The error badge of a group sits at the top-right corner of the box around its shown elements, above all elements.
+// Only the badge takes the pointer.
+.sheet-page__group-badge {
+  position: relative;
+  z-index: 2147483646;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
 }
 
 // A selected label lightly marks the element it belongs to, and a selected element its labels. The mark sits below the

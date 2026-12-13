@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import ColorsTab from "@/components/dialogs/resources/ColorsTab.vue";
 import IconsTab from "@/components/dialogs/resources/IconsTab.vue";
 import ImagesTab from "@/components/dialogs/resources/ImagesTab.vue";
+import GroupsTab from "@/components/dialogs/resources/GroupsTab.vue";
 import PlaceholderTab from "@/components/dialogs/resources/PlaceholderTab.vue";
 import RenameResourceDialog from "@/components/dialogs/resources/RenameResourceDialog.vue";
 import { resourceTabInfo } from "@/components/dialogs/resources/resource-tabs";
@@ -75,6 +76,7 @@ watch(
     <ImagesTab v-else-if="tab === 'images'" :query="query" :highlight="highlight" />
     <ColorsTab v-else-if="tab === 'colors'" :query="query" :highlight="highlight" />
     <TablesTab v-else-if="tab === 'tables'" :query="query" :highlight="highlight" />
+    <GroupsTab v-else-if="tab === 'groups'" :query="query" :highlight="highlight" />
     <PlaceholderTab v-else :icon="resourceTabInfo[tab].icon" />
     <RenameResourceDialog />
 

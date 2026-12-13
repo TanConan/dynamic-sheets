@@ -272,6 +272,8 @@ Every element has:
 - `x`, `y`, `w`, `h` – integer grid cells, `x`/`y` zero-based from the top left
 - `z` – stacking order within the page
 - `style` – an expression with a map result (3.12), `""` by default, which means the defaults: 10 pt, regular, `start` (numbers `center`), the color `ink` (checkbox, choice and number: `primary`, a checkbox the contrast color of its fill), no background (fills `primary`, 3.12). Its properties are `color`, `background`, `fontSize`, `fontWeight`, `fontStyle` and `textAlign`. An invalid style is an error of the element (badge, Style field), and the element keeps the defaults. The style is a place of uses (6.9.2) and a locate target.
+- `visibleWhen` – an expression with a boolean result, `""` by default (always visible, 4.4)
+- `group` – the id of the element's group, `null` by default (4.4)
 - **Line height follows the grid:** 1.25 × the font size, rounded up to a multiple of half a cell. With the default 5 mm cells, up to 11 pt get 5 mm lines (the default size fills exactly one cell per line), 12 to 17 pt 7.5 mm, 18 to 22 pt 10 mm. So lines of every element sit on the (half) grid; rows of radio buttons have no extra gap.
 
 Elements may overlap. Content that does not fit scrolls inside the element; in design mode an overflowing element shows a warning indicator in its bottom-right corner (measured on what design mode shows, i.e. the raw text).
@@ -320,6 +322,39 @@ New choice elements are vertical, new number elements horizontal.
 
 Number values are not clamped to their range in the data; ranges may depend on other variables, and a value outside the current range is kept as is.
 
+### 4.4 Visibility and groups
+
+Parts of the sheet can be switched in fill mode – e.g. tabs "Attacks | Spells | Notes" on the same area, controlled by a choice element shown as `segment`. There is no accordion element: collapsing is covered by visibility.
+
+#### 4.4.1 Visibility condition
+
+- **Every element** and **every named group** may have a **visible when** expression with a boolean result: `tab == "spells"`, `wild_shape`, `level >= 3`. `""` (the default) means always visible.
+- An element in a group is visible only when **both** its own condition and the group's are `true`.
+- Hidden means **not shown only**: variables of hidden elements still exist, keep their values and are evaluated as usual, so switching a tab never changes a calculation. Hidden elements are not rendered, so their inputs are not reachable with Tab either.
+- A condition with an error or without a boolean result (`tab == `, `level`) **keeps the element or group visible** and shows the error in its badge (`expectedType` for a result of another type), so nothing disappears silently.
+- **Element field:** "Visible when" in the **Layout** tab of the element configuration, below position and size – an `ƒx` field with type `boolean` and completion. It is a place of uses (6.9.2, "Visible when") and a locate target like the other expression fields.
+- **Labels** follow only their own condition: a label whose `for` element is hidden stays visible unless it is hidden itself (group it or give it the same condition).
+- **Design mode** hides the same elements as fill mode, so overlapping tabs do not pile up. The toolbar switch **Show hidden elements** (design mode only, 6.1) shows them dimmed; dimmed elements can be selected and edited like any other, and their accessible name ends with "(hidden)". The switch is kept for the session only (off at every app start); turning it off drops hidden elements from the selection.
+- **Switching tabs while designing** works through fill mode: change the controlling value there and go back to design mode. Inputs stay non-interactive in design mode.
+- **Locate** (Variables tab, problems, uses, the undo toast's Show) to a hidden element switches to design mode, turns on Show hidden elements and selects and highlights the element; a hidden textarea is not edited in fill mode but selected like that.
+- **Printing** (todo 15) prints the current state, like fill mode shows it.
+
+#### 4.4.2 Groups
+
+- **Anonymous groups** (no key) only move several elements together. They have no configuration dialog and no condition. An anonymous group **always has at least 2 elements**: whatever leaves it with fewer – Remove from group, deleting or cutting elements, dragging an element to another page, an element joining a named group – dissolves it (its last element becomes ungrouped) in the same undo step (`settleGroups` of the sheet store).
+- **Named groups** (`resources.groups`, 8.1) have a key and an optional visibility condition and are listed in the **Groups** tab (6.9.8). A named group may exist without elements (it stays when its last element leaves or is deleted) and can get elements again later.
+- A group holds any number of elements. **An element belongs to at most one group**, and groups are **flat** (no groups in groups). All elements of a group lie on **one page**; an empty named group belongs to no page until it gets an element. Elements store the group's id (`group`), anonymous groups exist only as that id.
+- **Creating and dissolving** (design mode): context menu **Group** (Ctrl/Cmd+G) makes an anonymous group of the selection – disabled for fewer than 2 selected elements, while the selection contains an element that already belongs to a group (ungroup first) or elements of several pages. **Ungroup** (Ctrl/Cmd+Shift+G) removes the elements of the selected groups from them; an anonymous group disappears, a named one stays empty.
+- **Naming:** the context menu of a selected anonymous group offers **Name group…**, which opens the **Edit group** dialog with an empty, required key; saving makes it a named group with the same id. A selected named group's context menu offers **Edit group…** instead.
+- **Edit group** (`EditGroupDialog`, logic in the `group` store) is a resource edit dialog like Edit color (`useEditedResource`, Save/Cancel, one undo step): **Key**, **Visible when** (`ƒx`, `boolean`, checked live against the sheet), the group's **elements** as its uses (with locate), and **Remove**, which ungroups the elements and keeps them (asks first when the group has elements, listing them).
+- **Joining and leaving:** the Layout tab has a **Group** dropdown (None, the element's anonymous group as "Unnamed group", and the offered named groups), the context menu **Add to group ▸** (the offered named groups) and **Remove from group** (while no whole group is selected). Only named groups on the element's page and empty groups are offered, so a group stays on one page. Elements dragged to another page without the rest of their group leave it.
+- **Selecting (group first):** a click on an element of a group selects the whole group; a second click on an element of the already selected group selects only that element, and while a single element of a group is selected, a click on another element of that group selects just that one. Shift/Ctrl+click toggles whole groups, and a selection rectangle that touches an element of a group selects the whole group. Focusing a grouped element with the keyboard selects its group like a click. Dragging moves what is selected; a selected group of several elements has **no resize handles** (to resize an element, select it inside the group). A **double click** always opens the configuration of the element under the pointer – Edit group opens only from the context menu, the group's problems and the Groups tab.
+- **Look in design mode:** a selected group of several elements gets one outline around all its shown elements and, when it is the whole selection, a caption with a group icon, "Group" and its key. While a single element of a group is selected, the group's outline is dashed and the element's caption names the group (its key or "Unnamed group").
+- **Group badge:** a group whose condition has an error shows an **error badge of its own** at the top-right corner of its shown elements, in both modes. Its problems panel (`ProblemsPanel`, shared with elements) lists the problem with a locate button that opens Edit group.
+- **Actions on a selected group** apply to all its elements: Cut, Copy, Duplicate, Bring to front, Send to back, Delete. Deleting a named group's elements keeps the (empty) named group.
+- **Duplicate and paste always create new groups:** copies of a group's elements form a new group – an anonymous group a new anonymous group (a single copy stays ungrouped), a named group a new named group with the same condition (variables renamed like the copies, 6.4) and the key with a `_2` (`_3`, …) suffix when it is taken. Copies never join an existing group, so groups do not go through the paste dialog. The clipboard carries the named groups of the copied elements (`groups`, 6.7).
+- Groups are no values: there is no `#group.key` reference. Renaming a variable rewrites the conditions of elements and groups like every other expression (6.5).
+
 ## 5. Layout
 
 - **Page size** in millimeters: presets A4, A5, Letter, or custom width/height.
@@ -344,7 +379,7 @@ Dropdowns (choice elements shown as `dropdown`, number elements, inline controls
 
 ### 6.1 Toolbar
 
-Sheet name with its save location, save status and file menu, mode switch (Design/Fill), add element (design mode), undo/redo, resources (lucide `library-big`), settings (lucide `settings`, 6.10), zoom. On narrower screens the toolbar has two rows: the name on the left and the zoom on the right on top; the mode switch on the left and undo/redo, add element, resources and settings on the right below. Segmented controls show only their icons when there is not enough room for their labels; the mode switch shows its labels from 576 px on (like the save status), so it does not change when the buttons next to it change with the mode. Below 340 px the resources and the settings share a menu button (☰), so the toolbar still fits down to 280 px. The sheet name is applied when its field is left (or on Enter), so renaming is one undo step.
+Sheet name with its save location, save status and file menu, mode switch (Design/Fill), add element (design mode), Show hidden elements (design mode, an eye toggle, 4.4.1; in the menu with resources and settings on the narrowest screens), undo/redo, resources (lucide `library-big`), settings (lucide `settings`, 6.10), zoom. On narrower screens the toolbar has two rows: the name on the left and the zoom on the right on top; the mode switch on the left and undo/redo, add element, resources and settings on the right below. Segmented controls show only their icons when there is not enough room for their labels; the mode switch shows its labels from 576 px on (like the save status), so it does not change when the buttons next to it change with the mode. Below 340 px the resources and the settings share a menu button (☰), so the toolbar still fits down to 280 px. The sheet name is applied when its field is left (or on Enter), so renaming is one undo step.
 
 ### 6.2 Adding elements
 
@@ -352,7 +387,7 @@ The **Add** button opens a popover with the element types. The new element is pl
 
 ### 6.3 Selecting and manipulating (design mode)
 
-- Click/tap selects; Shift/Ctrl+click toggles an element in the selection; clicking/tapping empty space clears it. On desktop, dragging on empty space draws a selection rectangle (with Shift/Ctrl it adds to the selection).
+- Click/tap selects (a whole group first, 4.4.2); Shift/Ctrl+click toggles an element (or group) in the selection; clicking/tapping empty space clears it. On desktop, dragging on empty space draws a selection rectangle (with Shift/Ctrl it adds to the selection).
 - With a mouse, pressing on an element selects it and dragging moves it right away. Dragging a selected element moves the whole selection, handles at corners/edges resize a single selected element – always snapped to the grid. Moves and resizes are previewed and written to the sheet once, when the drag ends (one undo step). Dragging onto another page moves the whole selection to that page: it is previewed there right away and placed on top of that page's elements; ids, names and values stay. In the gap between pages the last page stays the target; returning to the starting page keeps every element on its own page.
 - The selection outline and the handles are drawn in a layer above all elements, so overlapping elements never hide them. Touch screens show only the bottom-right handle, larger.
 - A single selected element shows a caption above its top-left corner with the type icon, the type and – for input elements – the variable name, so it is clear what the box is.
@@ -366,7 +401,7 @@ The **Add** button opens a popover with the element types. The new element is pl
 
 Opened by right click or long press (~500 ms). Built with `popover` and CSS anchor positioning.
 
-- On an element (right click selects it first): Configure…, Add label (input elements), Cut, Copy, Duplicate, Bring to front, Send to back, Delete. Actions apply to the whole selection where it makes sense; Configure… needs a single element.
+- On an element (right click selects it first, its group first like a click): Configure…, Add label (input elements), Group / Ungroup, Name group… or Edit group… (a selected group), Add to group ▸, Remove from group (4.4.2), Cut, Copy, Duplicate, Bring to front, Send to back, Delete. Actions apply to the whole selection where it makes sense; Configure… needs a single element.
 - On empty space: Add element ▸ (placed at the clicked cell), Paste (placed at the clicked cell), Sheet settings…
 - Add element menus (toolbar and context menu) group the types under headings: **Static** (text, label – content is fixed and only edited in design mode) and **Fillable** (textarea and the input elements – their values are filled in).
 - **Duplicate** copies the elements together with their filled-in values (the copy looks like the original), one cell down and right – further while that spot is taken by an element of the same size, like pasting; variable names get a `_2` (`_3`, …) suffix when they are taken (by any variable, including declarations in textareas). The same goes for `@{}` declarations inside copied textareas (`@{damage = 3}` becomes `@{damage_2 = 3}`). References between the duplicated elements follow the renames (duplicating `a` and a text with `${a * 2}` gives `a_2` and `${a_2 * 2}`); references to variables that were not duplicated stay. Labels duplicated together with their target point to the copy.
@@ -407,9 +442,9 @@ One timeline for everything – layout changes and value changes alike, independ
 
 ### 6.7 Clipboard and shortcuts
 
-Ctrl/Cmd+C, X, V, D and Delete for elements in design mode; the context menu offers the same actions (on phones it is the only way).
+Ctrl/Cmd+C, X, V, D, G (group), Shift+G (ungroup) and Delete for elements in design mode; the context menu offers the same actions (on phones it is the only way).
 
-- Copying writes the selected elements and their filled-in values to the system clipboard as JSON (`{ "format": "dynamic-sheet-elements", "version": 1, "elements": [...], "values": { "<elementId>": … }, "resources": { "<tab>": { "<key>": … } } }`), so they can be pasted into other sheets. `resources` carries the resources the elements reference (6.9.3): the colors, custom icons and images named by a `#color.key`, `#icon.key` or `#image.key` anywhere in them – content, values, option labels, fields, sources and styles – and `files` the files of those icons and images, as in a saved sheet (8.1). Pasting imports the files into the store first. Cut copies and then deletes.
+- Copying writes the selected elements and their filled-in values to the system clipboard as JSON (`{ "format": "dynamic-sheet-elements", "version": 1, "elements": [...], "values": { "<elementId>": … }, "groups": [{ "id", "key", "visibleWhen" }], "resources": { "<tab>": { "<key>": … } } }`), so they can be pasted into other sheets. `groups` holds the named groups of the copied elements, which pasting turns into new groups (4.4.2). `resources` carries the resources the elements reference (6.9.3): the colors, custom icons and images named by a `#color.key`, `#icon.key` or `#image.key` anywhere in them – content, values, option labels, fields, sources and styles – and `files` the files of those icons and images, as in a saved sheet (8.1). Pasting imports the files into the store first. Cut copies and then deletes.
 - Pasting creates new elements like Duplicate does: new ids, values carried over, `_2` suffixes for taken names (element names and textarea declarations), references inside the pasted group follow the renames, labels pasted together with their target point to the copy. A label whose target is not part of the paste keeps it if that element exists in the sheet, otherwise it points to nothing. Pasted elements are placed on top and selected; text that is not a list of elements is ignored.
 - **Placement** (the group keeps its arrangement and stays inside the page):
   - From the context menu: the group's top-left corner at the clicked cell.
@@ -433,7 +468,8 @@ The **Resources** dialog is the one place for everything a sheet defines besides
 | **Images**                | the sheet's images, embedded files and links (6.9.6)                                                                                |
 | **Colors**                | the sheet's colors, including the theme colors (6.9.4)                                                                              |
 | **Tables**                | the sheet's value tables for lookups (6.9.7)                                                                                        |
-| **Functions**, **Groups** | placeholders: the tab's icon and "Not yet implemented", centered (`PlaceholderTab`); their content comes with later phases (todo 1) |
+| **Groups**                | the sheet's named groups (6.9.8)                                                                                                    |
+| **Functions**             | a placeholder: the tab's icon and "Not yet implemented", centered (`PlaceholderTab`); its content comes with a later phase (todo 1)  |
 
 - A modal dialog like every other (bottom sheet on small viewports). The tab bar is always shown and stays at the top while the dialog scrolls (tabs and search are options of `AppDialog`, see below); the dialog remembers the last open tab while the app runs (not saved).
 - **Search:** a search field in the dialog header, between the title and the close button (`SearchField` in `src/components/ui`). It filters the open tab with a fuzzy search (`fuzzySearch` in `src/model/fuzzy-search.ts`, built on `fuzzysort`): the letters of the term must appear in that order, not necessarily next to each other (`bia` finds `bar_in_ammo`), case is ignored. While a term is set, the best matches come first and the matched letters are highlighted (`HighlightedText`); an empty field shows everything in the tab's usual order. A tab without matches says so. The term is remembered like the tab while the app runs. The field has its own clear button; Escape clears a filled field first and only closes the dialog when it is empty. The dialog does not focus the field on opening (it would raise the keyboard on phones); **Ctrl+F** (⌘F on Apple devices) focuses it and selects its text while the dialog is open and has the focus (`find-shortcut` of `SearchField`). Everywhere else – no dialog open, or another dialog on top – the browser's own find stays. With a mouse or trackpad the empty field shows the shortcut at its end, when it is wide enough.
@@ -541,6 +577,16 @@ The sheet's value tables (`resources.tables`, 8.1), looked up with `#table.key�
 - **Pasting into the grid:** tab-separated cells (copied from a spreadsheet) pasted into a cell fill the cells from that one on, adding rows and columns as needed (new columns get their type detected like on import; empty or dash-only cells become empty).
 - Closing the Resources dialog cancels an open Edit table dialog.
 
+#### 6.9.8 Groups tab
+
+The sheet's named groups (`resources.groups`, 8.1, 4.4.2).
+
+- **Rows** (`GroupRow`, `ResourceRow`): group icon, key, the condition ("Always visible" without one) – or the condition's error in the danger color – and the uses toggle with the number of elements. A press on a row opens Edit group. The groups keep their own order (`ReorderHandle`, one undo step each).
+- **Search:** the key (fuzzy, highlighted) and the condition.
+- **Add group** opens Edit group with the first free key (`group_1`, …); saving adds an empty named group.
+- **Uses** of a group are its elements; locate selects the element in design mode. Occurrences in a group's condition are uses of the variables (6.9.2, "Visible when" of the group); their locate opens the Groups tab with Edit group.
+- Removing, renaming, reordering and adding are undo steps with the undo toast's group messages; rows are marked with `data-highlight-key`, so Show of the undo toast finds them.
+
 ### 6.10 Settings
 
 One **Settings** dialog (toolbar button, lucide `settings`) with three tabs (lucide `file`, `files`, `monitor-cog`). The toolbar button opens the tab used last (this session, Page at first); "Sheet settings…" in the canvas context menu always opens Page.
@@ -591,7 +637,9 @@ One **Settings** dialog (toolbar button, lucide `settings`) with three tabs (luc
             "display": "dropdown",
             "orientation": "horizontal",
             "segments": "0",
-            "style": "{fontSize: 12, color: #color.blue}"
+            "style": "{fontSize: 12, color: #color.blue}",
+            "visibleWhen": "",
+            "group": null
           }
         ]
       }
@@ -621,7 +669,8 @@ One **Settings** dialog (toolbar button, lucide `settings`) with three tabs (luc
           [5, 3, null]
         ]
       }
-    ]
+    ],
+    "groups": [{ "id": "…", "key": "spells", "visibleWhen": "tab == \"spells\"" }]
   },
   "values": { "<elementId>": 5 },
   "files": {
@@ -637,6 +686,7 @@ One **Settings** dialog (toolbar button, lucide `settings`) with three tabs (luc
 - `resources.icons` is the ordered list of the sheet's own icons (6.9.5): `{ "key", "file" }` with the id of its SVG file (8.4), keys unique and none equal to a built-in key. A sheet without it reads as having no icons.
 - `resources.images` is the ordered list of the sheet's images (6.9.6): `{ "key", "source", "description" }`, the source either `{ "kind": "file", "file" }` or `{ "kind": "link", "url" }` (`https:` only), keys unique. A sheet without it reads as having no images.
 - `resources.tables` is the ordered list of the sheet's tables (6.9.7): `{ "key", "matching": "exact" | "threshold", "columns": [{ "key", "label", "type" }], "rows": [[cell, …], …] }`, a cell a number, string, boolean or `null` (empty) that fits its column's type (`number`, `text`, `boolean`, `color`, `icon`, `image`; a reference cell holds a key), every row as long as the columns, table keys and column keys unique. A sheet without it reads as having no tables.
+- `resources.groups` is the ordered list of the sheet's named groups (6.9.8): `{ "id", "key", "visibleWhen" }`, ids unique among all ids of the file, keys unique. Elements name their group by id (`group`, `null` without one); an id that is no named group is an anonymous group, which needs at least 2 elements. All elements of a group lie on one page. A sheet or element without these fields reads them as empty.
 - `files` holds the files the sheet references: a map from file id (8.4) to a data URL, whose type is the file's type, sorted by id so that saving the same sheet gives the same text. It is written only when a sheet leaves the browser – a disk file, a downloaded copy, the clipboard (6.7) – and only with the files that are referenced; it is left out when there are none. Reading a sheet validates it (a data URL that cannot be read makes the file invalid), imports every file whose content matches its id into the store and drops the field: the sheet in the editor, its undo steps, the draft and browser sheets never contain it.
 - Schemas, validation and inferred types are defined with **zod**. Loading runs a migration chain from the file's `version` to the current one, then validates.
 - File extension: `.sheet.json`.
@@ -694,10 +744,10 @@ src/
 
 | Store             | Responsibility                                                                                                                                                                                                                                                               | Persisted             |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `sheet`           | the document: layout, pages, elements, resources (colors, icons, images, tables), values; mutations only                                                                                                                                                                     | as the sheet file     |
-| `script`          | evaluation of the sheet: variables, values, errors, element styles, uses of variables and resources (table cells included), unknown references, table lookups, dependency graph (derived)                                                                                    | no                    |
+| `sheet`           | the document: layout, pages, elements, resources (colors, icons, images, tables, groups), values; mutations only                                                                                                                                                                     | as the sheet file     |
+| `script`          | evaluation of the sheet: variables, values, errors, element styles, visibility (hidden elements, group errors), uses of variables and resources (table cells included), unknown references, table lookups, dependency graph (derived)                                                                                    | no                    |
 | `editor`          | mode, zoom, inline-edit state, fill actions (values, sheet name)                                                                                                                                                                                                             | mode (`localStorage`) |
-| `design`          | selection, move/resize gestures with preview, design actions (add, duplicate, paste, restack, delete)                                                                                                                                                                        | no                    |
+| `design`          | selection (group first), Show hidden elements, move/resize gestures with preview, design actions (add, duplicate, paste, restack, group, ungroup, join and leave groups, delete)                                                                                                                                                                        | no                    |
 | `configuration`   | the actions of the element configuration and the Page and Pages settings (each one undo step), variable and option key renames                                                                                                                                               | no                    |
 | `dialog`          | which dialog is open (and which tab it shows, which field the element dialog focuses)                                                                                                                                                                                        | no                    |
 | `color`           | the Edit color dialog session (key, light, dark, problems, removal confirmation) and the color actions (save, add, remove, move), each one undo step                                                                                                                         | no                    |
@@ -705,12 +755,13 @@ src/
 | `image`           | how images are shown (file, link, missing, broken), the Edit image dialog session (key, description, file or link, problems, removal confirmation), the queue of files to insert and the image actions (add, drop, insert, save, remove, move), each one undo step           | no                    |
 | `files`           | the file store (8.4): loading files as object URLs, adding, importing and exporting files (`files` of 8.1), marking them used and the cleanup                                                                                                                                | files in IndexedDB    | no  |
 | `table`           | the Edit table dialog session: the draft grid and its operations (cells, rows, columns, paste, CSV import), the Edit column dialog, problems, the removal and column removal confirmations, and the table actions (save with renames, add, remove, move), each one undo step | no                    |
+| `group`           | the Edit group dialog session (key, condition and its live errors, naming an anonymous group, removal confirmation) and the group actions (save, add, remove, move), each one undo step |
 | `resource-rename` | the rename dialog of a variable or of the references of an unknown color, icon, image or table                                                                                                                                                                               | no                    |
 | `undo-toast`      | describes what an undo or redo did to the resources and shows the toast with its Show action                                                                                                                                                                                 | no                    |
 | `resource-paste`  | the pending paste dialog: planned entries and the choice per entry                                                                                                                                                                                                           | no                    |
 | `toast`           | the toasts shown, with their timers                                                                                                                                                                                                                                          | no                    |
 | `settings`        | user settings: autosave, editor theme, sheet theme (and whether the sheet is dark), the height of resizable dialogs (shared, and per height key)                                                                                                                             | `localStorage`        |
-| `history`         | undo/redo timeline; the actions of `design`, `configuration`, `editor`, `color`, `icon`, `image`, `table` and `dialog` commit its steps                                                                                                                                      | no                    |
+| `history`         | undo/redo timeline; the actions of `design`, `configuration`, `editor`, `color`, `icon`, `image`, `table`, `group` and `dialog` commit its steps                                                                                                                                      | no                    |
 | `persistence`     | current location, save status, autosave, draft, open/save flows                                                                                                                                                                                                              | draft in IndexedDB    |
 | `recent`          | the last opened location and the recently opened files                                                                                                                                                                                                                       | yes                   |
 

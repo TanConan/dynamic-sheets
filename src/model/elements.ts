@@ -29,6 +29,8 @@ const baseElementSchema = z.object({
   h: cellCountSchema,
   z: z.int(),
   style: z.string(),
+  visibleWhen: z.string().default(""),
+  group: z.string().min(1).nullable().default(null),
 });
 
 export const textElementSchema = baseElementSchema.extend({
@@ -101,7 +103,7 @@ export type OrientedElement = ElementOfType<"choice" | "number">;
 export type DisplayElement = Extract<SheetElement, { type: DisplayKind }>;
 export type OptionKeyProblem = "required" | "duplicate";
 export type InputElement = ElementOfType<"number" | "checkbox" | "choice">;
-export type ElementField = "name" | "content" | "min" | "max" | "step" | "segments" | "style" | "source" | `option:${string}`;
+export type ElementField = "name" | "content" | "min" | "max" | "step" | "segments" | "style" | "source" | "visibleWhen" | "group" | `option:${string}`;
 
 export const ELEMENT_DIALOG_TABS = ["content", "variable", "options", "image", "style", "layout"] as const;
 
@@ -181,6 +183,9 @@ export function elementDialogTabOf(field: ElementField): ElementDialogTab {
   if (field === "source") {
     return "image";
   }
+  if (field === "visibleWhen" || field === "group") {
+    return "layout";
+  }
   return field.startsWith("option:") ? "options" : "variable";
 }
 
@@ -229,7 +234,7 @@ export function createElement<Type extends ElementType>(
   position: { x: number; y: number },
   takenNames: Iterable<string> = [],
 ): ElementOfType<Type> {
-  const base = { id: crypto.randomUUID(), ...position, ...defaultElementSizes[type], z: 0, style: "" };
+  const base = { id: crypto.randomUUID(), ...position, ...defaultElementSizes[type], z: 0, style: "", visibleWhen: "", group: null };
   const nameBase = defaultNameBases[type];
   const name = nameBase === undefined ? "" : uniqueName(nameBase, takenNames);
 

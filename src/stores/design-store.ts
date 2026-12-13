@@ -36,6 +36,41 @@ export const useDesignStore = defineStore("design", () => {
 
   const selectedIds = ref<string[]>([]);
   const gesture = ref<Gesture | null>(null);
+  const showHidden = ref(false);
+
+  const showsHidden = computed(() => editor.mode === "design" && showHidden.value);
+
+  const selectedGroupIds = computed(() => {
+    const ids = new Set(selectedIds.value);
+    const groupIds = new Set(selectedElements.value.flatMap((element) => (element.group === null ? [] : [element.group])));
+    return [...groupIds].filter((groupId) => sheetStore.membersOfGroup(groupId).every((member) => ids.has(member.id)));
+  });
+
+  const selectedGroupId = computed(() => {
+    const [groupId] = selectedGroupIds.value;
+    return selectedGroupIds.value.length === 1 && groupId !== undefined && sheetStore.membersOfGroup(groupId).length === selectedIds.value.length
+      ? groupId
+      : undefined;
+  });
+
+  const enclosingGroupId = computed(() => {
+    const groupId = singleSelection.value?.group ?? null;
+    return groupId !== null && sheetStore.membersOfGroup(groupId).length > 1 ? groupId : undefined;
+  });
+
+  const selectedPageId = computed(() => {
+    const pageIds = new Set(selectedIds.value.map((id) => sheetStore.findPageOfElement(id)?.id));
+    const [pageId] = pageIds;
+    return pageIds.size === 1 ? pageId : undefined;
+  });
+
+  const canGroup = computed(
+    () => selectedElements.value.length >= 2 && selectedPageId.value !== undefined && selectedElements.value.every((element) => element.group === null),
+  );
+
+  const groupedSelection = computed(() => selectedElements.value.filter((element) => element.group !== null));
+
+  const offeredGroups = computed(() => groupsOfferedFor(selectedIds.value));
 
   const selectedElements = computed(() => selectedIds.value.flatMap((id) => sheetStore.findElement(id) ?? []));
   const singleSelection = computed(() => (selectedElements.value.length === 1 ? selectedElements.value[0] : undefined));
@@ -86,12 +121,91 @@ export const useDesignStore = defineStore("design", () => {
     selectedIds.value = [elementId];
   }
 
+  function unitOf(elementId: string): string[] {
+    const group = sheetStore.findElement(elementId)?.group ?? null;
+    return group === null ? [elementId] : sheetStore.membersOfGroup(group).map((member) => member.id);
+  }
+
+  function pick(elementId: string) {
+    const group = sheetStore.findElement(elementId)?.group ?? null;
+    const insideGroup = group !== null && selectedElements.value.length > 0 && selectedElements.value.every((element) => element.group === group);
+    setSelection(insideGroup ? [elementId] : unitOf(elementId));
+  }
+
+  function collapseTo(elementId: string) {
+    const unit = unitOf(elementId);
+    const isUnitSelected = selectedIds.value.length === unit.length && unit.every(isSelected);
+    setSelection(isUnitSelected && unit.length > 1 ? [elementId] : unit);
+  }
+
   function toggle(elementId: string) {
-    selectedIds.value = isSelected(elementId) ? selectedIds.value.filter((id) => id !== elementId) : [...selectedIds.value, elementId];
+    const unit = unitOf(elementId);
+    const removed = new Set(unit);
+    selectedIds.value = unit.every(isSelected) ? selectedIds.value.filter((id) => !removed.has(id)) : [...new Set([...selectedIds.value, ...unit])];
+  }
+
+  function selectUnits(elementIds: readonly string[]) {
+    setSelection(elementIds.flatMap(unitOf));
   }
 
   function setSelection(elementIds: readonly string[]) {
     selectedIds.value = [...new Set(elementIds)];
+  }
+
+  function setShowHidden(shown: boolean) {
+    showHidden.value = shown;
+    if (!shown) {
+      selectedIds.value = selectedIds.value.filter((id) => !script.isHidden(id));
+    }
+  }
+
+  function isShown(elementId: string) {
+    return showsHidden.value || !script.isHidden(elementId);
+  }
+
+  function groupsOfferedFor(elementIds: readonly string[]) {
+    const pageIds = new Set(elementIds.map((id) => sheetStore.findPageOfElement(id)?.id));
+    const [pageId] = pageIds;
+    if (pageIds.size !== 1 || pageId === undefined) {
+      return [];
+    }
+    return sheetStore.groups.filter((group) => {
+      const members = sheetStore.membersOfGroup(group.id);
+      return members.length === 0 || sheetStore.findPageOfElement(members[0]?.id ?? "")?.id === pageId;
+    });
+  }
+
+  function groupSelection() {
+    if (canGroup.value) {
+      sheetStore.groupElements(selectedIds.value);
+      history.commit();
+    }
+  }
+
+  function ungroupSelection() {
+    const groupIds = selectedGroupIds.value;
+    if (groupIds.length > 0) {
+      groupIds.forEach((groupId) => sheetStore.ungroup(groupId));
+      history.commit();
+    }
+  }
+
+  function addToGroup(elementIds: readonly string[], groupId: string | null) {
+    if (groupId === null || groupsOfferedFor(elementIds).some((group) => group.id === groupId)) {
+      sheetStore.setElementGroup(elementIds, groupId);
+      history.commit();
+    }
+  }
+
+  function addSelectionToGroup(groupId: string) {
+    addToGroup(selectedIds.value, groupId);
+  }
+
+  function removeSelectionFromGroup() {
+    const grouped = groupedSelection.value.map((element) => element.id);
+    if (grouped.length > 0) {
+      addToGroup(grouped, null);
+    }
   }
 
   function clearSelection() {
@@ -157,11 +271,11 @@ export const useDesignStore = defineStore("design", () => {
 
   function elementsShownOn(page: Page): readonly SheetElement[] {
     const moved = transfer.value;
-    if (moved === undefined) {
-      return page.elements;
-    }
-    const staying = page.elements.filter((element) => !moved.ids.has(element.id));
-    return moved.pageId === page.id ? [...staying, ...moved.arriving] : staying;
+    const placed =
+      moved === undefined
+        ? page.elements
+        : [...page.elements.filter((element) => !moved.ids.has(element.id)), ...(moved.pageId === page.id ? moved.arriving : [])];
+    return placed.filter((element) => isShown(element.id));
   }
 
   function layerOf(element: SheetElement) {
@@ -266,11 +380,31 @@ export const useDesignStore = defineStore("design", () => {
     selectedIds,
     selectedElements,
     singleSelection,
+    selectedGroupIds,
+    selectedGroupId,
+    enclosingGroupId,
+    canGroup,
+    groupedSelection,
+    offeredGroups,
+    showHidden,
+    showsHidden,
     gesture,
     isSelected,
+    isShown,
     select,
+    pick,
+    collapseTo,
     toggle,
+    selectUnits,
     setSelection,
+    setShowHidden,
+    unitOf,
+    groupsOfferedFor,
+    groupSelection,
+    ungroupSelection,
+    addToGroup,
+    addSelectionToGroup,
+    removeSelectionFromGroup,
     clearSelection,
     startMove,
     startResize,

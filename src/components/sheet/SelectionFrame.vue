@@ -1,33 +1,32 @@
 <script lang="ts" setup>
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
 
-import { elementIcons } from "@/components/sheet/element-icons";
-import { isNamedElement, type SheetElement } from "@/model/elements";
+import type { SelectionCaption } from "@/components/sheet/selection-caption";
 import { gridAreaOf, resizeHandles, type Rect } from "@/model/layout";
+import IconGroup from "~icons/lucide/group";
 
 const props = defineProps<{
-  element: SheetElement;
   rect: Rect;
-  resizable: boolean;
-  captioned: boolean;
+  resizeFor?: string;
+  dashed?: boolean;
+  caption?: SelectionCaption;
 }>();
-
-const { t } = useI18n();
-
-const name = computed(() => (isNamedElement(props.element) ? props.element.name : ""));
 
 const gridArea = computed(() => gridAreaOf(props.rect));
 </script>
 
 <template>
-  <div class="selection-frame" :style="{ gridArea }" :data-resize-for="element.id" aria-hidden="true">
-    <span v-if="captioned" class="selection-frame__caption">
-      <component :is="elementIcons[element.type]" class="selection-frame__icon" />
-      {{ t(`elements.types.${element.type}`) }}
-      <code v-if="name !== ''" class="selection-frame__name">{{ name }}</code>
+  <div class="selection-frame" :class="{ 'selection-frame--dashed': dashed }" :style="{ gridArea }" :data-resize-for="resizeFor" aria-hidden="true">
+    <span v-if="caption" class="selection-frame__caption">
+      <component :is="caption.icon" class="selection-frame__icon" />
+      {{ caption.label }}
+      <code v-if="caption.name" class="selection-frame__name">{{ caption.name }}</code>
+      <span v-if="caption.group" class="selection-frame__group">
+        <IconGroup class="selection-frame__icon" />
+        {{ caption.group }}
+      </span>
     </span>
-    <template v-if="resizable">
+    <template v-if="resizeFor !== undefined">
       <span
         v-for="handle in resizeHandles"
         :key="handle"
@@ -46,6 +45,12 @@ const gridArea = computed(() => gridAreaOf(props.rect));
   z-index: 2147483646;
   outline: screen-px(2px) solid var(--color-primary);
   pointer-events: none;
+
+  // The group around a single selected element of it.
+  &--dashed {
+    z-index: 2147483645;
+    outline: screen-px(1.5px) dashed var(--color-primary);
+  }
 }
 
 // The caption names the selected element. It sits above the top-left corner, clear of the corner handle, and keeps
@@ -82,6 +87,16 @@ const gridArea = computed(() => gridAreaOf(props.rect));
   font-family: var(--font-family-mono);
   font-weight: var(--font-weight-regular);
   opacity: 0.85;
+}
+
+// The group of a selected element, after a thin divider.
+.selection-frame__group {
+  @include flex(row, flex-start, center, var(--space-2xs));
+  min-width: 0;
+  margin-left: var(--space-2xs);
+  padding-left: var(--space-xs);
+  border-left: 1px solid color-mix(in oklch, currentColor 40%, transparent);
+  font-weight: var(--font-weight-regular);
 }
 
 // Handles keep the same size on screen at every zoom level. Touch screens only get the bottom-right handle:

@@ -15,7 +15,7 @@ describe("element clipboard format", () => {
 
   it("carries the resources the elements need", () => {
     const elements = [createElement("text", { x: 0, y: 0 })];
-    const copied = copiedElements(elements, {}, { swatch: { red: { value: "#f00" } } });
+    const copied = copiedElements(elements, {}, [], { swatch: { red: { value: "#f00" } } });
     expect(parseElements(serializeElements(copied))?.resources).toEqual({ swatch: { red: { value: "#f00" } } });
   });
 
@@ -24,6 +24,7 @@ describe("element clipboard format", () => {
     expect(parseElements(JSON.stringify({ format: "dynamic-sheet-elements", version: 1, elements }))).toEqual({
       elements,
       values: {},
+      groups: [],
       resources: {},
       files: {},
     });
@@ -32,7 +33,7 @@ describe("element clipboard format", () => {
   it("ignores text that is not a list of elements", () => {
     expect(parseElements("hello")).toBeUndefined();
     expect(parseElements('{"format":"dynamic-sheet"}')).toBeUndefined();
-    expect(parseElements(serializeElements({ elements: [], values: {}, resources: {}, files: {} }))).toBeUndefined();
+    expect(parseElements(serializeElements({ elements: [], values: {}, groups: [], resources: {}, files: {} }))).toBeUndefined();
     expect(parseElements(JSON.stringify({ format: "dynamic-sheet-elements", version: 1, elements: [{ type: "unknown" }] }))).toBeUndefined();
   });
 });

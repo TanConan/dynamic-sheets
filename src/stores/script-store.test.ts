@@ -308,4 +308,51 @@ describe("script store", () => {
       expect(script.unknownVariables).toEqual([]);
     });
   });
+
+  it("hides elements whose own condition or group condition is false", () => {
+    const { sheet, script, add } = setup();
+    const toggle = add("checkbox", { name: "details" });
+    const own = add("text", { content: "Own", visibleWhen: "details" });
+    const grouped = add("text", { content: "Grouped" });
+    sheet.addGroup({ id: "spells", key: "spells", visibleWhen: "!details" });
+    sheet.setElementGroup([grouped.id], "spells");
+
+    expect(script.isHidden(own.id)).toBe(true);
+    expect(script.isHidden(grouped.id)).toBe(false);
+
+    sheet.setValue(toggle.id, true);
+    expect(script.isHidden(own.id)).toBe(false);
+    expect(script.isHidden(grouped.id)).toBe(true);
+    expect(script.isHidden(toggle.id)).toBe(false);
+  });
+
+  it("keeps elements with a broken condition visible and reports the error", () => {
+    const { sheet, script, add } = setup();
+    const element = add("text", { content: "Shown", visibleWhen: "1 + 1" });
+    const member = add("text", { content: "Member" });
+    sheet.addGroup({ id: "broken", key: "broken", visibleWhen: "level ==" });
+    sheet.setElementGroup([member.id], "broken");
+
+    expect(script.isHidden(element.id)).toBe(false);
+    expect(script.fieldErrorsOf(element.id).visibleWhen.map((error) => error.code)).toEqual(["expectedType"]);
+    expect([...script.errorFieldsOf(element.id).values()]).toEqual(["visibleWhen"]);
+    expect(script.isHidden(member.id)).toBe(false);
+    expect(script.groupErrorsOf("broken")).toHaveLength(1);
+    expect(script.errorsOf(member.id)).toEqual([]);
+  });
+
+  it("lists conditions and group members as uses", () => {
+    const { sheet, script, add } = setup();
+    add("checkbox", { name: "details" });
+    const shown = add("text", { content: "Shown", visibleWhen: "details" });
+    const member = add("text", { content: "Member" });
+    sheet.addGroup({ id: "g", key: "extras", visibleWhen: "details && details" });
+    sheet.setElementGroup([member.id], "g");
+
+    expect(script.usesOf("details").map((use) => use.kind)).toEqual(["element", "group", "group"]);
+    expect(script.usesOf("details")[0]).toMatchObject({ elementId: shown.id, field: "visibleWhen" });
+    expect(script.usesOf("#group.extras")).toEqual([{ kind: "member", target: "#group.extras", elementId: member.id }]);
+    expect(script.conditionErrorsOf("details")).toEqual([]);
+    expect(script.conditionErrorsOf("details +").map((error) => error.code)).not.toEqual([]);
+  });
 });
