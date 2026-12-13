@@ -33,12 +33,12 @@ Work happens in phases: one phase is finished before the next one starts. When a
 | 17    | Tables and lookups: Tables tab, Edit table dialog with grid, CSV import, `#table.key.column[…]` lookups                      | [3.14](docs/spec.md#314-table-lookups), [6.9.7](docs/spec.md#697-tables-tab) |
 | 18    | Anonymous inline controls, `;` makes every inline control, `verticalAlign` for inline images, pasting a cancelled image link | [3.10](docs/spec.md#310-inline-controls), [3.11](docs/spec.md#311-resource-references), [3.12](docs/spec.md#312-options-of-rendered-values-and-style) |
 | 19    | Visibility conditions and groups: Visible when of elements and named groups, anonymous and named groups, Groups tab        | [4.4](docs/spec.md#44-visibility-and-groups), [6.9.8](docs/spec.md#698-groups-tab) |
+| 20    | Functions and buttons: Functions tab, Edit function dialog with code field, button element, Enabled when for every fillable control | [3.15](docs/spec.md#315-functions), [4.5](docs/spec.md#45-enabled-when), [6.9.9](docs/spec.md#699-functions-tab) |
 
 ### Next
 
 | Phase | Scope                                   | Todo                                          |
 | ----- | --------------------------------------- | --------------------------------------------- |
-| 20    | Functions, buttons and Enabled when     | [12](docs/todo.md#12-functions-and-buttons)   |
 | 21    | Number formatting                       | [16](docs/todo.md#16-number-formatting)       |
 | 22    | Element styling (border, background, …) | [19](docs/todo.md#19-element-styling)         |
 | 23    | Boxes and dividers                      | [18](docs/todo.md#18-boxes-and-dividers)      |

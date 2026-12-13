@@ -1,4 +1,5 @@
-import { builtins } from "@/script/builtins";
+import { builtins, RANDOM_FUNCTION } from "@/script/builtins";
+import { commentStart } from "@/script/function-body";
 import { controlKindOf, declarationChoiceKeys } from "@/script/controls";
 import { IMAGE_KEYWORD_OPTIONS, isImageKeywordOption } from "@/script/image-size";
 import { optionNames, SUBJECT_DISPLAYS, type OptionSubject } from "@/script/options";
@@ -17,7 +18,7 @@ import {
   type ValueType,
 } from "@/script/values";
 
-export type CompletionMode = "template" | "expression";
+export type CompletionMode = "template" | "expression" | "body";
 
 export type CompletionKind =
   | "expression"
@@ -53,6 +54,17 @@ export interface CompletionVariable {
   detail: string;
   options: readonly string[];
   value?: Value;
+  assignable?: boolean;
+}
+
+export interface CompletionFunction {
+  name: string;
+  detail: string;
+}
+
+export interface BodyCompletionContext {
+  parameters: readonly string[];
+  functions: readonly CompletionFunction[];
 }
 
 export type CompletionPreview = { kind: "color"; color: string } | { kind: "icon"; image: string } | { kind: "image"; url: string };
@@ -79,6 +91,7 @@ export interface CompletionRequest {
   explicit: boolean;
   typed?: string | null;
   stylePlace?: StylePlace;
+  body?: BodyCompletionContext;
 }
 
 export interface CompletionItem {
@@ -121,6 +134,7 @@ interface EntryList {
 interface Context {
   variables: readonly CompletionVariable[];
   resources: CompletionResources;
+  names?: readonly CompletionItem[];
 }
 
 const IDENTIFIER_BEFORE = /[A-Za-z_][A-Za-z0-9_]*$/;
@@ -143,6 +157,8 @@ const REFERENCE_TAB_BEFORE = /#([A-Za-z_][A-Za-z0-9_]*)?$/;
 const REFERENCE_KEY_BEFORE = /#([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)?$/;
 const TABLE_COLUMN_BEFORE = /#table\.([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)?$/;
 const TABLE_KEY_COLUMN_BEFORE = /#table\.([A-Za-z_][A-Za-z0-9_]*)(?:\.[A-Za-z_][A-Za-z0-9_]*)?\[\s*([A-Za-z_][A-Za-z0-9_]*)?$/;
+const SHEET_VARIABLE_BEFORE = /@([A-Za-z_][A-Za-z0-9_]*)?$/;
+const LOCAL_DECLARATION = /^\s*let\s+([A-Za-z_][A-Za-z0-9_]*)/gm;
 const ENTRY_TRIGGERS = new Set([";", ",", " ", "{"]);
 const DISPLAY_TRIGGERS = new Set([" ", ":"]);
 
@@ -189,6 +205,9 @@ export function complete(
 ): Completion | undefined {
   const { source, caret, mode } = request;
   const context: Context = { variables, resources };
+  if (mode === "body") {
+    return completeBody(request, context);
+  }
   const tag = tagAt(source, caret);
   const fieldStyle = mode === "expression" ? request.stylePlace : undefined;
 
@@ -196,6 +215,54 @@ export function complete(
     return tag.sigil === "@" ? completeDeclaration(request, tag.contentStart, context) : completeInterpolation(request, tag.contentStart, context, fieldStyle);
   }
   return mode === "expression" ? completeExpression(request, 0, context, { stylePlace: fieldStyle }) : completeText(request, variables);
+}
+
+function completeBody(request: CompletionRequest, context: Context): Completion | undefined {
+  const { source, caret, explicit, typed } = request;
+  const lineStart = source.lastIndexOf("\n", caret - 1) + 1;
+  const line = source.slice(lineStart, caret);
+  if (commentStart(line) !== undefined) {
+    return undefined;
+  }
+  const sheetMatch = openStringStart(line) === undefined ? SHEET_VARIABLE_BEFORE.exec(line) : null;
+  if (sheetMatch !== null) {
+    const prefix = sheetMatch[1] ?? "";
+    if (!explicit && (typed == null || !(typed === "@" || IDENTIFIER_CHAR.test(typed)))) {
+      return undefined;
+    }
+    const to = caret + (IDENTIFIER_AFTER.exec(source.slice(caret))?.[0].length ?? 0);
+    const items = context.variables
+      .toSorted((a, b) => Number(b.assignable === true) - Number(a.assignable === true))
+      .map((variable): CompletionItem => ({
+        kind: "variable",
+        label: variable.name,
+        detail: variable.detail,
+        insert: variable.name,
+        caret: variable.name.length,
+      }));
+    return result(caret - prefix.length, to, filterByPrefix(items, prefix, !explicit));
+  }
+  return completeExpression(request, lineStart, { ...context, names: bodyNameItems(source.slice(0, lineStart), request.body) });
+}
+
+function bodyNameItems(before: string, body: BodyCompletionContext | undefined): CompletionItem[] {
+  const locals = [...new Set([...(body?.parameters ?? []), ...[...before.matchAll(LOCAL_DECLARATION)].map((match) => match[1] ?? "")])].filter(Boolean);
+  const localItems = locals.map((name): CompletionItem => ({ kind: "variable", label: name, insert: name, caret: name.length }));
+  const functionItems = (body?.functions ?? []).map((sheetFunction): CompletionItem => ({
+    kind: "function",
+    label: sheetFunction.name,
+    detail: sheetFunction.detail,
+    insert: `${sheetFunction.name}()`,
+    caret: sheetFunction.name.length + 1,
+  }));
+  const randomItem: CompletionItem = {
+    kind: "function",
+    label: RANDOM_FUNCTION,
+    detail: `${RANDOM_FUNCTION}(min, max)`,
+    insert: `${RANDOM_FUNCTION}()`,
+    caret: RANDOM_FUNCTION.length + 1,
+  };
+  return [...localItems, ...functionItems, ...builtinItems(), randomItem, ...booleanItems()];
 }
 
 function completeText(request: CompletionRequest, variables: readonly CompletionVariable[]): Completion | undefined {
@@ -425,7 +492,7 @@ function completeExpression(request: CompletionRequest, contentStart: number, co
     return undefined;
   }
 
-  return result(from, to, filterByPrefix(nameItems(variables), prefix, !explicit));
+  return result(from, to, filterByPrefix(namesOf(context), prefix, !explicit));
 }
 
 function completeReference(request: CompletionRequest, content: string, context: Context): { completion: Completion | undefined } | undefined {
@@ -438,7 +505,7 @@ function completeReference(request: CompletionRequest, content: string, context:
       return { completion: undefined };
     }
     const columns = columnItems(table, context, (column) => `${column}: `);
-    return { completion: result(caret - prefix.length, to, filterByPrefix([...columns, ...nameItems(context.variables)], prefix, !explicit)) };
+    return { completion: result(caret - prefix.length, to, filterByPrefix([...columns, ...namesOf(context)], prefix, !explicit)) };
   }
   const columnMatch = TABLE_COLUMN_BEFORE.exec(content);
   if (columnMatch !== null) {
@@ -525,6 +592,10 @@ function quotedKeyItems(kind: CompletionKind, keys: readonly string[]): Completi
   return keys.map((key): CompletionItem => ({ kind, label: `"${key}"`, insert: `"${key}"`, caret: key.length + 2 }));
 }
 
+function namesOf(context: Context): readonly CompletionItem[] {
+  return context.names ?? nameItems(context.variables);
+}
+
 function nameItems(variables: readonly CompletionVariable[]): CompletionItem[] {
   const variableItems = variables.map((variable): CompletionItem => ({
     kind: "variable",
@@ -533,15 +604,21 @@ function nameItems(variables: readonly CompletionVariable[]): CompletionItem[] {
     insert: variable.name,
     caret: variable.name.length,
   }));
-  const functionItems = [...builtins].map(([name, builtin]): CompletionItem => ({
+  return [...variableItems, ...builtinItems(), ...booleanItems()];
+}
+
+function builtinItems(): CompletionItem[] {
+  return [...builtins].map(([name, builtin]): CompletionItem => ({
     kind: "function",
     label: name,
     detail: builtin.arity === "unary" ? `${name}(x)` : `${name}(a, b, …)`,
     insert: `${name}()`,
     caret: name.length + 1,
   }));
-  const booleanItems = ["true", "false"].map((value): CompletionItem => ({ kind: "boolean", label: value, insert: value, caret: value.length }));
-  return [...variableItems, ...functionItems, ...booleanItems];
+}
+
+function booleanItems(): CompletionItem[] {
+  return ["true", "false"].map((value): CompletionItem => ({ kind: "boolean", label: value, insert: value, caret: value.length }));
 }
 
 function bracketItem(sigil: "$" | "@"): CompletionItem {

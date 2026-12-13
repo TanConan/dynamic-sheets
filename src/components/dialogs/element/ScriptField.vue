@@ -15,7 +15,7 @@ import type { CompletionMode } from "@/script/completion";
 const props = defineProps<{
   label: string;
   mode: CompletionMode;
-  type: ValueType;
+  type?: ValueType;
   hint?: string;
   error?: string;
   hideLabel?: boolean;

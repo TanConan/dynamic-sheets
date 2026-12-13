@@ -2,8 +2,10 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
+import ButtonSettings from "@/components/dialogs/element/ButtonSettings.vue";
 import DisplayField from "@/components/dialogs/element/DisplayField.vue";
 import ElementProblems from "@/components/dialogs/element/ElementProblems.vue";
+import EnabledWhenField from "@/components/dialogs/element/EnabledWhenField.vue";
 import ImageSettings from "@/components/dialogs/element/ImageSettings.vue";
 import LayoutSettings from "@/components/dialogs/element/LayoutSettings.vue";
 import NameField from "@/components/dialogs/element/NameField.vue";
@@ -18,7 +20,7 @@ import AppDialog from "@/components/ui/AppDialog.vue";
 import FieldGroup from "@/components/ui/FieldGroup.vue";
 import type { ChoiceOption } from "@/components/ui/types";
 import { useDialogOpen } from "@/composables/use-dialog-open";
-import { elementDialogTabOf, elementDialogTabs, isNamedElement, type ElementDialogTab, type SheetElement } from "@/model/elements";
+import { elementDialogTabOf, elementDialogTabs, isFillableElement, isNamedElement, type ElementDialogTab, type SheetElement } from "@/model/elements";
 import { useDesignStore } from "@/stores/design-store";
 import { useDialogStore, type FieldFocus } from "@/stores/dialog-store";
 import { useScriptStore } from "@/stores/script-store";
@@ -26,12 +28,21 @@ import { useSheetStore } from "@/stores/sheet-store";
 import IconImage from "~icons/lucide/image";
 import IconLayoutGrid from "~icons/lucide/layout-grid";
 import IconList from "~icons/lucide/list";
+import IconMousePointerClick from "~icons/lucide/mouse-pointer-click";
 import IconPalette from "~icons/lucide/palette";
 import IconTrash from "~icons/lucide/trash";
 import IconType from "~icons/lucide/type";
 import IconVariable from "~icons/lucide/variable";
 
-const TAB_ICONS = { content: IconType, image: IconImage, variable: IconVariable, options: IconList, style: IconPalette, layout: IconLayoutGrid } as const;
+const TAB_ICONS = {
+  content: IconType,
+  image: IconImage,
+  variable: IconVariable,
+  button: IconMousePointerClick,
+  options: IconList,
+  style: IconPalette,
+  layout: IconLayoutGrid,
+} as const;
 
 const { t } = useI18n();
 const dialogs = useDialogStore();
@@ -46,9 +57,10 @@ const body = useTemplateRef("body");
 
 const element = computed(() => (elementId.value === null ? undefined : sheetStore.findElement(elementId.value)));
 
-const tabsWithProblems = computed(
-  () => new Set(element.value === undefined ? [] : [...script.errorFieldsOf(element.value.id).values()].map(elementDialogTabOf)),
-);
+const tabsWithProblems = computed(() => {
+  const current = element.value;
+  return new Set(current === undefined ? [] : [...script.errorFieldsOf(current.id).values()].map((field) => elementDialogTabOf(field, current.type)));
+});
 
 const tabs = computed<ChoiceOption<ElementDialogTab>[]>(() =>
   element.value === undefined
@@ -94,14 +106,17 @@ function selectTab(next: ElementDialogTab | undefined) {
 }
 
 async function showField({ field, caret }: FieldFocus) {
-  tab.value = elementDialogTabOf(field);
+  if (element.value === undefined) {
+    return;
+  }
+  tab.value = elementDialogTabOf(field, element.value.type);
   await nextTick();
-  const control = body.value?.querySelector(`[data-field="${CSS.escape(field)}"]`)?.querySelector<HTMLInputElement | HTMLTextAreaElement>("input, textarea");
+  const control = body.value?.querySelector(`[data-field="${CSS.escape(field)}"]`)?.querySelector<HTMLElement>("input, textarea, [role='combobox']");
   if (control === null || control === undefined) {
     return;
   }
   control.focus();
-  if (caret !== undefined) {
+  if (caret !== undefined && (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement)) {
     control.setSelectionRange(caret, caret);
   }
 }
@@ -137,6 +152,11 @@ function remove() {
         <OrientedDisplaySettings v-if="element.type === 'number' || element.type === 'choice'" :element="element" />
         <NumberRangeSettings v-if="element.type === 'number'" :element="element" />
         <DisplayField v-if="element.type === 'checkbox'" :element="element" icon-only />
+        <EnabledWhenField v-if="isFillableElement(element)" :element="element" />
+      </FieldGroup>
+
+      <FieldGroup v-else-if="tab === 'button' && element.type === 'button'">
+        <ButtonSettings :element="element" />
       </FieldGroup>
 
       <FieldGroup v-else-if="tab === 'options' && element.type === 'choice'">

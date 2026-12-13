@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { markRaw, shallowRef, type Component } from "vue";
 
 import type { Tone } from "@/components/ui/types";
+import { richMessageText, type RichMessage } from "@/i18n/rich-message";
 import IconCircleAlert from "~icons/lucide/circle-alert";
 
 export const TOAST_DURATION = 6000;
@@ -13,7 +14,7 @@ export interface ToastAction {
 }
 
 export interface ToastOptions {
-  message: string;
+  message: RichMessage;
   icon?: Component;
   tone?: Tone;
   duration?: number;
@@ -24,7 +25,7 @@ export interface ToastOptions {
 export interface Toast {
   id: number;
   replaces?: string;
-  message: string;
+  message: RichMessage;
   icon?: Component;
   tone: Tone;
   action?: ToastAction;
@@ -38,7 +39,9 @@ export const useToastStore = defineStore("toast", () => {
   function show({ message, icon, tone = "neutral", duration = TOAST_DURATION, action, replaces }: ToastOptions) {
     const toast: Toast = { id: nextId++, message, icon: icon === undefined ? undefined : markRaw(icon), tone, action, replaces };
     const others = toasts.value.filter(
-      (candidate) => (candidate.message !== message || candidate.tone !== tone) && (replaces === undefined || candidate.replaces !== replaces),
+      (candidate) =>
+        (richMessageText(candidate.message) !== richMessageText(message) || candidate.tone !== tone) &&
+        (replaces === undefined || candidate.replaces !== replaces),
     );
     const kept = others.slice(Math.max(0, others.length - MAX_TOASTS + 1));
     toasts.value.filter((candidate) => !kept.includes(candidate)).forEach((candidate) => stopTimer(candidate.id));
@@ -50,7 +53,7 @@ export const useToastStore = defineStore("toast", () => {
     return toast.id;
   }
 
-  function showError(message: string) {
+  function showError(message: RichMessage) {
     return show({ message, icon: IconCircleAlert, tone: "danger" });
   }
 

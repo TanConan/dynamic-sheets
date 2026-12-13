@@ -15,7 +15,8 @@
     "moveDown": "Move down",
     "moveLeft": "Move left",
     "moveRight": "Move right",
-    "show": "Show"
+    "show": "Show",
+    "confirm": "Confirm"
   },
   "appDialog": {
     "resize": "Resize the dialog"
@@ -56,12 +57,14 @@
       "number": "Number",
       "checkbox": "Checkbox",
       "choice": "Choice",
-      "image": "Image"
+      "image": "Image",
+      "button": "Button"
     },
     "groups": {
       "static": "Static",
       "fillable": "Fillable"
-    }
+    },
+    "defaultButtonLabel": "Button"
   },
   "design": {
     "addElement": "Add element",
@@ -146,6 +149,7 @@
       "image": "Image",
       "variable": "Variable",
       "options": "Options",
+      "button": "Button",
       "style": "Style",
       "layout": "Layout"
     },
@@ -162,7 +166,18 @@
     "groupHint": "Grouped elements are selected and moved together. Only groups on this page are offered.",
     "noGroup": "None",
     "visibleWhen": "Visible when",
-    "visibleWhenHint": "Shown only while this is true, like {example}. Empty means always visible."
+    "visibleWhenHint": "Shown only while this is true, like {example}. Empty means always visible.",
+    "enabledWhen": "Enabled when",
+    "enabledWhenHint": "A condition, e.g. {example}. While it is false, the value cannot be changed by hand. Empty: always enabled.",
+    "buttonLabel": "Label",
+    "buttonLabelHint": "The text on the button. It may show values, e.g. {example}.",
+    "function": "Function",
+    "noFunction": "No function",
+    "argument": "Argument {name}",
+    "refArgumentHint": "The variable the function changes through this parameter.",
+    "chooseVariable": "Choose a variable",
+    "confirmation": "Confirmation",
+    "confirmationHint": "Optional. When set, pressing the button asks this question before the function runs."
   },
   "displays": {
     "checkbox": {
@@ -239,7 +254,6 @@
       "tables": "Tables",
       "groups": "Groups"
     },
-    "notImplemented": "Not yet implemented",
     "renameReferences": "Rename the references to {name}"
   },
   "variablesTab": {
@@ -332,6 +346,49 @@
       "exact": "Exact",
       "threshold": "Threshold"
     }
+  },
+  "functionsTab": {
+    "hint": "Functions change values of the sheet. They run when a button that uses them is pressed.",
+    "add": "Add function",
+    "edit": "Edit function {name}",
+    "noMatches": "No function matches \"{query}\".",
+    "unknown": "Unknown functions",
+    "addUnknown": "Add a function as {name}",
+    "hasErrors": "Has errors"
+  },
+  "editFunctionDialog": {
+    "title": "Edit function",
+    "addTitle": "Add function",
+    "name": "Name",
+    "description": "Description",
+    "descriptionHint": "Optional, shown when a button picks the function.",
+    "nameProblems": {
+      "required": "A name is required",
+      "invalid": "A name may only contain letters, digits and underscores, and must not start with a digit",
+      "taken": "There already is a function named \"{name}\"",
+      "reserved": "\"{name}\" is a reserved name"
+    },
+    "parameters": "Parameters",
+    "noParameters": "No parameters.",
+    "parameterName": "Name of parameter {index}",
+    "parameterProblems": {
+      "required": "A name is required",
+      "duplicate": "There already is a parameter named \"{name}\"",
+      "reserved": "\"{name}\" is a reserved name"
+    },
+    "ref": "ref",
+    "addParameter": "Add parameter",
+    "removeParameter": "Remove parameter {name}",
+    "body": "Body",
+    "bodyHint": "Tab indents. Press Escape, then Tab to leave the field.",
+    "problems": "{count} problem | {count} problems",
+    "problemAtLine": "Line {line}: {message}",
+    "add": "Add",
+    "save": "Save",
+    "remove": "Remove",
+    "removeUsedTitle": "Remove a used function?",
+    "removeUsedMessage": "The function {name} is used once. Its use becomes an error. | The function {name} is used {count} times. Its uses become errors.",
+    "removeAnyway": "Remove anyway"
   },
   "editTableDialog": {
     "title": "Edit table",
@@ -524,7 +581,8 @@
       "sheetName": "Sheet name",
       "images": "Image {name}",
       "tables": "Table {name}",
-      "groups": "Group {name}"
+      "groups": "Group {name}",
+      "functions": "Function {name}"
     },
     "quoted": "“{name}”",
     "order": {
@@ -533,7 +591,8 @@
       "pages": "Page",
       "images": "Image",
       "tables": "Table",
-      "groups": "Group"
+      "groups": "Group",
+      "functions": "Function"
     },
     "count": {
       "colors": "{count} color | {count} colors",
@@ -547,7 +606,8 @@
       "sheetName": "sheet name",
       "images": "{count} image | {count} images",
       "tables": "{count} table | {count} tables",
-      "groups": "{count} group | {count} groups"
+      "groups": "{count} group | {count} groups",
+      "functions": "{count} function | {count} functions"
     },
     "restored": "{subject} restored",
     "removed": "{subject} removed",
@@ -561,6 +621,8 @@
     "reorderedAgain": "{subject} order changed again",
     "undone": "Change undone",
     "redone": "Change redone",
+    "actionUndone": "{action} undone",
+    "actionRedone": "{action} redone",
     "several": {
       "restored": "{subjects} restored",
       "removed": "{subjects} removed",
@@ -582,6 +644,10 @@
     "variables": {
       "title": "Rename variable",
       "hint": "Every use of {name} on the sheet is renamed with it."
+    },
+    "functions": {
+      "title": "Rename function references",
+      "hint": "Every reference to the unknown function {name} gets the new name, which may also be an existing function."
     },
     "colors": {
       "title": "Rename color references",
@@ -618,14 +684,22 @@
       "source": "Image",
       "style": "Style",
       "visibleWhen": "Visible when",
-      "group": "Group"
+      "group": "Group",
+      "label": "Label",
+      "function": "Function",
+      "confirmation": "Confirmation",
+      "enabledWhen": "Enabled when"
     },
     "none": "Not used",
     "showUses": "Show the use of {name} | Show the {count} uses of {name}",
     "table": "Table",
     "tableCells": "{column}, {count} row | {column}, {count} rows",
     "group": "group {name}",
-    "groupIcon": "Group"
+    "groupIcon": "Group",
+    "argument": "Argument {name}",
+    "function": "function {name}",
+    "functionIcon": "Function",
+    "line": "Line {line}"
   },
   "pasteResourcesDialog": {
     "title": "Paste resources",
@@ -704,7 +778,22 @@
       "unknownTableColumn": "The table \"{table}\" has no column \"{column}\"",
       "noTableRow": "The table \"{table}\" has no row for {value}",
       "emptyTableCell": "The matching row of \"{table}\" has no {column}",
-      "thresholdNeedsNumbers": "\"{table}\" looks up by threshold, so its column \"{column}\" must hold numbers"
+      "thresholdNeedsNumbers": "\"{table}\" looks up by threshold, so its column \"{column}\" must hold numbers",
+      "unknownLocal": "Unknown name \"{name}\" – sheet variables are written with an at sign in functions",
+      "invalidStatement": "Expected a statement: let, an assignment, if or a function call",
+      "unclosedBlock": "A block is not closed with a closing brace",
+      "unexpectedClosing": "This closing brace has no open block",
+      "shadowedName": "\"{name}\" is already a parameter or a local variable here",
+      "notAssignable": "\"{name}\" cannot be changed: only numbers, checkboxes, choices and fixed values in textareas can",
+      "valueParameterAssigned": "\"{name}\" is a value parameter and cannot be assigned – make it a ref parameter",
+      "notAReference": "The argument for the ref parameter \"{parameter}\" must name a variable that can be changed",
+      "recursion": "Functions call each other in a circle: {names}",
+      "randomOutsideFunction": "random() is only available inside functions",
+      "sheetVariableOutsideFunction": "Sheet variables with an at sign are only written inside functions",
+      "functionRequired": "Choose a function",
+      "functionHasErrors": "The function \"{name}\" has errors",
+      "missingArgument": "The argument for \"{parameter}\" is missing",
+      "plainTextRequired": "Expected plain text without markup"
     }
   },
   "sheetFile": {
@@ -847,5 +936,8 @@
     "open": "Open file",
     "other": "Other sheet…",
     "newSheet": "New sheet"
+  },
+  "button": {
+    "runError": "{function}, line {line}: {message}"
   }
 }

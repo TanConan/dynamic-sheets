@@ -22,11 +22,14 @@ export function tableColumnTarget(table: string, column: string | undefined) {
   return column === undefined ? `${referenceTarget(TABLE_TAB, table)}[]` : `${referenceTarget(TABLE_TAB, table)}.${column}`;
 }
 
-export function expressionOccurrences(expression: Expression, controlOption?: ControlOptionPlace): Occurrence[] {
+export function expressionOccurrences(expression: Expression, controlOption?: ControlOptionPlace, inBody = false): Occurrence[] {
   const occurrences: Occurrence[] = [];
   const place = controlOption === undefined ? {} : { controlOption };
   walkExpression(expression, (node) => {
     if (node.kind === "identifier") {
+      if (inBody && node.sheet !== true) {
+        return;
+      }
       occurrences.push({ target: node.name, span: node.span, expression: expression.span, ...place });
     } else if (node.kind === "reference") {
       occurrences.push({ target: referenceTarget(node.tab, node.key), span: node.span, expression: expression.span, ...place });

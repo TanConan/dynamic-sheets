@@ -18,6 +18,26 @@ export const useConfigurationStore = defineStore("configuration", () => {
     history.commit(`element:${elementId}:${Object.keys(patch).join()}`);
   }
 
+  function setArgument(elementId: string, parameter: string, source: string) {
+    const element = sheetStore.findElement(elementId);
+    if (element?.type !== "button") {
+      return;
+    }
+    sheetStore.updateElement(elementId, { arguments: { ...element.arguments, [parameter]: source } });
+    history.commit(`argument:${elementId}:${parameter}`);
+  }
+
+  function setFunction(elementId: string, name: string) {
+    const element = sheetStore.findElement(elementId);
+    if (element?.type !== "button" || element.function === name) {
+      return;
+    }
+    const params = sheetStore.findFunction(name)?.params ?? [];
+    const kept = Object.fromEntries(Object.entries(element.arguments).filter(([parameter]) => params.some((param) => param.name === parameter)));
+    sheetStore.updateElement(elementId, { function: name, arguments: kept });
+    history.commit();
+  }
+
   function resizeElement(elementId: string, rect: Rect) {
     sheetStore.resizeElement(elementId, rect);
     history.commit(`resize:${elementId}`);
@@ -117,6 +137,8 @@ export const useConfigurationStore = defineStore("configuration", () => {
 
   return {
     updateElement,
+    setArgument,
+    setFunction,
     resizeElement,
     nameProblem,
     renameVariable,

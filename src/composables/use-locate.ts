@@ -6,6 +6,7 @@ import type { ElementField } from "@/model/elements";
 import { useDesignStore } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
 import { useEditorStore, type EditorMode } from "@/stores/editor-store";
+import { useFunctionStore } from "@/stores/function-store";
 import { useGroupStore } from "@/stores/group-store";
 import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
@@ -23,6 +24,7 @@ export function useLocate() {
   const design = useDesignStore();
   const script = useScriptStore();
   const groups = useGroupStore();
+  const functions = useFunctionStore();
 
   function showInDesign(elementIds: readonly string[]) {
     editor.setMode("design");
@@ -87,5 +89,10 @@ export function useLocate() {
     groups.edit(groupKey, "resources");
   }
 
-  return { locate, locateGroup, showElements, showSheetName };
+  function locateFunction(name: string, caret?: number) {
+    dialogs.open({ kind: "resources", tab: "functions", highlight: [name] });
+    functions.edit(name, caret);
+  }
+
+  return { locate, locateGroup, locateFunction, showElements, showSheetName };
 }

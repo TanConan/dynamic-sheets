@@ -20,6 +20,7 @@ export type DialogRequest =
   | { kind: "settings"; tab?: SettingsTab; highlight?: readonly string[] }
   | { kind: "resources"; tab?: ResourceTab; highlight?: readonly string[] }
   | { kind: "paste-resources" }
+  | { kind: "button-confirmation"; elementId: string }
   | { kind: "open" }
   | { kind: "save-target" }
   | { kind: "leave-sheet" };

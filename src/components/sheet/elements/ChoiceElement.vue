@@ -49,6 +49,7 @@ provideStaticTags();
     :display="element.display"
     :orientation="element.orientation"
     :label="fallbackName"
+    :disabled="script.isDisabled(element.id)"
     :aria-labelledby="labelIds.length > 0 ? labelIds.join(' ') : undefined"
     :data-scroll-container="element.display === 'radio' ? '' : undefined"
     @change="editor.setValue(element.id, $event)"

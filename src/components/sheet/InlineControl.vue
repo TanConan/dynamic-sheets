@@ -12,7 +12,10 @@ import { stringParts, type InlineControl, type Span, type Value } from "@/script
 
 const props = defineProps<{
   control: InlineControl;
+  disabled?: boolean;
 }>();
+
+const isDisabled = computed(() => props.disabled || props.control.disabled === true);
 
 const emit = defineEmits<{
   change: [span: Span, value: Value];
@@ -69,7 +72,7 @@ function choose(key: string) {
     data-control
     :checked="control.checked"
     :display="control.display"
-    :disabled="control.valueSpan === undefined"
+    :disabled="isDisabled || control.valueSpan === undefined"
     :aria-label="label"
     @change="toggle"
   />
@@ -88,6 +91,7 @@ function choose(key: string) {
     :segments="control.segments"
     :label="label"
     :readonly="control.valueSpan === undefined"
+    :disabled="isDisabled"
     @preview="preview"
     @change="changeNumber"
     @cancel="emit('cancel')"
@@ -102,6 +106,7 @@ function choose(key: string) {
     :options="options"
     :display="control.display"
     :label="label"
+    :disabled="isDisabled"
     @change="choose"
   >
     <template #label="{ option }">

@@ -7,7 +7,7 @@ import type { CompletionListItem } from "@/components/ui/CompletionList.vue";
 import type { FloatingAnchor } from "@/components/ui/floating-position";
 import type { TemplateTarget } from "@/composables/template-target";
 import { useCompletionResources } from "@/composables/use-completion-resources";
-import { complete, type Completion, type CompletionKind, type CompletionMode, type CompletionVariable } from "@/script/completion";
+import { complete, type BodyCompletionContext, type Completion, type CompletionKind, type CompletionMode, type CompletionVariable } from "@/script/completion";
 import { formatValue, type StylePlace } from "@/script";
 import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
@@ -33,6 +33,7 @@ export interface TemplateCompletionOptions {
   mode: CompletionMode;
   allowDeclarations: boolean;
   stylePlace?: StylePlace;
+  body?: () => BodyCompletionContext;
 }
 
 const IDENTIFIER_CHAR = /^[A-Za-z0-9_]$/;
@@ -96,6 +97,7 @@ export function useTemplateCompletion(target: () => TemplateTarget | undefined, 
           ...script.choiceKeysOf(variable.name),
         ],
         ...(variable.result.ok ? { value: variable.result.value } : {}),
+        ...(options.body !== undefined && script.isAssignable(variable.name) ? { assignable: true } : {}),
       })),
   );
 
@@ -118,7 +120,16 @@ export function useTemplateCompletion(target: () => TemplateTarget | undefined, 
       return;
     }
     const next = complete(
-      { source: current.text(), caret, mode: options.mode, allowDeclarations: options.allowDeclarations, stylePlace: options.stylePlace, explicit, typed },
+      {
+        source: current.text(),
+        caret,
+        mode: options.mode,
+        allowDeclarations: options.allowDeclarations,
+        stylePlace: options.stylePlace,
+        explicit,
+        typed,
+        body: options.body?.(),
+      },
       variables.value,
       resources.value,
     );

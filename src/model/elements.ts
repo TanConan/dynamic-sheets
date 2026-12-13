@@ -44,9 +44,12 @@ export const labelElementSchema = baseElementSchema.extend({
   for: z.string().nullable(),
 });
 
+const enabledWhenSchema = z.string().default("");
+
 export const textareaElementSchema = baseElementSchema.extend({
   type: z.literal("textarea"),
   name: z.string(),
+  enabledWhen: enabledWhenSchema,
 });
 
 export const numberElementSchema = baseElementSchema.extend({
@@ -59,12 +62,14 @@ export const numberElementSchema = baseElementSchema.extend({
   display: z.enum(DISPLAYS.number),
   orientation: orientationSchema,
   segments: z.string(),
+  enabledWhen: enabledWhenSchema,
 });
 
 export const checkboxElementSchema = baseElementSchema.extend({
   type: z.literal("checkbox"),
   name: z.string(),
   display: z.enum(DISPLAYS.checkbox),
+  enabledWhen: enabledWhenSchema,
 });
 
 export const choiceElementSchema = baseElementSchema.extend({
@@ -73,12 +78,22 @@ export const choiceElementSchema = baseElementSchema.extend({
   options: optionsSchema,
   display: z.enum(DISPLAYS.choice),
   orientation: orientationSchema,
+  enabledWhen: enabledWhenSchema,
 });
 
 export const imageElementSchema = baseElementSchema.extend({
   type: z.literal("image"),
   source: z.string(),
   fit: z.enum(IMAGE_FITS),
+});
+
+export const buttonElementSchema = baseElementSchema.extend({
+  type: z.literal("button"),
+  label: z.string(),
+  function: z.string(),
+  arguments: z.record(z.string(), z.string()).default({}),
+  enabledWhen: enabledWhenSchema,
+  confirmation: z.string().default(""),
 });
 
 export const elementSchema = z.discriminatedUnion("type", [
@@ -89,6 +104,7 @@ export const elementSchema = z.discriminatedUnion("type", [
   checkboxElementSchema,
   choiceElementSchema,
   imageElementSchema,
+  buttonElementSchema,
 ]);
 
 export type Option = z.infer<typeof optionSchema>;
@@ -103,9 +119,27 @@ export type OrientedElement = ElementOfType<"choice" | "number">;
 export type DisplayElement = Extract<SheetElement, { type: DisplayKind }>;
 export type OptionKeyProblem = "required" | "duplicate";
 export type InputElement = ElementOfType<"number" | "checkbox" | "choice">;
-export type ElementField = "name" | "content" | "min" | "max" | "step" | "segments" | "style" | "source" | "visibleWhen" | "group" | `option:${string}`;
+export type FillableElement = Extract<SheetElement, { enabledWhen: string }>;
+export type ButtonElement = ElementOfType<"button">;
+export type ElementField =
+  | "name"
+  | "content"
+  | "min"
+  | "max"
+  | "step"
+  | "segments"
+  | "style"
+  | "source"
+  | "visibleWhen"
+  | "group"
+  | "enabledWhen"
+  | "label"
+  | "function"
+  | "confirmation"
+  | `option:${string}`
+  | `argument:${string}`;
 
-export const ELEMENT_DIALOG_TABS = ["content", "variable", "options", "image", "style", "layout"] as const;
+export const ELEMENT_DIALOG_TABS = ["content", "variable", "button", "options", "image", "style", "layout"] as const;
 
 export type ElementDialogTab = (typeof ELEMENT_DIALOG_TABS)[number];
 
@@ -116,11 +150,11 @@ export interface ElementStyleDefaults {
   textAlign: TextAlign;
 }
 
-export const elementTypes = ["text", "label", "image", "textarea", "number", "checkbox", "choice"] as const satisfies readonly ElementType[];
+export const elementTypes = ["text", "label", "image", "textarea", "number", "checkbox", "choice", "button"] as const satisfies readonly ElementType[];
 
 export const elementTypeGroups = [
   { kind: "static", types: ["text", "label", "image"] },
-  { kind: "fillable", types: ["textarea", "number", "checkbox", "choice"] },
+  { kind: "fillable", types: ["textarea", "number", "checkbox", "choice", "button"] },
 ] as const satisfies readonly { kind: string; types: readonly ElementType[] }[];
 
 export const defaultElementSizes: Record<ElementType, { w: number; h: number }> = {
@@ -131,6 +165,7 @@ export const defaultElementSizes: Record<ElementType, { w: number; h: number }> 
   checkbox: { w: 1, h: 1 },
   choice: { w: 8, h: 2 },
   image: { w: 10, h: 10 },
+  button: { w: 6, h: 2 },
 };
 
 const defaultNameBases: Partial<Record<ElementType, string>> = {
@@ -153,6 +188,20 @@ export function isNameOptional(element: NamedElement) {
   return element.type === "textarea";
 }
 
+export function isFillableElement(element: SheetElement): element is FillableElement {
+  return "enabledWhen" in element;
+}
+
+export const ARGUMENT_FIELD_PREFIX = "argument:";
+
+export function argumentParameterOf(field: ElementField): string | undefined {
+  return field.startsWith(ARGUMENT_FIELD_PREFIX) ? field.slice(ARGUMENT_FIELD_PREFIX.length) : undefined;
+}
+
+export function argumentField(parameter: string): ElementField {
+  return `argument:${parameter}`;
+}
+
 export function isChoiceElement(element: SheetElement): element is ChoiceElement {
   return element.type === "choice";
 }
@@ -172,13 +221,22 @@ export function elementDialogTabs(type: ElementType): ElementDialogTab[] {
   if (type === "image") {
     return ["image", "layout"];
   }
+  if (type === "button") {
+    return ["button", "style", "layout"];
+  }
   const own: ElementDialogTab[] = type === "text" || type === "label" ? ["content"] : type === "choice" ? ["variable", "options"] : ["variable"];
   return [...own, "style", "layout"];
 }
 
-export function elementDialogTabOf(field: ElementField): ElementDialogTab {
+export function elementDialogTabOf(field: ElementField, type: ElementType): ElementDialogTab {
   if (field === "content" || field === "style") {
     return field;
+  }
+  if (field === "enabledWhen") {
+    return elementDialogTabs(type)[0] ?? "layout";
+  }
+  if (field === "label" || field === "function" || field === "confirmation" || argumentParameterOf(field) !== undefined) {
+    return "button";
   }
   if (field === "source") {
     return "image";
@@ -219,11 +277,11 @@ export function elementStyleDefaults(type: ElementType): ElementStyleDefaults {
 }
 
 export function defaultBackgroundKey(type: ElementType): ThemeColorKey | undefined {
-  return type === "checkbox" || type === "choice" || type === "number" ? "primary" : undefined;
+  return type === "checkbox" || type === "choice" || type === "number" || type === "button" ? "primary" : undefined;
 }
 
 export function defaultColorKey(type: ElementType): ThemeColorKey | undefined {
-  if (type === "checkbox") {
+  if (type === "checkbox" || type === "button") {
     return undefined;
   }
   return type === "choice" || type === "number" ? "primary" : "ink";
@@ -233,6 +291,7 @@ export function createElement<Type extends ElementType>(
   type: Type,
   position: { x: number; y: number },
   takenNames: Iterable<string> = [],
+  buttonLabel = "",
 ): ElementOfType<Type> {
   const base = { id: crypto.randomUUID(), ...position, ...defaultElementSizes[type], z: 0, style: "", visibleWhen: "", group: null };
   const nameBase = defaultNameBases[type];
@@ -241,7 +300,7 @@ export function createElement<Type extends ElementType>(
   const elements: { [Key in ElementType]: () => ElementOfType<Key> } = {
     text: () => ({ ...base, type: "text", content: "" }),
     label: () => ({ ...base, type: "label", content: "", for: null }),
-    textarea: () => ({ ...base, type: "textarea", name }),
+    textarea: () => ({ ...base, type: "textarea", name, enabledWhen: "" }),
     number: () => ({
       ...base,
       type: "number",
@@ -253,10 +312,12 @@ export function createElement<Type extends ElementType>(
       display: DEFAULT_DISPLAYS.number,
       orientation: "horizontal",
       segments: String(NO_SEGMENTS),
+      enabledWhen: "",
     }),
-    checkbox: () => ({ ...base, type: "checkbox", name, display: DEFAULT_DISPLAYS.checkbox }),
-    choice: () => ({ ...base, type: "choice", name, options: [], display: DEFAULT_DISPLAYS.choice, orientation: "vertical" }),
+    checkbox: () => ({ ...base, type: "checkbox", name, display: DEFAULT_DISPLAYS.checkbox, enabledWhen: "" }),
+    choice: () => ({ ...base, type: "choice", name, options: [], display: DEFAULT_DISPLAYS.choice, orientation: "vertical", enabledWhen: "" }),
     image: () => ({ ...base, type: "image", source: "", fit: DEFAULT_IMAGE_FIT }),
+    button: () => ({ ...base, type: "button", label: buttonLabel, function: "", arguments: {}, enabledWhen: "", confirmation: "" }),
   };
 
   return elements[type]() as ElementOfType<Type>;

@@ -14,8 +14,9 @@ withDefaults(
     display: Display<"choice">;
     orientation?: "horizontal" | "vertical";
     label?: string;
+    disabled?: boolean;
   }>(),
-  { orientation: "horizontal", label: undefined },
+  { orientation: "horizontal", label: undefined, disabled: false },
 );
 
 const emit = defineEmits<{
@@ -40,7 +41,7 @@ const name = useId();
     variant="sheet"
     :model-value="value"
     :options="options"
-    :disabled="options.length === 0"
+    :disabled="disabled || options.length === 0"
     :aria-label="label"
     @update:model-value="emit('change', $event)"
   >
@@ -52,8 +53,14 @@ const name = useId();
     v-else
     v-bind="controlAttrs"
     class="sheet-choice"
-    :class="[`sheet-choice--${display}`, `sheet-choice--${display === 'segment' ? 'horizontal' : orientation}`, rootClass]"
+    :class="[
+      `sheet-choice--${display}`,
+      `sheet-choice--${display === 'segment' ? 'horizontal' : orientation}`,
+      { 'sheet-choice--disabled': disabled },
+      rootClass,
+    ]"
     :style="rootStyle"
+    :disabled="disabled"
     :aria-label="label"
   >
     <label v-for="option in options" :key="option.value" class="sheet-choice__option" :title="display === 'segment' ? option.label : undefined">
@@ -99,6 +106,15 @@ const name = useId();
 .sheet-choice__option {
   min-width: 0;
   cursor: pointer;
+}
+
+// Locked by Enabled when: the native disabled fieldset disables its radio buttons, the control is dimmed.
+.sheet-choice--disabled {
+  opacity: 0.6;
+
+  .sheet-choice__option {
+    cursor: not-allowed;
+  }
 }
 
 // Rows of radio buttons have no gap: the line height of the sheet already spaces them on the grid.

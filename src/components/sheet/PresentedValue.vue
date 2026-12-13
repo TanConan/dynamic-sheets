@@ -15,6 +15,7 @@ const props = defineProps<{
   tag?: boolean;
   tooltip?: readonly StringPart[];
   imageSize?: ImageSize;
+  disabled?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -38,6 +39,7 @@ const style = computed(() => (props.styleValue === undefined ? undefined : style
     <InlineControl
       v-if="control"
       :control="control"
+      :disabled="disabled"
       @change="(span, value) => emit('controlChange', span, value)"
       @preview="(span, value) => emit('controlPreview', span, value)"
       @cancel="emit('controlCancel')"

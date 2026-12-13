@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { elementTypes } from "@/model/elements";
+import { elementTypes, isFillableElement } from "@/model/elements";
 import { gridSize, rectsOverlap } from "@/model/layout";
 import { sheetSchema } from "@/model/sheet";
 import { createShowcaseSheet } from "@/model/showcase-sheet";
@@ -66,5 +66,24 @@ describe("showcase sheet", () => {
     expect(sheet.resources.groups.some((group) => group.visibleWhen !== "" && groupIds.has(group.id))).toBe(true);
     expect([...groupIds].some((groupId) => !named.has(groupId))).toBe(true);
     expect(sheet.resources.groups.some((group) => !groupIds.has(group.id))).toBe(true);
+  });
+
+  it("shows Enabled when on every fillable element type and inline", () => {
+    const fillable = elementTypes.filter((type) => elements.some((element) => element.type === type && isFillableElement(element)));
+    const conditioned = new Set<string>(elements.flatMap((element) => (isFillableElement(element) && element.enabledWhen !== "" ? [element.type] : [])));
+    expect(fillable.filter((type) => !conditioned.has(type))).toEqual([]);
+    expect(textareaValues.some((value) => value.includes("enabled: "))).toBe(true);
+  });
+
+  it("shows functions and buttons that run them", () => {
+    const names = new Set(sheet.resources.functions.map((sheetFunction) => sheetFunction.name));
+    const buttons = elements.flatMap((element) => (element.type === "button" ? [element] : []));
+    expect(buttons.some((button) => button.confirmation !== "")).toBe(true);
+    expect(buttons.some((button) => button.function === "")).toBe(true);
+    expect(
+      [...names].every(
+        (name) => buttons.some((button) => button.function === name) || sheet.resources.functions.some((other) => other.body.includes(`${name}(`)),
+      ),
+    ).toBe(true);
   });
 });

@@ -94,9 +94,11 @@ describe("inline controls", () => {
     expect(syntaxError('@{hp = 7; display: "dropdown", segments: 2}')).toBe("unknownOption");
     expect(syntaxError("@{gift = true; width: 4}")).toBe("unknownOption");
     const [part] = parseTemplate("@{hp = 7; segments: 2}", { allowDeclarations: true }).parts;
-    expect(part).toMatchObject({ kind: "invalid", error: { code: "unknownOption", params: { options: "display, min, max, step, buttons, style" } } });
+    expect(part).toMatchObject({ kind: "invalid", error: { code: "unknownOption", params: { options: "display, min, max, step, buttons, style, enabled" } } });
     const [progress] = parseTemplate('@{hp = 7; display: "progress", size: 2}', { allowDeclarations: true }).parts;
-    expect(progress).toMatchObject({ error: { code: "unknownOption", params: { options: "display, min, max, step, buttons, width, segments, style" } } });
+    expect(progress).toMatchObject({
+      error: { code: "unknownOption", params: { options: "display, min, max, step, buttons, width, segments, style, enabled" } },
+    });
   });
 
   it("treats negative numbers as fixed values", () => {
@@ -369,5 +371,20 @@ describe("option maps", () => {
         parts: [{ control: { kind: "checkbox", checked: true } }, " ", { control: { kind: "number", value: 2, display: "progress" } }, " Ax"],
       },
     });
+  });
+
+  it("disables a control while its enabled option is false", () => {
+    expect(renderedPart("@{arrows = 3; buttons, enabled: locked}", { arrows: 3, locked: false })).toMatchObject({
+      control: { kind: "number", disabled: true },
+    });
+    expect(renderedPart("@{arrows = 3; enabled: locked}", { arrows: 3, locked: true })).toMatchObject({ control: { kind: "number" } });
+    expect(renderedPart("@{arrows = 3; enabled: locked}", { arrows: 3, locked: true })).not.toHaveProperty("control.disabled");
+    expect(syntaxError("@{arrows = 3; enabled}")).toBe("optionNeedsValue");
+  });
+
+  it("keeps a control enabled when its enabled option has an error", () => {
+    const part = renderedPart("@{lit = true; enabled: 1 + 1}", { lit: true });
+    expect(part).toMatchObject({ control: { kind: "checkbox" } });
+    expect(part).not.toHaveProperty("control.disabled");
   });
 });

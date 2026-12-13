@@ -32,7 +32,14 @@ function focusableControlOf(element: SheetElement) {
 }
 
 function focusTarget(event: MouseEvent) {
-  const control = editor.mode === "fill" && target.value !== undefined ? focusableControlOf(target.value) : undefined;
+  if (editor.mode !== "fill" || target.value === undefined) {
+    return;
+  }
+  if (script.isDisabled(target.value.id)) {
+    event.preventDefault();
+    return;
+  }
+  const control = focusableControlOf(target.value);
   if (control === undefined) {
     return;
   }

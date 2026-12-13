@@ -10,6 +10,7 @@ const props = defineProps<{
   parts: readonly RenderedPart[];
   source: string;
   raw?: boolean;
+  disabled?: boolean;
 }>();
 
 type Segment = { start: number } & (
@@ -73,6 +74,7 @@ const segments = computed(() =>
         :tag="segment.tag"
         :tooltip="segment.tooltip"
         :image-size="segment.imageSize"
+        :disabled="disabled"
         @control-change="(span, value) => emit('controlChange', span, value)"
         @control-preview="(span, value) => emit('controlPreview', span, value)"
         @control-cancel="emit('controlCancel')"

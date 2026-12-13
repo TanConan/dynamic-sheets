@@ -1044,6 +1044,186 @@ function addVisibilityPage(sheet: Sheet) {
   );
 }
 
+function addEnabledWhenPage(sheet: Sheet) {
+  const page = addPage(sheet, "Enabled when");
+  page.heading("Enabled when");
+  page.note(
+    "Every fillable element has an Enabled when condition (first tab of its dialog), every inline control the option enabled. While it is false, the value cannot be changed by hand – it stays readable, and functions may still change it.",
+    3,
+  );
+
+  page.row(
+    show("en_unlocked switches the examples on this page", "checkbox", { w: 1, h: 1, name: "en_unlocked" }, { width: 18 }),
+    show(
+      "Number, enabledWhen: en_unlocked",
+      "number",
+      { w: 6, h: 2, name: "en_number", stepButtons: true, enabledWhen: "en_unlocked" },
+      { width: 18, value: 4 },
+    ),
+  );
+  page.row(
+    show(
+      "Progress bar",
+      "number",
+      { w: 8, h: 2, name: "en_bar", display: "progress", stepButtons: true, enabledWhen: "en_unlocked" },
+      { width: 11, value: 12 },
+    ),
+    show("Checkbox", "checkbox", { w: 1, h: 1, name: "en_checkbox", enabledWhen: "en_unlocked" }, { width: 5, value: true }),
+    show(
+      "Choice as segments",
+      "choice",
+      { w: 18, h: 2, name: "en_choice", display: "segment", options: sizeOptions(), enabledWhen: "en_unlocked" },
+      { width: 18, value: "m" },
+    ),
+  );
+  page.row(
+    show(
+      "A textarea is locked as a whole, its inline controls too",
+      "textarea",
+      { w: 18, h: 3, style: style(10), enabledWhen: "en_unlocked" },
+      { value: "Torches: @{en_torches = 2; buttons}\nLit: @{en_lit = true;}" },
+    ),
+    show("enabledWhen: false – only buttons change it", "number", { w: 6, h: 2, name: "en_locked", enabledWhen: "false" }, { width: 18, value: 7 }),
+  );
+
+  page.subheading("Inline in a textarea");
+  page.row(
+    inline("enabled: an expression", "Arrows: @{en_arrows = 5; min: 0, buttons, enabled: en_unlocked}"),
+    inline("On a checkbox and a choice", 'Lit @{en_lamp = true; enabled: en_unlocked} @{en_size = "s"; options: {s, l}, enabled: en_unlocked}'),
+  );
+  page.row(
+    inline("Without a name", 'Rage: @{2; display: "progress", max: 5, buttons, enabled: false}'),
+    inline("Error: enabled needs a value", "Bolts: @{en_bolts = 1; enabled}"),
+  );
+
+  page.subheading("Errors: the control stays enabled");
+  page.row(
+    show("Condition without a boolean result", "number", { w: 4, h: 2, name: "en_no_boolean", enabledWhen: "1 + 1" }, { width: 11, value: 3 }),
+    show("Unknown variable in the condition", "checkbox", { w: 1, h: 1, name: "en_unknown", enabledWhen: "en_missing" }, { width: 11 }),
+    expression("Error: enabled in a rendered value", "${1; enabled: true}", 12),
+  );
+}
+
+const SHOWCASE_FUNCTIONS: Sheet["resources"]["functions"] = [
+  {
+    name: "take_damage",
+    description: "Lowers a value, never below zero",
+    params: [
+      { name: "target", ref: true },
+      { name: "amount", ref: false },
+    ],
+    body: "// never below zero\ntarget -= amount\nif (target <= 0) {\n  target = 0\n  @fb_down = true\n}",
+  },
+  {
+    name: "heal",
+    description: "Raises the hit points up to their maximum",
+    params: [{ name: "amount", ref: false }],
+    body: "@fb_hp = min(@fb_hp + amount, @fb_hp_max)\nif (@fb_hp > 0) {\n  @fb_down = false\n}",
+  },
+  {
+    name: "shoot",
+    description: "Uses an arrow and rolls to hit",
+    params: [{ name: "arrows", ref: true }],
+    body: "take_damage(arrows, 1)\n@fb_roll = random(1, 20) + @fb_bonus",
+  },
+  {
+    name: "long_rest",
+    description: "Restores hit points and arrows",
+    params: [],
+    body: "heal(@fb_hp_max)\n@fb_arrows = 20",
+  },
+  {
+    name: "share_gold",
+    description: "Splits the gold among the party",
+    params: [{ name: "members", ref: false }],
+    body: "@fb_share = floor(@fb_gold / members)",
+  },
+  {
+    name: "broken",
+    description: "Writes a variable that does not exist",
+    params: [],
+    body: "@fb_mana = 3",
+  },
+];
+
+function addFunctionPage(sheet: Sheet) {
+  const page = addPage(sheet, "Functions & buttons");
+  sheet.resources.functions.push(
+    ...SHOWCASE_FUNCTIONS.map((sheetFunction) => ({ ...sheetFunction, params: sheetFunction.params.map((param) => ({ ...param })) })),
+  );
+
+  page.heading("Functions & buttons");
+  page.note(
+    "Functions (Functions tab of the resources) change values; a button runs one in fill mode. A run is one undo step, and an error changes nothing: the button shakes and a message names the line.",
+    3,
+  );
+
+  page.row(
+    inline("Values the functions change: fixed declarations are rewritten", "HP @{fb_hp = 12} of @{fb_hp_max = 20}, down @{fb_down = false;}", 26, 2),
+    show("fb_arrows", "number", { w: 4, h: 2, name: "fb_arrows", max: "20", stepButtons: true }, { width: 10, value: 5 }),
+  );
+  page.row(
+    show("take_damage(fb_hp, 3)", "button", { w: 8, h: 2, label: "Take 3 damage", function: "take_damage", arguments: { target: "fb_hp", amount: "3" } }),
+    show(`Label with icon and value: heal(fb_heal)`, "button", {
+      w: 8,
+      h: 2,
+      label: "${#icon.heart} Heal ${fb_heal}",
+      function: "heal",
+      arguments: { amount: "fb_heal" },
+    }),
+    show("fb_heal", "number", { w: 4, h: 2, name: "fb_heal", min: "1", max: "10" }, { width: 8, value: 4 }),
+    show("Styled: background green", "button", {
+      w: 8,
+      h: 2,
+      label: "Heal 10",
+      function: "heal",
+      arguments: { amount: "10" },
+      style: "{background: #color.green}",
+    }),
+  );
+  page.row(
+    show("Enabled when fb_arrows > 0; a call and random", "button", {
+      w: 8,
+      h: 2,
+      label: "${#icon.bow} Shoot",
+      function: "shoot",
+      arguments: { arrows: "fb_arrows" },
+      enabledWhen: "fb_arrows > 0",
+    }),
+    show("fb_roll: random(1, 20) + fb_bonus", "number", { w: 4, h: 2, name: "fb_roll", max: "40" }, { width: 8, value: 0 }),
+    show("fb_bonus", "number", { w: 4, h: 2, name: "fb_bonus", max: "10" }, { width: 8, value: 3 }),
+    show("With a confirmation", "button", {
+      w: 8,
+      h: 2,
+      label: "${#icon.campfire} Long rest",
+      function: "long_rest",
+      confirmation: "Take a long rest? Hit points and arrows are restored.",
+    }),
+  );
+
+  page.subheading("Errors");
+  page.row(
+    show("New button: no function", "button", { w: 8, h: 2, label: "Button" }),
+    show("Missing argument", "button", { w: 8, h: 2, label: "Hit", function: "take_damage", arguments: { target: "fb_hp" } }),
+    show("Function with errors", "button", { w: 8, h: 2, label: "Cast", function: "broken" }),
+    show("Not assignable: fb_hp_max * 2", "button", {
+      w: 8,
+      h: 2,
+      label: "Drain",
+      function: "take_damage",
+      arguments: { target: "fb_doubled", amount: "1" },
+    }),
+  );
+  page.row(
+    group("Runtime error: division by zero (fb_members is 0)", 18, 2, (canvas, x, y) => {
+      canvas.add("number", x, y, { w: 4, h: 2, name: "fb_members", max: "6" }, 0);
+      return canvas.add("button", x + 5, y, { w: 8, h: 2, label: "Share gold", function: "share_gold", arguments: { members: "fb_members" } });
+    }),
+    inline("Gold and share", "Gold @{fb_gold = 90}, share @{fb_share = 0}", 18, 2),
+  );
+  page.row(inline("A computed declaration is not assignable (Drain above)", "Twice the maximum: @{fb_doubled = fb_hp_max * 2}", CONTENT_WIDTH, 2));
+}
+
 function addLayoutPage(sheet: Sheet) {
   const page = addPage(sheet, "Layout", false);
   page.heading("Layout");
@@ -1079,6 +1259,8 @@ export function createShowcaseSheet(): Sheet {
   addTablePage(sheet);
   addErrorPage(sheet);
   addVisibilityPage(sheet);
+  addEnabledWhenPage(sheet);
+  addFunctionPage(sheet);
   addLayoutPage(sheet);
 
   return sheet;

@@ -1,6 +1,7 @@
 import type { Component } from "vue";
 
 import ColorPreview from "@/components/dialogs/resources/ColorPreview.vue";
+import FunctionPreview from "@/components/dialogs/resources/FunctionPreview.vue";
 import IconPreview from "@/components/dialogs/resources/IconPreview.vue";
 import ImagePreview from "@/components/dialogs/resources/ImagePreview.vue";
 import TablePreview from "@/components/dialogs/resources/TablePreview.vue";
@@ -21,7 +22,7 @@ export interface ResourceTabInfo {
 
 export const resourceTabInfo: Record<ResourceTab, ResourceTabInfo> = {
   variables: { icon: IconVariable },
-  functions: { icon: IconSquareFunction },
+  functions: { icon: IconSquareFunction, preview: FunctionPreview },
   icons: { icon: IconShapes, preview: IconPreview },
   images: { icon: IconImage, preview: ImagePreview },
   colors: { icon: IconPalette, preview: ColorPreview },

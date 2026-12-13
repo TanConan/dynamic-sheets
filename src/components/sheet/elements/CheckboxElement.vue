@@ -27,6 +27,7 @@ const checked = computed(() => script.valueOf(props.element.id) === true);
       :checked="checked"
       :display="element.display"
       :aria-label="fallbackName"
+      :disabled="script.isDisabled(element.id)"
       @change="editor.setValue(element.id, $event)"
     />
   </div>

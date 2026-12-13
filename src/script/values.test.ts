@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { concatenate, formatValue, presentedPart, referenceValue, sourceLiteral, stringParts, typeOf, valuesEqual, type Value } from "@/script/values";
+import {
+  concatenate,
+  formatValue,
+  presentedPart,
+  referenceValue,
+  sourceLiteral,
+  stringParts,
+  trimParts,
+  typeOf,
+  valuesEqual,
+  type Value,
+} from "@/script/values";
 
 const sizes = new Map<string, Value>([
   ["s", 'say "hi"'],
@@ -59,5 +70,14 @@ describe("values", () => {
     expect(valuesEqual(new Map([["a", 1]]), new Map([["b", 1]]))).toBe(false);
     expect(valuesEqual(1, 1)).toBe(true);
     expect(valuesEqual(1, "1")).toBe(false);
+  });
+});
+
+describe("trimParts", () => {
+  it("trims the text at both ends and keeps references", () => {
+    const heart = referenceValue("icon", "heart");
+    expect(trimParts(["  ", heart, " Heal 4 "])).toEqual([heart, " Heal 4"]);
+    expect(trimParts([" Take 3 damage\n"])).toEqual(["Take 3 damage"]);
+    expect(trimParts([" ", ""])).toEqual([]);
   });
 });

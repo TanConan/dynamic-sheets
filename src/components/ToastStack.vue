@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { useTemplateRef, watch } from "vue";
 
+import RichText from "@/components/sheet/RichText.vue";
 import AppToast from "@/components/ui/AppToast.vue";
 import { useDialogStore } from "@/stores/dialog-store";
 import { useToastStore } from "@/stores/toast-store";
@@ -30,13 +31,14 @@ watch([() => toasts.toasts, () => dialogs.current], bringToFront, { flush: "post
     <AppToast
       v-for="toast in toasts.toasts"
       :key="toast.id"
-      :message="toast.message"
       :icon="toast.icon"
       :tone="toast.tone"
       :action-label="toast.action?.label"
       @action="toasts.runAction(toast.id)"
       @dismiss="toasts.dismiss(toast.id)"
-    />
+    >
+      <RichText :text="toast.message" />
+    </AppToast>
   </section>
 </template>
 

@@ -154,25 +154,28 @@ describe("complete", () => {
         { kind: "numberOption", label: "step" },
         { kind: "numberOption", label: "buttons", insert: "buttons", caret: 7 },
         { kind: "numberOption", label: "style" },
+        { kind: "numberOption", label: "enabled" },
         { kind: "variable", label: "sizes", insert: "sizes", caret: 5 },
       ],
     });
-    expect(labels(at("@{amount = -3; min: 0, |}", { typed: " " }))).toEqual(["display", "max", "step", "buttons", "style", "sizes"]);
+    expect(labels(at("@{amount = -3; min: 0, |}", { typed: " " }))).toEqual(["display", "max", "step", "buttons", "style", "enabled", "sizes"]);
     expect(labels(at("@{amount = 3; min: 0, bu|}", { typed: "u" }))).toEqual(["buttons"]);
     expect(at("@{amount = 3; buttons |}", { typed: " " })).toBeUndefined();
     expect(at("@{gift = true;|}", { typed: ";" })).toMatchObject({
       items: [
         { kind: "checkboxOption", label: "display", insert: "display: ", caret: 9, reopen: true },
         { kind: "checkboxOption", label: "style", insert: "style: {}", caret: 8, reopen: true },
+        { kind: "checkboxOption", label: "enabled" },
         { kind: "variable", label: "sizes" },
       ],
     });
-    expect(labels(at('@{gift = false; display: "circle", |}', { typed: " " }))).toEqual(["style", "sizes"]);
+    expect(labels(at('@{gift = false; display: "circle", |}', { typed: " " }))).toEqual(["style", "enabled", "sizes"]);
     expect(at('@{size = "a"; |}', { typed: " " })).toMatchObject({
       items: [
         { kind: "choiceOption", label: "display", insert: "display: ", reopen: true },
         { kind: "choiceOption", label: "options", insert: "options: {}", caret: 10 },
         { kind: "choiceOption", label: "style" },
+        { kind: "choiceOption", label: "enabled" },
         { kind: "variable", label: "sizes" },
       ],
     });
@@ -185,11 +188,21 @@ describe("complete", () => {
   });
 
   it("offers width and segments only after a progress display", () => {
-    expect(labels(at('@{hp = 7; display: "progress", |}', { typed: " " }))).toEqual(["min", "max", "step", "buttons", "width", "segments", "style", "sizes"]);
+    expect(labels(at('@{hp = 7; display: "progress", |}', { typed: " " }))).toEqual([
+      "min",
+      "max",
+      "step",
+      "buttons",
+      "width",
+      "segments",
+      "style",
+      "enabled",
+      "sizes",
+    ]);
     expect(at('@{hp = 7; display: "progress", seg|}', { typed: "g" })).toMatchObject({
       items: [{ kind: "numberOption", label: "segments", insert: "segments: ", caret: 10 }],
     });
-    expect(labels(at('@{hp = 7; display: "dropdown", |}', { typed: " " }))).toEqual(["min", "max", "step", "buttons", "style", "sizes"]);
+    expect(labels(at('@{hp = 7; display: "dropdown", |}', { typed: " " }))).toEqual(["min", "max", "step", "buttons", "style", "enabled", "sizes"]);
     expect(at("@{hp = 7; wi|}", { typed: "i" })).toBeUndefined();
   });
 
@@ -214,9 +227,9 @@ describe("complete", () => {
   });
 
   it("offers the options of an anonymous control after its semicolon", () => {
-    expect(labels(at("@{12; |}", { typed: " " }))).toEqual(["display", "min", "max", "step", "buttons", "style", "sizes"]);
-    expect(labels(at("@{true; |}", { typed: " " }))).toEqual(["display", "style", "sizes"]);
-    expect(labels(at('@{"a"; |}', { typed: " " }))).toEqual(["display", "options", "style", "sizes"]);
+    expect(labels(at("@{12; |}", { typed: " " }))).toEqual(["display", "min", "max", "step", "buttons", "style", "enabled", "sizes"]);
+    expect(labels(at("@{true; |}", { typed: " " }))).toEqual(["display", "style", "enabled", "sizes"]);
+    expect(labels(at('@{"a"; |}', { typed: " " }))).toEqual(["display", "options", "style", "enabled", "sizes"]);
   });
 
   it("offers the keys of a selection inside its own value", () => {
@@ -362,5 +375,35 @@ describe("complete", () => {
     expect(labels(at("{|}", { ...style, typed: "{" }))).toEqual(["color", "background", "fontSize", "fontWeight", "fontStyle", "textAlign"]);
     expect(labels(at("{textAlign: |}", { ...style, typed: " " }))).toEqual(['"start"', '"center"', '"end"']);
     expect(labels(at("{a: {|}}", { ...style, typed: "{" }))).toBeUndefined();
+  });
+});
+
+describe("complete in function bodies", () => {
+  const body = { parameters: ["target", "amount"], functions: [{ name: "heal", detail: "heal(amount)" }] };
+  const sheetVariables: CompletionVariable[] = [
+    { name: "level", detail: "3", options: [] },
+    { name: "health", detail: "12", options: [], assignable: true },
+  ];
+  const inBody = (sourceWithCaret: string, overrides: Partial<CompletionRequest> = {}) => {
+    const caret = sourceWithCaret.indexOf("|");
+    const source = sourceWithCaret.replace("|", "");
+    return complete({ source, caret, mode: "body", allowDeclarations: false, explicit: false, body, ...overrides }, sheetVariables, resources);
+  };
+
+  it("lists the sheet variables after @, assignable ones first", () => {
+    expect(labels(inBody("@|", { typed: "@" }))).toEqual(["health", "level"]);
+    expect(labels(inBody("let x = @le|", { typed: "e" }))).toEqual(["level"]);
+  });
+
+  it("lists parameters, locals declared above and functions for plain names", () => {
+    const completion = inBody("let bonus = 2\nif (x) {\n  |", { explicit: true });
+    expect(labels(completion)).toEqual(expect.arrayContaining(["target", "amount", "bonus", "heal", "random", "floor", "true"]));
+    expect(labels(completion)).not.toContain("level");
+    expect(inBody("he|", { typed: "e" })?.items[0]).toMatchObject({ label: "heal", insert: "heal()", caret: 5 });
+  });
+
+  it("lists resources after # and nothing inside comments", () => {
+    expect(labels(inBody("@health = #|", { typed: "#" }))).toEqual(["color", "icon", "image", "table"]);
+    expect(inBody("// @|", { typed: "@" })).toBeUndefined();
   });
 });

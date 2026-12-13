@@ -9,17 +9,21 @@ import IconX from "~icons/lucide/x";
 
 withDefaults(
   defineProps<{
-    message: string;
+    message?: string;
     icon?: Component;
     tone?: Tone;
     actionLabel?: string;
   }>(),
-  { icon: undefined, tone: "neutral", actionLabel: undefined },
+  { message: undefined, icon: undefined, tone: "neutral", actionLabel: undefined },
 );
 
 const emit = defineEmits<{
   dismiss: [];
   action: [];
+}>();
+
+defineSlots<{
+  default?(): unknown;
 }>();
 
 const { t } = useI18n();
@@ -28,7 +32,9 @@ const { t } = useI18n();
 <template>
   <output class="app-toast" :class="`app-toast--${tone}`" :role="tone === 'danger' ? 'alert' : 'status'">
     <component :is="icon" v-if="icon" class="app-toast__icon" aria-hidden="true" />
-    <span class="app-toast__message">{{ message }}</span>
+    <span class="app-toast__message">
+      <slot>{{ message }}</slot>
+    </span>
     <AppButton v-if="actionLabel" variant="inherit" size="sm" @click="emit('action')">{{ actionLabel }}</AppButton>
     <IconButton variant="inherit" :icon="IconX" :label="t('common.close')" size="sm" @click="emit('dismiss')" />
   </output>

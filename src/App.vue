@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import ButtonConfirmationDialog from "@/components/dialogs/ButtonConfirmationDialog.vue";
 import ElementDialog from "@/components/dialogs/ElementDialog.vue";
 import EditGroupDialog from "@/components/dialogs/resources/EditGroupDialog.vue";
 import EditImageDialog from "@/components/dialogs/resources/EditImageDialog.vue";
@@ -53,6 +54,7 @@ if (devSheet !== undefined) {
     <OpenSheetDialog />
     <SaveTargetDialog />
     <LeaveSheetDialog />
+    <ButtonConfirmationDialog />
     <ToastStack />
   </div>
 </template>

@@ -39,6 +39,7 @@ const value = computed(() => {
       :display="element.display"
       :orientation="element.orientation"
       :label="fallbackName"
+      :disabled="script.isDisabled(element.id)"
       @preview="editor.previewValue(element.id, $event)"
       @change="editor.setValue(element.id, $event)"
       @cancel="editor.discardPreview"

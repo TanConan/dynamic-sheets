@@ -2,12 +2,13 @@ import { defineStore } from "pinia";
 
 import { useLocate } from "@/composables/use-locate";
 import { i18n } from "@/i18n";
+import { richMessage } from "@/i18n/rich-message";
 import type { SheetElement } from "@/model/elements";
 import { RESOURCE_KINDS } from "@/model/resource-kinds";
 import { isResourceTab } from "@/model/resources";
 import { groupChangeKind } from "@/model/sheet-groups";
 import type { Sheet } from "@/model/sheet";
-import { reversedNote, sheetChanges, type ChangeEffect, type ChangeNote, type SheetChange } from "@/model/sheet-changes";
+import { reversedNote, sheetChanges, type ChangeAction, type ChangeEffect, type ChangeNote, type SheetChange } from "@/model/sheet-changes";
 import { useDialogStore } from "@/stores/dialog-store";
 import type { TravelDirection } from "@/stores/history-store";
 import { useToastStore, type ToastAction } from "@/stores/toast-store";
@@ -138,12 +139,22 @@ export const useUndoToastStore = defineStore("undo-toast", () => {
     const [first] = changes;
     const effect = first !== undefined && changes.every((change) => change.effect === first.effect) ? first.effect : undefined;
     toasts.show({
-      message: message(changes, direction, effect, before, after),
       icon: direction === "undo" ? IconUndo2 : IconRedo2,
-      tone: (effect === undefined ? undefined : EFFECT_TONES[effect]) ?? "neutral",
-      action: showAction(changes),
       replaces: "history",
+      ...(note.action === undefined
+        ? {
+            message: message(changes, direction, effect, before, after),
+            tone: (effect === undefined ? undefined : EFFECT_TONES[effect]) ?? "neutral",
+            action: showAction(changes),
+          }
+        : actionToast(note.action, direction)),
     });
+  }
+
+  function actionToast({ label, elementId }: ChangeAction, direction: TravelDirection) {
+    const message = richMessage(direction === "undo" ? "undoToast.actionUndone" : "undoToast.actionRedone", { action: label });
+    const action: ToastAction = { label: t("common.show"), run: () => void showElements([elementId], "fill") };
+    return { message, tone: "neutral" as const, action };
   }
 
   return { announce };

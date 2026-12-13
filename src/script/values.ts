@@ -116,6 +116,21 @@ export function joinParts(parts: readonly StringPart[]): string | RichString {
   return joined.every((part) => typeof part === "string") ? joined.join("") : Object.freeze({ parts: Object.freeze(joined) });
 }
 
+export function trimParts(parts: readonly StringPart[]): readonly StringPart[] {
+  const first = parts.findIndex((part) => typeof part !== "string" || part.trim() !== "");
+  if (first === -1) {
+    return [];
+  }
+  const last = parts.findLastIndex((part) => typeof part !== "string" || part.trim() !== "");
+  return parts.slice(first, last + 1).map((part, index, kept) => {
+    if (typeof part !== "string") {
+      return part;
+    }
+    const start = index === 0 ? part.trimStart() : part;
+    return index === kept.length - 1 ? start.trimEnd() : start;
+  });
+}
+
 export function stringParts(value: Value): readonly StringPart[] {
   if (isRichString(value)) {
     return value.parts;

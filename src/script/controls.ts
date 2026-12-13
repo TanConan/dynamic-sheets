@@ -38,7 +38,7 @@ export interface Choice {
   label: Value;
 }
 
-export type InlineControl = { name?: string } & (
+export type InlineControl = { name?: string; disabled?: true } & (
   | { kind: "checkbox"; checked: boolean; valueSpan?: Span; display: Display<"checkbox"> }
   | {
       kind: "number";
@@ -119,7 +119,9 @@ export function presentDeclaration(declaration: Declaration, result: Result<Valu
   }
   const style = styleOf(options.value, scope);
   const control = controlOf(subject, presented, fixed, scope);
-  return { ...control, ...style, errors: [...control.errors, ...style.errors] };
+  const enabled = typedOption(options.value, "enabled", "boolean", true, scope);
+  const disabled = enabled.ok && !enabled.value && control.control !== undefined ? { control: { ...control.control, disabled: true as const } } : {};
+  return { ...control, ...disabled, ...style, errors: [...control.errors, ...(enabled.ok ? [] : [enabled.error]), ...style.errors] };
 }
 
 export function declarationChoiceKeys(declaration: Declaration, scope?: Scope): string[] | undefined {

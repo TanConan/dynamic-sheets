@@ -11,7 +11,7 @@ export type UnaryOperator = "!" | "-";
 
 export type Expression =
   | { kind: "literal"; value: Value; span: Span }
-  | { kind: "identifier"; name: string; span: Span }
+  | { kind: "identifier"; name: string; span: Span; sheet?: true }
   | { kind: "reference"; tab: string; key: string; tabSpan: Span; keySpan: Span; span: Span }
   | {
       kind: "lookup";
@@ -139,5 +139,54 @@ function childrenOf(expression: Expression): Expression[] {
       return [expression.target, expression.key];
     case "lookup":
       return [expression.key];
+  }
+}
+
+export type AssignmentOperator = "=" | "+=" | "-=" | "*=" | "/=";
+
+export interface AssignmentTarget extends SpannedName {
+  sheet: boolean;
+}
+
+export type FunctionLine =
+  | { kind: "let"; name: SpannedName; value: Expression }
+  | { kind: "assign"; target: AssignmentTarget; operator: AssignmentOperator; operatorSpan: Span; value: Expression }
+  | { kind: "call"; name: SpannedName; arguments: Expression[] }
+  | { kind: "if"; condition: Expression }
+  | { kind: "else-if"; condition: Expression }
+  | { kind: "else" }
+  | { kind: "close" };
+
+export interface Branch {
+  condition: Expression;
+  body: Statement[];
+}
+
+export type Statement = { span: Span; line: number } & (
+  | { kind: "let"; name: SpannedName; value: Expression }
+  | { kind: "assign"; target: AssignmentTarget; operator: AssignmentOperator; operatorSpan: Span; value: Expression }
+  | { kind: "call"; name: SpannedName; arguments: Expression[] }
+  | { kind: "if"; branches: Branch[]; otherwise?: Statement[] }
+);
+
+export function statementExpressions(statement: Statement): Expression[] {
+  switch (statement.kind) {
+    case "let":
+    case "assign":
+      return [statement.value];
+    case "call":
+      return statement.arguments;
+    case "if":
+      return statement.branches.map((branch) => branch.condition);
+  }
+}
+
+export function walkStatements(statements: readonly Statement[], visit: (statement: Statement) => void) {
+  for (const statement of statements) {
+    visit(statement);
+    if (statement.kind === "if") {
+      statement.branches.forEach((branch) => walkStatements(branch.body, visit));
+      walkStatements(statement.otherwise ?? [], visit);
+    }
   }
 }

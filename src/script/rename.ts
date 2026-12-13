@@ -9,7 +9,7 @@ export type Rename =
   | { kind: "references"; tab: string; names: ReadonlyMap<string, string> }
   | { kind: "table-columns"; table: string; names: ReadonlyMap<string, string>; firstColumn?: string };
 
-interface Edit {
+export interface Edit {
   span: Span;
   text: string;
 }
@@ -31,12 +31,13 @@ export function renameInExpressionField(source: string, rename: Rename): string 
   return parsed.ok ? applyEdits(source, renameEdits(parsed.value, rename)) : source;
 }
 
-function renameEdits(expression: Expression, rename: Rename): Edit[] {
+export function renameEdits(expression: Expression, rename: Rename, inBody = false): Edit[] {
   const edits: Edit[] = [];
+  const isVariable = (node: Expression) => node.kind === "identifier" && (!inBody || node.sheet === true);
   walkExpression(expression, (node) => {
-    const renamed = node.kind === "identifier" ? renamedVariable(rename, node.name) : undefined;
+    const renamed = node.kind === "identifier" && isVariable(node) ? renamedVariable(rename, node.name) : undefined;
     if (renamed !== undefined) {
-      edits.push({ span: node.span, text: renamed });
+      edits.push({ span: { start: node.span.end - (node.kind === "identifier" ? node.name.length : 0), end: node.span.end }, text: renamed });
     }
     if (node.kind === "reference" && rename.kind === "references" && node.tab === rename.tab) {
       const renamedKey = rename.names.get(node.key);
@@ -53,7 +54,7 @@ function renameEdits(expression: Expression, rename: Rename): Edit[] {
         [node.right, node.left],
       ] as const;
       for (const [literal, other] of pairs) {
-        if (literal.kind === "literal" && literal.value === rename.from && other.kind === "identifier" && other.name === rename.variable) {
+        if (literal.kind === "literal" && literal.value === rename.from && other.kind === "identifier" && isVariable(other) && other.name === rename.variable) {
           edits.push({ span: literal.span, text: sourceLiteral(rename.to) });
         }
       }
@@ -85,14 +86,14 @@ function declarationEdits(declarations: readonly NamedDeclaration[], names: Read
   });
 }
 
-function renamedVariable(rename: Rename, name: string) {
+export function renamedVariable(rename: Rename, name: string) {
   if (rename.kind === "variable") {
     return name === rename.from ? rename.to : undefined;
   }
   return rename.kind === "variables" ? rename.names.get(name) : undefined;
 }
 
-function applyEdits(source: string, edits: readonly Edit[]) {
+export function applyEdits(source: string, edits: readonly Edit[]) {
   return edits
     .toSorted((a, b) => b.span.start - a.span.start)
     .reduce((text, edit) => text.slice(0, edit.span.start) + edit.text + text.slice(edit.span.end), source);

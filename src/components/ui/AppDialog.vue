@@ -27,6 +27,7 @@ const props = withDefaults(
 
 defineSlots<{
   default(props: { tab: Tab | undefined }): unknown;
+  title?(): unknown;
   aboveTabs?(): unknown;
   footer?(): unknown;
 }>();
@@ -56,7 +57,10 @@ async function focusInitialControl(element: HTMLDialogElement) {
   await nextTick();
   const control = element.querySelector<HTMLElement>("[data-autofocus]");
   control?.focus();
-  if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) {
+  const caret = Number.parseInt(control?.dataset.caret ?? "", 10);
+  if ((control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) && Number.isInteger(caret)) {
+    control.setSelectionRange(caret, caret);
+  } else if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) {
     control.select();
   }
 }
@@ -111,7 +115,9 @@ onMounted(() => syncOpenState(open.value));
       :aria-valuenow="height === undefined ? undefined : Math.round(height)"
     />
     <header class="app-dialog__header">
-      <h2 :id="titleId" class="app-dialog__title">{{ title }}</h2>
+      <h2 :id="titleId" class="app-dialog__title">
+        <slot name="title">{{ title }}</slot>
+      </h2>
       <SearchField
         v-if="search !== undefined"
         class="app-dialog__search"

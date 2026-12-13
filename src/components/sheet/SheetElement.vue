@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 
 import ErrorBadge from "@/components/sheet/ErrorBadge.vue";
 import ElementOverflowBadge from "@/components/sheet/ElementOverflowBadge.vue";
+import ButtonElement from "@/components/sheet/elements/ButtonElement.vue";
 import CheckboxElement from "@/components/sheet/elements/CheckboxElement.vue";
 import LabelElement from "@/components/sheet/elements/LabelElement.vue";
 import ChoiceElement from "@/components/sheet/elements/ChoiceElement.vue";
@@ -102,6 +103,7 @@ function configure() {
       <CheckboxElement v-else-if="element.type === 'checkbox'" :element="element" />
       <ChoiceElement v-else-if="element.type === 'choice'" :element="element" />
       <ImageElement v-else-if="element.type === 'image'" :element="element" />
+      <ButtonElement v-else-if="element.type === 'button'" :element="element" />
     </div>
     <ErrorBadge v-if="errors.length > 0" :owner-id="element.id" :count="errors.length" />
     <ElementOverflowBadge v-if="overflowing" />

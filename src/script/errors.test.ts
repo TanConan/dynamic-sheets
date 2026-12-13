@@ -58,6 +58,21 @@ const errorCodes = {
   noTableRow: true,
   emptyTableCell: true,
   thresholdNeedsNumbers: true,
+  unknownLocal: true,
+  invalidStatement: true,
+  unclosedBlock: true,
+  unexpectedClosing: true,
+  shadowedName: true,
+  notAssignable: true,
+  valueParameterAssigned: true,
+  notAReference: true,
+  recursion: true,
+  randomOutsideFunction: true,
+  sheetVariableOutsideFunction: true,
+  functionRequired: true,
+  functionHasErrors: true,
+  missingArgument: true,
+  plainTextRequired: true,
 } satisfies Record<ScriptErrorCode, true>;
 
 describe("script errors", () => {

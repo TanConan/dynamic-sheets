@@ -11,6 +11,7 @@ import {
   defaultElementSizes,
   isChoiceElement,
   isLabelable,
+  isFillableElement,
   isNamedElement,
   type ElementOfType,
   type ElementPatch,
@@ -24,17 +25,21 @@ import { i18n } from "@/i18n";
 import { moveItem } from "@/model/reorder";
 import { createPage, createSheet, type Page, type PageSize, type Sheet, type SheetValue } from "@/model/sheet";
 import { customColors, isThemeColorKey, sheetColor, themeColors, type SheetColor } from "@/model/sheet-colors";
+import type { SheetFunction } from "@/model/sheet-functions";
 import { MIN_ANONYMOUS_GROUP_SIZE, type SheetGroup } from "@/model/sheet-groups";
 import type { SheetIcon } from "@/model/sheet-icons";
 import type { SheetImage } from "@/model/sheet-images";
 import { renameCellReferences, type SheetTable } from "@/model/sheet-tables";
 import {
   declaredNames,
+  FUNCTION_TAB,
   isReferenceTab,
+  renameInFunctionBody,
   renameInExpressionField,
   renameInTemplate,
   sourceLiteral,
   TABLE_TAB,
+  type BodyRename,
   type Rename,
   type Span,
   type Value,
@@ -52,6 +57,7 @@ export const useSheetStore = defineStore("sheet", () => {
   const images = computed(() => sheet.value.resources.images);
   const tables = computed(() => sheet.value.resources.tables);
   const groups = computed(() => sheet.value.resources.groups);
+  const functions = computed(() => sheet.value.resources.functions);
   const elementNames = computed(() => elements.value.filter(isNamedElement).map((element) => element.name));
 
   function findElement(elementId: string) {
@@ -261,6 +267,60 @@ export const useSheetStore = defineStore("sheet", () => {
     }
   }
 
+  function findFunction(name: string) {
+    return functions.value.find((sheetFunction) => sheetFunction.name === name);
+  }
+
+  function addFunction(added: SheetFunction) {
+    functions.value.push(copyFunction(added));
+  }
+
+  function updateFunction(name: string, next: SheetFunction, parameters?: ParameterChanges) {
+    const index = functions.value.findIndex((sheetFunction) => sheetFunction.name === name);
+    if (index === -1) {
+      return;
+    }
+    functions.value.splice(index, 1, copyFunction(next));
+    if (next.name !== name) {
+      renameReferences({ kind: "references", tab: FUNCTION_TAB, names: new Map([[name, next.name]]) });
+    }
+    if (parameters !== undefined) {
+      applyParameterChanges(next.name, parameters);
+    }
+  }
+
+  function applyParameterChanges(name: string, { renames, kept, order }: ParameterChanges) {
+    for (const element of elements.value) {
+      if (element.type === "button" && element.function === name) {
+        element.arguments = Object.fromEntries(
+          Object.entries(element.arguments).flatMap(([parameter, source]) => {
+            const renamed = renames.get(parameter) ?? parameter;
+            return kept.has(renamed) ? [[renamed, source]] : [];
+          }),
+        );
+      }
+    }
+    for (const sheetFunction of functions.value) {
+      if (sheetFunction.name === name && renames.size > 0) {
+        sheetFunction.body = renameInFunctionBody(sheetFunction.body, { kind: "parameters", names: renames });
+      }
+      if (order !== undefined) {
+        sheetFunction.body = renameInFunctionBody(sheetFunction.body, { kind: "call-arguments", function: name, order });
+      }
+    }
+  }
+
+  function removeFunction(name: string) {
+    sheet.value.resources.functions = functions.value.filter((sheetFunction) => sheetFunction.name !== name);
+  }
+
+  function moveFunction(name: string, index: number) {
+    const sheetFunction = findFunction(name);
+    if (sheetFunction !== undefined) {
+      moveItem(functions.value, sheetFunction, index);
+    }
+  }
+
   function membersOfGroup(groupId: string) {
     return elements.value.filter((element) => element.group === groupId);
   }
@@ -346,7 +406,7 @@ export const useSheetStore = defineStore("sheet", () => {
     if (page === undefined) {
       return undefined;
     }
-    const element = createElement(type, position, elementNames.value);
+    const element = createElement(type, position, elementNames.value, i18n.global.t("elements.defaultButtonLabel"));
     page.elements.push({ ...element, ...clampRect(element, grid.value), z: topZ(page.elements) + 1 });
     return page.elements.at(-1) as ElementOfType<Type>;
   }
@@ -429,6 +489,12 @@ export const useSheetStore = defineStore("sheet", () => {
     const renamedGroups = new Set(renamedElements.map((element) => element.group));
     for (const group of groups.value.filter((candidate) => elementIds === undefined || renamedGroups.has(candidate.id))) {
       group.visibleWhen = renameInExpressionField(group.visibleWhen, rename);
+    }
+    if (elementIds === undefined) {
+      const bodyRename = functionBodyRename(rename);
+      for (const sheetFunction of functions.value) {
+        sheetFunction.body = renameInFunctionBody(sheetFunction.body, bodyRename);
+      }
     }
     for (const element of renamedElements) {
       renameInLayout(element, rename);
@@ -651,6 +717,7 @@ export const useSheetStore = defineStore("sheet", () => {
     images,
     tables,
     groups,
+    functions,
     grid,
     elementNames,
     findElement,
@@ -685,6 +752,11 @@ export const useSheetStore = defineStore("sheet", () => {
     updateGroup,
     removeGroup,
     moveGroup,
+    findFunction,
+    addFunction,
+    updateFunction,
+    removeFunction,
+    moveFunction,
     membersOfGroup,
     groupElements,
     ungroup,
@@ -722,6 +794,20 @@ export const useSheetStore = defineStore("sheet", () => {
   };
 });
 
+export interface ParameterChanges {
+  renames: ReadonlyMap<string, string>;
+  kept: ReadonlySet<string>;
+  order?: readonly number[];
+}
+
+function copyFunction({ name, description, params, body }: SheetFunction): SheetFunction {
+  return { name, description, params: params.map((param) => ({ ...param })), body };
+}
+
+function functionBodyRename(rename: Rename): BodyRename {
+  return rename.kind === "references" && rename.tab === FUNCTION_TAB ? { kind: "functions", names: rename.names } : rename;
+}
+
 export interface TableColumnRename {
   names: ReadonlyMap<string, string>;
   firstColumn?: string;
@@ -734,6 +820,9 @@ function copyTable({ key, matching, columns, rows }: SheetTable): SheetTable {
 function renameInLayout(element: SheetElement, rename: Rename) {
   element.style = renameInExpressionField(element.style, rename);
   element.visibleWhen = renameInExpressionField(element.visibleWhen, rename);
+  if (isFillableElement(element)) {
+    element.enabledWhen = renameInExpressionField(element.enabledWhen, rename);
+  }
   switch (element.type) {
     case "text":
     case "label":
@@ -752,6 +841,16 @@ function renameInLayout(element: SheetElement, rename: Rename) {
       break;
     case "image":
       element.source = renameInExpressionField(element.source, rename);
+      break;
+    case "button":
+      element.label = renameInTemplate(element.label, { allowDeclarations: false }, rename);
+      element.confirmation = renameInTemplate(element.confirmation, { allowDeclarations: false }, rename);
+      element.arguments = Object.fromEntries(
+        Object.entries(element.arguments).map(([parameter, source]) => [parameter, renameInExpressionField(source, rename)]),
+      );
+      if (rename.kind === "references" && rename.tab === FUNCTION_TAB) {
+        element.function = rename.names.get(element.function) ?? element.function;
+      }
       break;
     case "textarea":
     case "checkbox":

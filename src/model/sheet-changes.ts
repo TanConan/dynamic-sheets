@@ -1,3 +1,4 @@
+import type { StringPart } from "@/script";
 import type { SheetElement } from "@/model/elements";
 import { sameContent, type ResourceKind } from "@/model/resources";
 import type { Page, Sheet } from "@/model/sheet";
@@ -19,9 +20,15 @@ export interface ChangeMove {
   key: string;
 }
 
+export interface ChangeAction {
+  label: readonly StringPart[];
+  elementId: string;
+}
+
 export interface ChangeNote {
   renames?: readonly ChangeRename[];
   moves?: readonly ChangeMove[];
+  action?: ChangeAction;
 }
 
 export type ChangeKind = Pick<ResourceKind, "tab" | "resourcesOf">;
@@ -181,6 +188,6 @@ export function sheetChanges(before: Sheet, after: Sheet, note: ChangeNote, kind
   return [...elements, ...valueChanges(before, after, elements), ...pageChanges(before, after, note.moves ?? []), ...settings, ...resources];
 }
 
-export function reversedNote({ renames, moves }: ChangeNote): ChangeNote {
-  return { renames: renames?.map(({ subject, from, to }) => ({ subject, from: to, to: from })), moves };
+export function reversedNote({ renames, moves, action }: ChangeNote): ChangeNote {
+  return { renames: renames?.map(({ subject, from, to }) => ({ subject, from: to, to: from })), moves, ...(action === undefined ? {} : { action }) };
 }

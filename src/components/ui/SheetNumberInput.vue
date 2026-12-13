@@ -26,8 +26,9 @@ const props = withDefaults(
     layout: "fill" | "inline";
     barWidth?: number;
     readonly?: boolean;
+    disabled?: boolean;
   }>(),
-  { display: "dropdown", segments: 0, orientation: "horizontal", label: undefined, barWidth: undefined, readonly: false },
+  { display: "dropdown", segments: 0, orientation: "horizontal", label: undefined, barWidth: undefined, readonly: false, disabled: false },
 );
 
 const emit = defineEmits<{
@@ -54,10 +55,22 @@ const style = computed(() => [rootStyle.value, props.barWidth === undefined ? {}
 <template>
   <span
     class="sheet-number-input"
-    :class="[`sheet-number-input--${display}`, `sheet-number-input--${layout}`, { 'sheet-number-input--vertical': vertical }, rootClass]"
+    :class="[
+      `sheet-number-input--${display}`,
+      `sheet-number-input--${layout}`,
+      { 'sheet-number-input--vertical': vertical, 'sheet-number-input--disabled': disabled },
+      rootClass,
+    ]"
     :style="style"
   >
-    <button v-if="buttons" type="button" class="sheet-number-input__step" :aria-label="decreaseLabel" :disabled="value <= range.min" @click="step(-1)">
+    <button
+      v-if="buttons"
+      type="button"
+      class="sheet-number-input__step"
+      :aria-label="decreaseLabel"
+      :disabled="disabled || value <= range.min"
+      @click="step(-1)"
+    >
       <IconMinus aria-hidden="true" />
     </button>
     <SheetProgressBar
@@ -69,7 +82,7 @@ const style = computed(() => [rootStyle.value, props.barWidth === undefined ? {}
       :segments="segments"
       :orientation="orientation"
       :label="label"
-      :readonly="readonly"
+      :readonly="readonly || disabled"
       @preview="emit('preview', $event)"
       @change="set"
       @cancel="emit('cancel')"
@@ -82,6 +95,7 @@ const style = computed(() => [rootStyle.value, props.barWidth === undefined ? {}
       :chevron="false"
       :model-value="String(value)"
       :options="listOptions"
+      :disabled="disabled"
       :aria-label="label"
       @update:model-value="set(Number($event))"
     />
@@ -95,10 +109,18 @@ const style = computed(() => [rootStyle.value, props.barWidth === undefined ? {}
       :min="range.min"
       :max="range.max"
       :step="range.step"
+      :disabled="disabled"
       :aria-label="label"
       @change="commitInput"
     />
-    <button v-if="buttons" type="button" class="sheet-number-input__step" :aria-label="increaseLabel" :disabled="value >= range.max" @click="step(1)">
+    <button
+      v-if="buttons"
+      type="button"
+      class="sheet-number-input__step"
+      :aria-label="increaseLabel"
+      :disabled="disabled || value >= range.max"
+      @click="step(1)"
+    >
       <IconPlus aria-hidden="true" />
     </button>
   </span>
@@ -195,6 +217,14 @@ const style = computed(() => [rootStyle.value, props.barWidth === undefined ? {}
 
   &:focus-visible {
     outline: none;
+  }
+}
+
+// A control locked by Enabled when is dimmed like a disabled checkbox; the dropdown and the −/+ buttons dim themselves.
+.sheet-number-input--disabled {
+  .sheet-number-input__bar,
+  .sheet-number-input__input {
+    opacity: 0.6;
   }
 }
 

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { isBuiltInIconKey } from "@/model/built-in-icons";
 import { elementSchema, type SheetElement } from "@/model/elements";
 import { defaultColors, sheetColorSchema, THEME_COLOR_KEYS } from "@/model/sheet-colors";
+import { sheetFunctionSchema } from "@/model/sheet-functions";
 import { groupProblems, sheetGroupSchema } from "@/model/sheet-groups";
 import { sheetIconSchema } from "@/model/sheet-icons";
 import { sheetImageSchema } from "@/model/sheet-images";
@@ -49,6 +50,7 @@ export const sheetSchema = z
       images: z.array(sheetImageSchema).default([]),
       tables: z.array(sheetTableSchema).default([]),
       groups: z.array(sheetGroupSchema).default([]),
+      functions: z.array(sheetFunctionSchema).default([]),
     }),
     values: z.record(z.string(), valueSchema),
   })
@@ -79,6 +81,9 @@ export const sheetSchema = z
     }
     for (const key of duplicates(sheet.resources.groups.map((group) => group.key))) {
       context.addIssue({ code: "custom", message: `Duplicate group "${key}"`, path: ["resources", "groups"] });
+    }
+    for (const name of duplicates(sheet.resources.functions.map((sheetFunction) => sheetFunction.name))) {
+      context.addIssue({ code: "custom", message: `Duplicate function "${name}"`, path: ["resources", "functions"] });
     }
     for (const message of groupProblems(sheet)) {
       context.addIssue({ code: "custom", message, path: ["layout", "pages"] });
@@ -134,7 +139,7 @@ export function createSheet(firstPageName: string): Sheet {
       grid: { cellSize: 5 },
       pages: [createPage(firstPageName)],
     },
-    resources: { colors: defaultColors(), icons: [], images: [], tables: [], groups: [] },
+    resources: { colors: defaultColors(), icons: [], images: [], tables: [], groups: [], functions: [] },
     values: {},
   };
 }

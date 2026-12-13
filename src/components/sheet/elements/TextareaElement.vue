@@ -38,6 +38,13 @@ const completion = useTemplateCompletion(target, { mode: "template", allowDeclar
 const markup = useMarkupToolbar(target, { allowDeclarations: true, hidden: () => completion.items.value.length > 0 });
 
 const isEditing = computed(() => editor.mode === "fill" && editor.isEditing(props.element.id));
+const isDisabled = computed(() => script.isDisabled(props.element.id));
+
+function startEditing() {
+  if (!isDisabled.value) {
+    editor.startEditing(props.element);
+  }
+}
 let pressedOnText = false;
 
 function rememberPress(event: PointerEvent) {
@@ -48,7 +55,7 @@ function startEditingOnTextTap(event: MouseEvent) {
   const pressed = pressedOnText;
   pressedOnText = false;
   if (editor.mode === "fill" && pressed && !isOnInteractiveControl(event.target)) {
-    editor.startEditing(props.element);
+    startEditing();
   }
 }
 
@@ -74,21 +81,24 @@ const source = computed(() => {
       v-else
       :id="controlId(element.id)"
       class="textarea-element__box textarea-element__box--display"
+      :class="{ 'textarea-element__box--disabled': isDisabled }"
       role="textbox"
       aria-multiline="true"
+      :aria-disabled="isDisabled || undefined"
       :aria-labelledby="labelIds.length > 0 ? labelIds.join(' ') : undefined"
       :aria-label="fallbackName || undefined"
-      :tabindex="editor.mode === 'fill' ? 0 : -1"
+      :tabindex="editor.mode === 'fill' && !isDisabled ? 0 : -1"
       data-scroll-container
       @pointerdown="rememberPress"
       @click="startEditingOnTextTap"
-      @keydown.enter.space.self.prevent="editor.startEditing(element)"
+      @keydown.enter.space.self.prevent="startEditing"
     >
       <span class="textarea-element__text">
         <RenderedText
           :parts="script.contentOf(element.id)"
           :source="source"
           :raw="editor.mode === 'design'"
+          :disabled="isDisabled"
           @control-change="(span, value) => editor.replaceInValue(element.id, span, value)"
           @control-preview="(span, value) => editor.previewInValue(element.id, span, value)"
           @control-cancel="editor.discardPreview"
@@ -132,6 +142,11 @@ const source = computed(() => {
 .textarea-element__box--display {
   @include flex(column, flex-start, stretch);
   cursor: text;
+}
+
+// Locked by Enabled when: the text stays fully readable, only the cursor shows that it cannot be edited.
+.textarea-element__box--disabled {
+  cursor: default;
 }
 
 .textarea-element__text {

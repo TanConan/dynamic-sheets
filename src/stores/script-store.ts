@@ -1,7 +1,17 @@
 import { defineStore } from "pinia";
 import { computed } from "vue";
 
-import { elementStyleDefaults, optionLabelField, type ElementField, type ElementOfType, type ElementStyleDefaults, type SheetElement } from "@/model/elements";
+import {
+  argumentField,
+  elementStyleDefaults,
+  isFillableElement,
+  optionLabelField,
+  type ButtonElement,
+  type ElementField,
+  type ElementOfType,
+  type ElementStyleDefaults,
+  type SheetElement,
+} from "@/model/elements";
 import { RESOURCE_KINDS } from "@/model/resource-kinds";
 import { pickResources, type ResourceContents, type ResourceKind } from "@/model/resources";
 import type { Sheet } from "@/model/sheet";
@@ -9,8 +19,16 @@ import type { SheetGroup } from "@/model/sheet-groups";
 import { iconKeys } from "@/model/sheet-icons";
 import type { SheetTable } from "@/model/sheet-tables";
 import {
+  checkFunctions,
   declarationChoiceKeys,
   evaluateExpression,
+  fixedValueOf,
+  functionBodyOccurrences,
+  functionTarget,
+  FUNCTION_TAB,
+  parseFunctionBody,
+  runFunction,
+  sourceLiteral,
   evaluateStyle,
   evaluateVariables,
   expressionOccurrences,
@@ -30,7 +48,12 @@ import {
   typeOf,
   type ControlOptionPlace,
   type Expression,
+  type Evaluation,
+  type FunctionWorld,
   type Occurrence,
+  type ParsedFunction,
+  type RunArgument,
+  type RunFailure,
   type ReferenceTab,
   type ReferenceValue,
   type RenderedPart,
@@ -52,7 +75,9 @@ import {
   type NumberFieldResults,
   type NumberSettings,
 } from "@/script/number-range";
-import { isImageReference } from "@/script/values";
+import { calledFunctions } from "@/script/function-check";
+import { raise } from "@/script/errors";
+import { isImageReference, isRichString } from "@/script/values";
 import { useSheetStore } from "@/stores/sheet-store";
 
 export type VariableOrigin = { kind: "element"; elementId: string } | { kind: "declaration"; elementId: string; span: Span; valueSpan: Span };
@@ -92,7 +117,18 @@ export interface MemberUse {
   elementId: string;
 }
 
-export type Use = ElementUse | TableCellUse | GroupUse | MemberUse;
+export interface FunctionUse {
+  kind: "function";
+  target: string;
+  function: string;
+  span: Span;
+  expression: string;
+  expressionStart: number;
+}
+
+export type Use = ElementUse | TableCellUse | GroupUse | MemberUse | FunctionUse;
+
+export type ButtonRun = { ok: true; values: Values } | ({ ok: false } & RunFailure);
 
 export const GROUP_TAB = "group";
 
@@ -123,6 +159,10 @@ export interface ElementFieldErrors {
   source: ScriptError[];
   style: ScriptError[];
   visibleWhen: ScriptError[];
+  enabledWhen: ScriptError[];
+  confirmation: ScriptError[];
+  function: ScriptError[];
+  arguments: Record<string, ScriptError[]>;
 }
 
 interface ParsedElement {
@@ -133,6 +173,9 @@ interface ParsedElement {
   numberFields?: NumberFieldExpressions;
   source?: Result<Expression>;
   visibleWhen?: Result<Expression>;
+  enabledWhen?: Result<Expression>;
+  confirmation?: Template;
+  arguments?: Map<string, Result<Expression>>;
 }
 
 interface ParsedGroup {
@@ -163,6 +206,41 @@ export const useScriptStore = defineStore("script", () => {
 
   const evaluation = computed(() => evaluateVariables(definitions.value, { hasResource, tableOf }));
 
+  const parsedFunctions = computed(
+    () =>
+      new Map(
+        sheetStore.functions.map((sheetFunction): [string, ParsedFunction] => [
+          sheetFunction.name,
+          { ...sheetFunction, body: parseFunctionBody(sheetFunction.body) },
+        ]),
+      ),
+  );
+
+  const variableNames = computed(() => [...evaluation.value.variables.keys()].sort((a, b) => a.localeCompare(b)));
+
+  const assignableNames = computed(() => variableNames.value.filter(isAssignable));
+
+  const functionErrors = computed(() =>
+    checkFunctions([...parsedFunctions.value.values()], {
+      functions: parsedFunctions.value,
+      isSheetVariable: (name) => evaluation.value.variables.has(name),
+      isAssignable,
+      hasResource,
+      tableOf,
+    }),
+  );
+
+  const brokenFunctions = computed(() => {
+    const broken = new Map<string, string>();
+    for (const name of parsedFunctions.value.keys()) {
+      const failing = reachableFunctions(name).find((reached) => (functionErrors.value.get(reached) ?? []).length > 0);
+      if (failing !== undefined) {
+        broken.set(name, failing);
+      }
+    }
+    return broken;
+  });
+
   const declaredChoiceKeys = computed(() => {
     const keys = new Map<string, string[]>();
     for (const { content } of parsedElements.value) {
@@ -188,7 +266,13 @@ export const useScriptStore = defineStore("script", () => {
       return group === undefined ? [] : [{ kind: "member", target: referenceTarget(GROUP_TAB, group.key), elementId: element.id }];
     });
     return Map.groupBy(
-      [...readingOrder.flatMap(usesIn), ...parsedGroups.value.flatMap(groupUsesIn), ...memberUses, ...sheetStore.tables.flatMap(tableCellUses)],
+      [
+        ...readingOrder.flatMap(usesIn),
+        ...parsedGroups.value.flatMap(groupUsesIn),
+        ...memberUses,
+        ...sheetStore.tables.flatMap(tableCellUses),
+        ...[...parsedFunctions.value.values()].flatMap(functionUsesIn),
+      ],
       (use) => use.target,
     );
   });
@@ -203,6 +287,16 @@ export const useScriptStore = defineStore("script", () => {
     unknownEntries(
       (target) => (target.startsWith("#") || evaluation.value.variables.has(target) ? undefined : target),
       (name) => scriptError("unknownVariable", { name }),
+    ),
+  );
+
+  const unknownFunctions = computed(() =>
+    unknownEntries(
+      (target) => {
+        const name = referencedKey(FUNCTION_TAB, target);
+        return name === undefined || parsedFunctions.value.has(name) ? undefined : name;
+      },
+      (name) => scriptError("unknownFunction", { name }),
     ),
   );
 
@@ -305,6 +399,36 @@ export const useScriptStore = defineStore("script", () => {
     return conditions;
   });
 
+  const enabledConditions = computed(() => {
+    const conditions = new Map<string, Result<boolean>>();
+    for (const { element, enabledWhen } of parsedElements.value) {
+      if (enabledWhen !== undefined) {
+        conditions.set(element.id, evaluateCondition(enabledWhen, evaluation.value));
+      }
+    }
+    return conditions;
+  });
+
+  const buttonProblems = computed(() => {
+    const problems = new Map<string, ButtonProblems>();
+    for (const parsed of parsedElements.value) {
+      if (parsed.element.type === "button") {
+        problems.set(parsed.element.id, problemsOfButton(parsed.element, parsed.arguments ?? new Map()));
+      }
+    }
+    return problems;
+  });
+
+  const renderedConfirmations = computed(() => {
+    const rendered = new Map<string, RenderedPart[]>();
+    for (const { element, confirmation } of parsedElements.value) {
+      if (confirmation !== undefined) {
+        rendered.set(element.id, renderTemplate(confirmation, evaluation.value));
+      }
+    }
+    return rendered;
+  });
+
   const hiddenIds = computed(
     () =>
       new Set(
@@ -348,7 +472,13 @@ export const useScriptStore = defineStore("script", () => {
         .flat()
         .forEach((error) => add(elementId, error));
     }
-    for (const [elementId, result] of [...elementStyles.value, ...imageSources.value, ...elementConditions.value]) {
+    for (const [elementId, parts] of renderedConfirmations.value) {
+      partErrors(parts).forEach((error) => add(elementId, error));
+    }
+    for (const [elementId, problems] of buttonProblems.value) {
+      [...problems.function, ...Object.values(problems.arguments).flat()].forEach((error) => add(elementId, error));
+    }
+    for (const [elementId, result] of [...elementStyles.value, ...imageSources.value, ...elementConditions.value, ...enabledConditions.value]) {
       if (!result.ok) {
         add(elementId, result.error);
       }
@@ -366,6 +496,195 @@ export const useScriptStore = defineStore("script", () => {
   const groupErrors = computed(
     () => new Map([...groupConditions.value].flatMap(([groupId, result]): [string, ScriptError[]][] => (result.ok ? [] : [[groupId, [result.error]]]))),
   );
+
+  function isAssignable(name: string) {
+    const [definition, ...others] = definitionsNamed(name);
+    if (definition === undefined || others.length > 0) {
+      return false;
+    }
+    if (definition.origin.kind === "declaration") {
+      const fixed = definition.source.kind === "expression" ? fixedValueOf(definition.source.expression) : undefined;
+      return fixed !== undefined && ["number", "string", "boolean"].includes(typeof fixed.value);
+    }
+    const element = sheetStore.findElement(definition.origin.elementId);
+    return element?.type === "number" || element?.type === "checkbox" || element?.type === "choice";
+  }
+
+  function reachableFunctions(name: string): string[] {
+    const reached = new Set<string>();
+    const visit = (current: string) => {
+      if (reached.has(current)) {
+        return;
+      }
+      reached.add(current);
+      calledFunctions(parsedFunctions.value.get(current)?.body.statements ?? []).forEach((call) => visit(call.name.name));
+    };
+    visit(name);
+    return [...reached];
+  }
+
+  function problemsOfButton(element: ButtonElement, parsedArguments: ReadonlyMap<string, Result<Expression>>): ButtonProblems {
+    if (element.function === "") {
+      return { function: [scriptError("functionRequired", {})], arguments: {} };
+    }
+    const called = parsedFunctions.value.get(element.function);
+    if (called === undefined) {
+      return { function: [scriptError("unknownFunction", { name: element.function })], arguments: {} };
+    }
+    const failing = brokenFunctions.value.get(element.function);
+    const functionProblems = failing === undefined ? [] : [scriptError("functionHasErrors", { name: failing })];
+    const argumentProblems = Object.fromEntries(
+      called.params.map((param) => [param.name, argumentProblemsOf(param.name, param.ref, parsedArguments.get(param.name))]),
+    );
+    return { function: functionProblems, arguments: argumentProblems };
+  }
+
+  function argumentProblemsOf(parameter: string, ref: boolean, parsed: Result<Expression> | undefined): ScriptError[] {
+    if (parsed === undefined) {
+      return [scriptError("missingArgument", { parameter })];
+    }
+    if (!parsed.ok) {
+      return [parsed.error];
+    }
+    if (!ref) {
+      const result = evaluateExpression(parsed.value, evaluation.value);
+      return result.ok ? [] : [result.error];
+    }
+    const expression = parsed.value;
+    if (expression.kind !== "identifier") {
+      return [scriptError("notAReference", { parameter }, expression.span)];
+    }
+    if (!evaluation.value.variables.has(expression.name)) {
+      return [scriptError("unknownVariable", { name: expression.name }, expression.span)];
+    }
+    return isAssignable(expression.name) ? [] : [scriptError("notAssignable", { name: expression.name }, expression.span)];
+  }
+
+  function isRunnable(elementId: string) {
+    const problems = buttonProblems.value.get(elementId);
+    return problems !== undefined && problems.function.length === 0 && Object.values(problems.arguments).every((errors) => errors.length === 0);
+  }
+
+  function isDisabled(elementId: string) {
+    const element = sheetStore.findElement(elementId);
+    if (element?.type === "button" && !isRunnable(elementId)) {
+      return true;
+    }
+    return isFalse(enabledConditions.value.get(elementId));
+  }
+
+  function confirmationOf(elementId: string): RenderedPart[] {
+    return renderedConfirmations.value.get(elementId) ?? [];
+  }
+
+  function functionErrorsOf(name: string): ScriptError[] {
+    return functionErrors.value.get(name) ?? [];
+  }
+
+  function checkFunctionDraft(draft: ParsedFunction, replacing?: string): ScriptError[] {
+    const functions = new Map(parsedFunctions.value);
+    if (replacing !== undefined) {
+      functions.delete(replacing);
+    }
+    functions.set(draft.name, draft);
+    return (
+      checkFunctions([...functions.values()], {
+        functions,
+        isSheetVariable: (name) => evaluation.value.variables.has(name),
+        isAssignable,
+        hasResource,
+        tableOf,
+      }).get(draft.name) ?? []
+    );
+  }
+
+  function evaluationWith(values: Values): Evaluation<VariableOrigin> {
+    const parsed = sheetStore.elements.map((element) => parseElement(element, values));
+    return evaluateVariables(
+      parsed.flatMap((element) => definitionsOf(element, values)),
+      { hasResource, tableOf },
+    );
+  }
+
+  function runButton(elementId: string, random: () => number = Math.random): ButtonRun | undefined {
+    const element = sheetStore.findElement(elementId);
+    const parsed = parsedElements.value.find((candidate) => candidate.element.id === elementId);
+    if (element?.type !== "button" || parsed === undefined || !isRunnable(elementId)) {
+      return undefined;
+    }
+    const called = parsedFunctions.value.get(element.function);
+    const args = (called?.params ?? []).map((param): RunArgument => {
+      const argument = parsed.arguments?.get(param.name);
+      const expression = argument?.ok ? argument.value : undefined;
+      if (param.ref) {
+        return { kind: "ref", name: expression?.kind === "identifier" ? expression.name : "" };
+      }
+      const result = expression === undefined ? undefined : evaluateExpression(expression, evaluation.value);
+      return { kind: "value", value: result?.ok ? result.value : false };
+    });
+    const world = workingWorld(sheetStore.values, random);
+    const result = runFunction(parsedFunctions.value, element.function, args, world);
+    return result.ok ? { ok: true, values: world.values } : result;
+  }
+
+  function workingWorld(initial: Values, random: () => number): FunctionWorld & { values: Values } {
+    const values: Values = { ...initial };
+    let current: Evaluation<VariableOrigin> | undefined;
+    const now = () => (current ??= evaluationWith(values));
+    return {
+      values,
+      random,
+      hasResource,
+      tableOf,
+      read: (name) => now().variables.get(name)?.result,
+      write: (name, value, span) => {
+        writeValue(values, now(), name, value, span);
+        current = undefined;
+      },
+    };
+  }
+
+  function writeValue(values: Values, state: Evaluation<VariableOrigin>, name: string, value: Value, span: Span) {
+    const definitions = state.variables.get(name)?.definitions ?? [];
+    const [definition] = definitions;
+    if (definition === undefined) {
+      return raise("unknownVariable", { name }, span);
+    }
+    if (definitions.length > 1 || !isAssignable(name)) {
+      return raise("notAssignable", { name }, span);
+    }
+    if (isRichString(value)) {
+      return raise("plainTextRequired", {}, span);
+    }
+    const { origin } = definition;
+    if (origin.kind === "element") {
+      const element = sheetStore.findElement(origin.elementId);
+      const expected = element?.type === "number" ? "number" : element?.type === "checkbox" ? "boolean" : "string";
+      if (typeof value !== expected) {
+        return raise("expectedType", { expected, actual: typeOf(value) }, span);
+      }
+      if (element?.type === "choice" && !element.options.some((option) => option.key === value)) {
+        return raise("notAnOption", { value: String(value) }, span);
+      }
+      values[origin.elementId] = value as number | boolean | string;
+      return;
+    }
+    const fixed = definition.source.kind === "expression" ? fixedValueOf(definition.source.expression) : undefined;
+    const expected = fixed === undefined ? "number" : typeOf(fixed.value);
+    if (typeOf(value) !== expected) {
+      return raise("expectedType", { expected, actual: typeOf(value) }, span);
+    }
+    const text = values[origin.elementId];
+    if (typeof text !== "string") {
+      return raise("notAssignable", { name }, span);
+    }
+    const declaration = templateDeclarations(parseTemplate(text, { allowDeclarations: true })).find((candidate) => candidate.name === name);
+    const keys = declaration === undefined ? undefined : declarationChoiceKeys(declaration, state);
+    if (typeof value === "string" && keys !== undefined && !keys.includes(value)) {
+      return raise("notAnOption", { value }, span);
+    }
+    values[origin.elementId] = text.slice(0, origin.valueSpan.start) + sourceLiteral(value) + text.slice(origin.valueSpan.end);
+  }
 
   function hasResource(tab: ReferenceTab, key: string) {
     return resourceKeys.value[tab].has(key);
@@ -394,12 +713,22 @@ export const useScriptStore = defineStore("script", () => {
   }
 
   function referencedResources(elementIds: readonly string[]): ResourceContents {
-    const direct = pickedResources((kind) => referencedKeys(kind.referenceTab, elementIds));
-    const indirect = RESOURCE_KINDS.flatMap((kind) => Object.values(direct.get(kind) ?? {}).flatMap((content) => kind.referencesOf?.(content) ?? []));
-    const resources = pickedResources((kind) => [
-      ...referencedKeys(kind.referenceTab, elementIds),
-      ...indirect.filter((reference) => reference.referenceTab === kind.referenceTab).map((reference) => reference.key),
-    ]);
+    const keys = new Map(RESOURCE_KINDS.map((kind) => [kind.referenceTab, new Set(referencedKeys(kind.referenceTab, elementIds))]));
+    let resources = pickedResources((kind) => [...(keys.get(kind.referenceTab) ?? [])]);
+    for (;;) {
+      const before = [...keys.values()].reduce((count, tabKeys) => count + tabKeys.size, 0);
+      for (const kind of RESOURCE_KINDS) {
+        for (const content of Object.values(resources.get(kind) ?? {})) {
+          for (const reference of kind.referencesOf?.(content) ?? []) {
+            keys.get(reference.referenceTab)?.add(reference.key);
+          }
+        }
+      }
+      if ([...keys.values()].reduce((count, tabKeys) => count + tabKeys.size, 0) === before) {
+        break;
+      }
+      resources = pickedResources((kind) => [...(keys.get(kind.referenceTab) ?? [])]);
+    }
     return Object.fromEntries([...resources].map(([kind, picked]) => [kind.tab, picked]));
   }
 
@@ -481,6 +810,8 @@ export const useScriptStore = defineStore("script", () => {
     const style = elementStyles.value.get(elementId);
     const source = imageSources.value.get(elementId);
     const visibleWhen = elementConditions.value.get(elementId);
+    const enabledWhen = enabledConditions.value.get(elementId);
+    const button = buttonProblems.value.get(elementId);
     return {
       content: partErrors(contentOf(elementId)),
       optionLabels: optionLabelsOf(elementId).map(partErrors),
@@ -488,16 +819,21 @@ export const useScriptStore = defineStore("script", () => {
       source: source === undefined || source.ok ? [] : [source.error],
       style: style === undefined || style.ok ? [] : [style.error],
       visibleWhen: visibleWhen === undefined || visibleWhen.ok ? [] : [visibleWhen.error],
+      enabledWhen: enabledWhen === undefined || enabledWhen.ok ? [] : [enabledWhen.error],
+      confirmation: partErrors(confirmationOf(elementId)),
+      function: button?.function ?? [],
+      arguments: button?.arguments ?? {},
     };
   }
 
   function errorFieldsOf(elementId: string): ReadonlyMap<string, ElementField> {
-    const { content, optionLabels, ...expressionFields } = fieldErrorsOf(elementId);
+    const { content, optionLabels, arguments: argumentErrors, ...expressionFields } = fieldErrorsOf(elementId);
     const element = sheetStore.findElement(elementId);
     const options = element?.type === "choice" ? element.options : [];
     const fields: [ElementField, readonly ScriptError[]][] = [
-      ["content", content],
+      [element?.type === "button" ? "label" : "content", content],
       ...options.map((option, index): [ElementField, readonly ScriptError[]] => [optionLabelField(option.id), optionLabels[index] ?? []]),
+      ...Object.entries(argumentErrors).map(([parameter, errors]): [ElementField, readonly ScriptError[]] => [argumentField(parameter), errors]),
       ...(Object.entries(expressionFields) as [ElementField, readonly ScriptError[]][]),
     ];
     return new Map(fields.flatMap(([field, errors]) => errors.map((error): [string, ElementField] => [scriptErrorKey(error), field])));
@@ -506,8 +842,19 @@ export const useScriptStore = defineStore("script", () => {
   return {
     evaluation,
     variables,
+    variableNames,
+    assignableNames,
+    parsedFunctions,
     variableEntries,
     unknownVariables,
+    unknownFunctions,
+    isAssignable,
+    isDisabled,
+    isRunnable,
+    confirmationOf,
+    functionErrorsOf,
+    checkFunctionDraft,
+    runButton,
     unknownResources,
     usesOf,
     hasResource,
@@ -540,10 +887,17 @@ export const useScriptStore = defineStore("script", () => {
   };
 });
 
+interface ButtonProblems {
+  function: ScriptError[];
+  arguments: Record<string, ScriptError[]>;
+}
+
 function parseElement(element: SheetElement, values: Values): ParsedElement {
   const parsed = parseElementContent(element, values);
+  const enabledWhen = isFillableElement(element) && element.enabledWhen.trim() !== "" ? { enabledWhen: parseExpressionField(element.enabledWhen) } : {};
   return {
     ...parsed,
+    ...enabledWhen,
     ...(element.style.trim() === "" ? {} : { style: parseExpressionField(element.style) }),
     ...(element.visibleWhen.trim() === "" ? {} : { visibleWhen: parseExpressionField(element.visibleWhen) }),
   };
@@ -576,6 +930,17 @@ function parseElementContent(element: SheetElement, values: Values): ParsedEleme
       return { element };
     case "image":
       return element.source.trim() === "" ? { element } : { element, source: parseExpressionField(element.source) };
+    case "button":
+      return {
+        element,
+        content: parseTemplate(element.label, { allowDeclarations: false }),
+        ...(element.confirmation.trim() === "" ? {} : { confirmation: parseTemplate(element.confirmation, { allowDeclarations: false }) }),
+        arguments: new Map(
+          Object.entries(element.arguments).flatMap(([parameter, source]) =>
+            source.trim() === "" ? [] : [[parameter, parseExpressionField(source)] as const],
+          ),
+        ),
+      };
   }
 }
 
@@ -586,6 +951,7 @@ function definitionsOf({ element, content, numberFields: fields }: ParsedElement
     case "text":
     case "label":
     case "image":
+    case "button":
       return [];
     case "textarea": {
       if (content === undefined) {
@@ -656,7 +1022,49 @@ function groupUsesIn({ group, visibleWhen }: ParsedGroup): GroupUse[] {
     : [];
 }
 
-function usesIn({ element, content, optionLabels, numberFields: fields, source, style, visibleWhen }: ParsedElement): ElementUse[] {
+function functionUsesIn({ name, body }: ParsedFunction): FunctionUse[] {
+  return functionBodyOccurrences(body).map((occurrence) => ({
+    kind: "function",
+    target: occurrence.target,
+    function: name,
+    span: occurrence.span,
+    expression: body.source.slice(occurrence.expression.start, occurrence.expression.end),
+    expressionStart: occurrence.expression.start,
+  }));
+}
+
+function buttonUsesIn(
+  element: SheetElement,
+  parsed: ParsedElement,
+  toUse: (field: ElementField, source: string) => (occurrence: Occurrence) => ElementUse,
+): ElementUse[] {
+  if (element.type !== "button") {
+    return [];
+  }
+  const functionUse: ElementUse[] =
+    element.function === ""
+      ? []
+      : [
+          {
+            kind: "element",
+            target: functionTarget(element.function),
+            elementId: element.id,
+            field: "function",
+            span: { start: 0, end: element.function.length },
+            expression: element.function,
+            expressionStart: 0,
+          },
+        ];
+  const argumentUses = [...(parsed.arguments ?? [])].flatMap(([parameter, argument]) =>
+    argument.ok ? expressionOccurrences(argument.value).map(toUse(argumentField(parameter), element.arguments[parameter] ?? "")) : [],
+  );
+  const confirmationUses =
+    parsed.confirmation === undefined ? [] : templateOccurrences(parsed.confirmation).map(toUse("confirmation", parsed.confirmation.source));
+  return [...functionUse, ...argumentUses, ...confirmationUses];
+}
+
+function usesIn(parsed: ParsedElement): ElementUse[] {
+  const { element, content, optionLabels, numberFields: fields, source, style, visibleWhen, enabledWhen } = parsed;
   const toUse =
     (field: ElementField, source: string) =>
     (occurrence: Occurrence): ElementUse => ({
@@ -669,7 +1077,7 @@ function usesIn({ element, content, optionLabels, numberFields: fields, source, 
       expressionStart: occurrence.expression.start,
       ...(occurrence.controlOption === undefined ? {} : { controlOption: occurrence.controlOption }),
     });
-  const contentUses = content === undefined ? [] : templateOccurrences(content).map(toUse("content", content.source));
+  const contentUses = content === undefined ? [] : templateOccurrences(content).map(toUse(element.type === "button" ? "label" : "content", content.source));
   const optionUses =
     element.type !== "choice" || optionLabels === undefined
       ? []
@@ -687,7 +1095,9 @@ function usesIn({ element, content, optionLabels, numberFields: fields, source, 
   const sourceUses = element.type === "image" && source?.ok ? expressionOccurrences(source.value).map(toUse("source", element.source)) : [];
   const styleUses = style?.ok ? expressionOccurrences(style.value).map(toUse("style", element.style)) : [];
   const visibilityUses = visibleWhen?.ok ? expressionOccurrences(visibleWhen.value).map(toUse("visibleWhen", element.visibleWhen)) : [];
-  return [...contentUses, ...optionUses, ...fieldUses, ...sourceUses, ...styleUses, ...visibilityUses];
+  const enabledUses =
+    enabledWhen?.ok && isFillableElement(element) ? expressionOccurrences(enabledWhen.value).map(toUse("enabledWhen", element.enabledWhen)) : [];
+  return [...contentUses, ...optionUses, ...fieldUses, ...sourceUses, ...styleUses, ...visibilityUses, ...enabledUses, ...buttonUsesIn(element, parsed, toUse)];
 }
 
 function inputValueOf(element: SheetElement, values: Values, min: Result<number> | undefined): Value | undefined {
@@ -695,6 +1105,7 @@ function inputValueOf(element: SheetElement, values: Values, min: Result<number>
     case "text":
     case "label":
     case "image":
+    case "button":
       return undefined;
     case "textarea":
       return storedString(values, element.id) ?? "";

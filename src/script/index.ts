@@ -46,6 +46,7 @@ export {
   parseTemplate,
   renderTemplate,
   renderTemplateToValue,
+  richTextOf,
   templateDeclarations,
   templateDependencies,
   templateExpressions,
@@ -68,6 +69,7 @@ export { expressionOccurrences, referenceTarget, tableColumnTarget, templateOccu
 export {
   formatValue,
   isPresentedPart,
+  joinParts,
   partsText,
   isReferenceTab,
   isReferenceValue,
@@ -78,6 +80,7 @@ export {
   referenceValue,
   sourceLiteral,
   stringParts,
+  trimParts,
   typeOf,
   valuesEqual,
   type PresentedPart,
@@ -88,3 +91,23 @@ export {
   type ValueType,
 } from "@/script/values";
 export { evaluateVariables, type Evaluation, type ResourceScope, type Variable, type VariableDefinition, type VariableSource } from "@/script/variables";
+export { bodyLines, highlightFunctionBody, lineNumberAt, parseFunctionBody, type BodyMark, type BodySegment, type ParsedBody } from "@/script/function-body";
+export {
+  calledFunctions,
+  checkFunctions,
+  type FunctionContext,
+  type FunctionParameter,
+  type FunctionSignature,
+  type ParsedFunction,
+} from "@/script/function-check";
+export {
+  calledFunctionNames,
+  FUNCTION_TAB,
+  functionBodyOccurrences,
+  functionTarget,
+  referencedInBody,
+  renameInFunctionBody,
+  type BodyRename,
+} from "@/script/function-references";
+export { runFunction, type FunctionWorld, type RunArgument, type RunFailure, type RunResult } from "@/script/function-runner";
+export { functionNameProblem } from "@/script/identifiers";

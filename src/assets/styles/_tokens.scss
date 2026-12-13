@@ -46,6 +46,13 @@
   --color-backdrop: rgb(15 23 42 / 0.5);
   --color-focus-ring: var(--color-primary);
 
+  // Syntax colors of code fields (function bodies)
+  --color-code-keyword: var(--color-primary);
+  --color-code-sheet: light-dark(#0e7490, #22d3ee);
+  --color-code-string: var(--color-success);
+  --color-code-number: light-dark(#b45309, #fbbf24);
+  --color-code-comment: var(--color-text-muted);
+
   // Spacing
   --space-2xs: 0.25rem;
   --space-xs: 0.5rem;

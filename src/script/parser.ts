@@ -1,8 +1,10 @@
 import {
   fixedValueOf,
+  type AssignmentOperator,
   type BinaryOperator,
   type Declaration,
   type Expression,
+  type FunctionLine,
   type Interpolation,
   type MapEntry,
   type OptionEntry,
@@ -29,6 +31,10 @@ const BINARY_BINDING_POWERS: Partial<Record<Operator, number>> = {
   "/": 7,
   "%": 7,
 };
+
+const ASSIGNMENT_OPERATORS: readonly Operator[] = ["=", "+=", "-=", "*=", "/="];
+
+export const STATEMENT_KEYWORDS = ["let", "if", "else"] as const;
 
 const CONDITIONAL_BINDING_POWER = 1;
 const UNARY_BINDING_POWER = 8;
@@ -60,10 +66,94 @@ export function parseDeclaration(source: string, offset = 0): Result<Declaration
   });
 }
 
+export function parseFunctionLine(source: string, offset = 0): Result<FunctionLine> {
+  return capture(() => {
+    const parser = new Parser(tokenize(source, offset), true);
+    const line = parser.parseFunctionLine();
+    parser.expectEnd();
+    return line;
+  });
+}
+
 class Parser {
   private position = 0;
 
-  constructor(private readonly tokens: Token[]) {}
+  constructor(
+    private readonly tokens: Token[],
+    private readonly sheetVariables = false,
+  ) {}
+
+  parseFunctionLine(): FunctionLine {
+    const first = this.peek();
+    if (this.isOperator(first, "}")) {
+      this.next();
+      if (this.peek().kind === "end") {
+        return { kind: "close" };
+      }
+      this.expectKeyword("else");
+      if (this.isKeyword(this.peek(), "if")) {
+        this.next();
+        return { kind: "else-if", condition: this.parseOpeningCondition() };
+      }
+      this.expectOperator("{");
+      return { kind: "else" };
+    }
+    if (this.isKeyword(first, "if")) {
+      this.next();
+      return { kind: "if", condition: this.parseOpeningCondition() };
+    }
+    if (this.isKeyword(first, "let")) {
+      this.next();
+      const name = spannedName(this.expectIdentifier());
+      this.expectOperator("=");
+      return { kind: "let", name, value: this.parseExpression() };
+    }
+    const assignment = this.parseAssignment();
+    if (assignment !== undefined) {
+      return assignment;
+    }
+    const expression = this.parseExpression();
+    if (expression.kind !== "call") {
+      return raise("invalidStatement", {}, expression.span);
+    }
+    const nameSpan = { start: expression.span.start, end: expression.span.start + expression.name.length };
+    return { kind: "call", name: { name: expression.name, span: nameSpan }, arguments: expression.arguments };
+  }
+
+  private parseAssignment(): FunctionLine | undefined {
+    const first = this.peek();
+    const sheet = this.isOperator(first, "@");
+    const name = this.tokens[this.position + (sheet ? 1 : 0)] ?? this.endToken();
+    const operator = this.tokens[this.position + (sheet ? 2 : 1)] ?? this.endToken();
+    if (name.kind !== "identifier" || operator.kind !== "operator" || !ASSIGNMENT_OPERATORS.includes(operator.text)) {
+      return undefined;
+    }
+    this.position += sheet ? 3 : 2;
+    return {
+      kind: "assign",
+      target: { name: name.text, span: name.span, sheet },
+      operator: operator.text as AssignmentOperator,
+      operatorSpan: operator.span,
+      value: this.parseExpression(),
+    };
+  }
+
+  private parseOpeningCondition(): Expression {
+    this.expectOperator("(");
+    const condition = this.parseExpression();
+    this.expectOperator(")");
+    this.expectOperator("{");
+    return condition;
+  }
+
+  private isKeyword(token: Token, keyword: (typeof STATEMENT_KEYWORDS)[number]) {
+    return token.kind === "identifier" && token.text === keyword;
+  }
+
+  private expectKeyword(keyword: (typeof STATEMENT_KEYWORDS)[number]) {
+    const token = this.next();
+    return this.isKeyword(token, keyword) ? token : unexpected(token);
+  }
 
   parseInterpolation(): Interpolation {
     const expression = this.parseExpression();
@@ -222,6 +312,13 @@ class Parser {
     }
     if (token.text === "#") {
       return this.parseReference(token);
+    }
+    if (token.text === "@") {
+      if (!this.sheetVariables) {
+        return raise("sheetVariableOutsideFunction", {}, token.span);
+      }
+      const name = this.expectIdentifier();
+      return { kind: "identifier", name: name.text, span: joinSpans(token.span, name.span), sheet: true };
     }
     if (token.text === "!" || token.text === "-") {
       const operand = this.parseExpression(UNARY_BINDING_POWER);

@@ -1,5 +1,5 @@
 import type { Expression, Span } from "@/script/ast";
-import { builtins } from "@/script/builtins";
+import { builtins, RANDOM_FUNCTION } from "@/script/builtins";
 import { capture, raise, type Result } from "@/script/errors";
 import { isReferenceColumnType, matchingRowIndex, type LookupTable, type TableCell } from "@/script/tables";
 import {
@@ -25,6 +25,8 @@ import {
 
 export interface Scope {
   lookup(name: string): Result<Value> | undefined;
+  lookupSheet?(name: string): Result<Value> | undefined;
+  random?(): number;
   hasResource(tab: ReferenceTab, key: string): boolean;
   tableOf(key: string): LookupTable | undefined;
 }
@@ -38,7 +40,7 @@ function evaluate(expression: Expression, scope: Scope): Value {
     case "literal":
       return expression.value;
     case "identifier":
-      return lookupVariable(expression.name, expression.span, scope);
+      return lookupVariable(expression.name, expression.span, expression.sheet === true ? scope.lookupSheet?.bind(scope) : scope.lookup.bind(scope));
     case "reference":
       return resolveReference(expression, scope);
     case "lookup":
@@ -147,8 +149,11 @@ function cellValue(type: LookupTable["columns"][number]["type"], cell: Exclude<T
   return scope.hasResource(type, cell) ? referenceValue(type, cell) : raise("unknownResource", { tab: type, key: cell }, span);
 }
 
-function lookupVariable(name: string, span: Span, scope: Scope): Value {
-  const result = scope.lookup(name);
+function lookupVariable(name: string, span: Span, lookup: Scope["lookup"] | undefined): Value {
+  if (lookup === undefined) {
+    return raise("sheetVariableOutsideFunction", {}, span);
+  }
+  const result = lookup(name);
   if (result === undefined) {
     return raise("unknownVariable", { name }, span);
   }
@@ -225,6 +230,9 @@ function compare(expression: BinaryExpression, left: Value, right: Value, compar
 
 function evaluateCall(expression: Extract<Expression, { kind: "call" }>, scope: Scope): Value {
   const { name, span } = expression;
+  if (name === RANDOM_FUNCTION) {
+    return evaluateRandom(expression, scope);
+  }
   const builtin = builtins.get(name);
   if (builtin === undefined) {
     return raise("unknownFunction", { name }, span);
@@ -250,6 +258,26 @@ function evaluateCall(expression: Extract<Expression, { kind: "call" }>, scope: 
     return raise("invalidArgumentCount", { name, expected: 1 }, span);
   }
   return builtin.evaluate(value);
+}
+
+function evaluateRandom(expression: Extract<Expression, { kind: "call" }>, scope: Scope): Value {
+  const { name, span } = expression;
+  if (scope.random === undefined) {
+    return raise("randomOutsideFunction", {}, span);
+  }
+  const [minimum, maximum] = expression.arguments.map((argument) => {
+    const value = evaluate(argument, scope);
+    return typeof value === "number" ? value : raise("invalidArgumentType", { name, expected: "number", actual: typeOf(value) }, argument.span);
+  });
+  if (minimum === undefined || maximum === undefined || expression.arguments.length !== 2) {
+    return raise("invalidArgumentCount", { name, expected: 2 }, span);
+  }
+  const low = Math.ceil(minimum);
+  const high = Math.floor(maximum);
+  if (high < low) {
+    return raise("maxBelowMin", { min: String(low) }, span);
+  }
+  return low + Math.floor(scope.random() * (high - low + 1));
 }
 
 function rejectImage(value: Value, span: Span) {

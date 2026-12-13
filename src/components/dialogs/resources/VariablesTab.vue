@@ -6,7 +6,7 @@ import UnknownResourceGroup from "@/components/dialogs/resources/UnknownResource
 import UsesToggle from "@/components/dialogs/resources/UsesToggle.vue";
 import UsesTree from "@/components/dialogs/resources/UsesTree.vue";
 import { elementIcons } from "@/components/sheet/element-icons";
-import RenderedValue from "@/components/sheet/RenderedValue.vue";
+import RichText from "@/components/sheet/RichText.vue";
 import HighlightedText from "@/components/ui/HighlightedText.vue";
 import IconButton from "@/components/ui/IconButton.vue";
 import MenuItem from "@/components/ui/MenuItem.vue";
@@ -14,7 +14,6 @@ import PopoverMenu from "@/components/ui/PopoverMenu.vue";
 import { useExpandedKeys } from "@/composables/use-expanded-keys";
 import { useLocate, type LocateTarget } from "@/composables/use-locate";
 import { useHighlight } from "@/composables/use-highlight";
-import { useRenderedColor } from "@/composables/use-rendered-color";
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
 import { fuzzySearch } from "@/model/fuzzy-search";
 import { formatValue, isRichString } from "@/script";
@@ -34,7 +33,6 @@ const script = useScriptStore();
 const sheetStore = useSheetStore();
 const renames = useResourceRenameStore();
 const errorMessage = useScriptErrorMessage();
-const { colorVariables } = useRenderedColor();
 const { locate } = useLocate();
 const id = useId();
 const root = useTemplateRef("root");
@@ -110,8 +108,8 @@ function usesId(name: string) {
             </th>
             <td>
               <span v-if="row.error" class="variables-tab__error">{{ row.error }}</span>
-              <output v-else-if="row.value !== undefined && isRichString(row.value)" class="variables-tab__rendered" :style="colorVariables">
-                <RenderedValue :parts="row.value.parts" />
+              <output v-else-if="row.value !== undefined && isRichString(row.value)" class="variables-tab__rendered">
+                <RichText :text="row.value.parts" />
               </output>
               <output v-else-if="row.value !== undefined" class="variables-tab__value">{{ formatValue(row.value) }}</output>
             </td>

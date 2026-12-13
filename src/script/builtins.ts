@@ -19,3 +19,9 @@ function formatSigned(value: number) {
   const formatted = formatValue(value);
   return formatted.startsWith("-") ? formatted : `+${formatted}`;
 }
+
+export const RANDOM_FUNCTION = "random";
+
+export function isBuiltinName(name: string) {
+  return builtins.has(name) || name === RANDOM_FUNCTION;
+}

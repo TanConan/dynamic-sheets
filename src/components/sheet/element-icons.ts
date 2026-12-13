@@ -9,6 +9,7 @@ import IconCircleDot from "~icons/lucide/circle-dot";
 import IconHash from "~icons/lucide/hash";
 import IconImage from "~icons/lucide/image";
 import IconListChecks from "~icons/lucide/list-checks";
+import IconMousePointerClick from "~icons/lucide/mouse-pointer-click";
 import IconSquareCheck from "~icons/lucide/square-check";
 import IconSquareChevronDown from "~icons/lucide/square-chevron-down";
 import IconSquareSplitHorizontal from "~icons/lucide/square-split-horizontal";
@@ -24,6 +25,7 @@ export const elementIcons: Record<ElementType, Component> = {
   checkbox: IconSquareCheck,
   choice: IconListChecks,
   image: IconImage,
+  button: IconMousePointerClick,
 };
 
 export const displayIcons: { [Kind in DisplayKind]: Record<Display<Kind>, Component> } = {

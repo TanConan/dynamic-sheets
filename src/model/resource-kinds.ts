@@ -1,10 +1,12 @@
 import { resourceFiles, sheetResources, type ResourceKind } from "@/model/resources";
 import type { Sheet } from "@/model/sheet";
 import { colorValue, colorValueSchema, sheetColor, type ColorValue } from "@/model/sheet-colors";
+import { functionContentOf, functionContentSchema, functionReferences, renameFunctionReferences, type FunctionContent } from "@/model/sheet-functions";
 import { iconContentSchema, type IconContent } from "@/model/sheet-icons";
 import { imageContentSchema, type ImageContent } from "@/model/sheet-images";
 import { referencedResourceKeys, renameCellReferences, tableContentSchema, type TableContent } from "@/model/sheet-tables";
 import { TABLE_TAB } from "@/script";
+import { FUNCTION_TAB } from "@/script/function-references";
 
 export const colorKind: ResourceKind = {
   tab: "colors",
@@ -64,7 +66,20 @@ export const tableKind: ResourceKind = {
   referencesOf: (content) => referencedResourceKeys(content as TableContent).map(({ tab, key }) => ({ referenceTab: tab, key })),
 };
 
-export const RESOURCE_KINDS: readonly ResourceKind[] = [...CELL_KINDS, tableKind];
+export const functionKind: ResourceKind = {
+  tab: "functions",
+  referenceTab: FUNCTION_TAB,
+  schema: functionContentSchema,
+  resourcesOf: (sheet) => Object.fromEntries(sheet.resources.functions.map((sheetFunction) => [sheetFunction.name, functionContentOf(sheetFunction)])),
+  add: (sheet, key, content) => {
+    const { description, params, body } = content as FunctionContent;
+    sheet.resources.functions.push({ name: key, description, params: params.map((param) => ({ ...param })), body });
+  },
+  renameReferences: (content, renames) => renameFunctionReferences(content as FunctionContent, renames),
+  referencesOf: (content) => functionReferences(content as FunctionContent),
+};
+
+export const RESOURCE_KINDS: readonly ResourceKind[] = [...CELL_KINDS, tableKind, functionKind];
 
 export function sheetFileIds(sheet: Sheet): string[] {
   return [...new Set(resourceFiles(sheetResources(sheet, RESOURCE_KINDS), RESOURCE_KINDS))];

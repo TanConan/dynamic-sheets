@@ -40,6 +40,7 @@ export const OPTIONS: readonly OptionDefinition[] = [
   { name: "options", value: "expression", subjects: { choice: "any" }, required: ["choice"] },
   { name: "tooltip", value: "expression", subjects: { value: TAG } },
   { name: "style", value: "expression", subjects: EVERY_SUBJECT },
+  { name: "enabled", value: "expression", subjects: { checkbox: "any", number: "any", choice: "any" } },
 ];
 
 export const SUBJECT_DISPLAYS: Record<OptionSubject, readonly string[]> = {

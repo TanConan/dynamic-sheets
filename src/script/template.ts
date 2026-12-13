@@ -20,7 +20,7 @@ import { evaluateExpression, type Scope } from "@/script/evaluator";
 import type { ImageSize } from "@/script/image-size";
 import { parseDeclaration, parseExpression, parseInterpolation } from "@/script/parser";
 import type { ValueStyle } from "@/script/style";
-import { formatValue, joinParts, presentedPart, stringParts, type StringPart, type Value } from "@/script/values";
+import { formatValue, joinParts, presentedPart, stringParts, trimParts, type StringPart, type Value } from "@/script/values";
 
 export type TemplatePart =
   | { kind: "text"; text: string; span: Span }
@@ -185,6 +185,12 @@ export function renderTemplateToValue(template: Template, scope: Scope): Result<
     parts.push(...(part.kind === "text" ? [part.text] : presentedParts(part)));
   }
   return success(joinParts(parts));
+}
+
+export function richTextOf(parts: readonly RenderedPart[]): readonly StringPart[] {
+  return trimParts(
+    stringParts(joinParts(parts.flatMap((part) => (part.kind === "error" ? ["?"] : part.kind === "text" ? [part.text] : presentedParts(part))))),
+  );
 }
 
 function presentedParts({ value, control, style, tag, tooltip, imageSize }: Extract<RenderedPart, { kind: "value" }>): readonly StringPart[] {

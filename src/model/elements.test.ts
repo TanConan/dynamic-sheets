@@ -47,6 +47,7 @@ describe("default colors", () => {
       ["number", "primary"],
       ["checkbox", undefined],
       ["choice", "primary"],
+      ["button", undefined],
     ]);
   });
 
@@ -59,6 +60,7 @@ describe("default colors", () => {
       ["number", "primary"],
       ["checkbox", "primary"],
       ["choice", "primary"],
+      ["button", "primary"],
     ]);
   });
 });
@@ -73,15 +75,24 @@ describe("element dialog tabs", () => {
       ["number", ["variable", "style", "layout"]],
       ["checkbox", ["variable", "style", "layout"]],
       ["choice", ["variable", "options", "style", "layout"]],
+      ["button", ["button", "style", "layout"]],
     ]);
   });
 
   it("finds the tab of every field", () => {
-    expect(elementDialogTabOf("content")).toBe("content");
-    expect(elementDialogTabOf("style")).toBe("style");
-    expect(elementDialogTabOf("option:abc")).toBe("options");
-    expect(elementDialogTabOf("source")).toBe("image");
-    expect(["name", "min", "max", "step", "segments"].map((field) => elementDialogTabOf(field as "name"))).toEqual(Array(5).fill("variable"));
+    expect(elementDialogTabOf("content", "text")).toBe("content");
+    expect(elementDialogTabOf("style", "number")).toBe("style");
+    expect(elementDialogTabOf("option:abc", "choice")).toBe("options");
+    expect(elementDialogTabOf("source", "image")).toBe("image");
+    expect(["name", "min", "max", "step", "segments"].map((field) => elementDialogTabOf(field as "name", "number"))).toEqual(Array(5).fill("variable"));
+  });
+
+  it("puts Enabled when into the first tab and the button's fields into its Button tab", () => {
+    expect(elementDialogTabOf("enabledWhen", "checkbox")).toBe("variable");
+    expect(elementDialogTabOf("enabledWhen", "button")).toBe("button");
+    expect(["label", "function", "confirmation", "argument:target"].map((field) => elementDialogTabOf(field as "label", "button"))).toEqual(
+      Array(4).fill("button"),
+    );
   });
 });
 
