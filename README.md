@@ -38,7 +38,7 @@ Work happens in phases: one phase is finished before the next one starts. When a
 
 | Phase | Scope                                   | Todo                                          |
 | ----- | --------------------------------------- | --------------------------------------------- |
-| 20    | Functions and buttons                   | [12](docs/todo.md#12-functions-and-buttons)   |
+| 20    | Functions, buttons and Enabled when     | [12](docs/todo.md#12-functions-and-buttons)   |
 | 21    | Number formatting                       | [16](docs/todo.md#16-number-formatting)       |
 | 22    | Element styling (border, background, …) | [19](docs/todo.md#19-element-styling)         |
 | 23    | Boxes and dividers                      | [18](docs/todo.md#18-boxes-and-dividers)      |
