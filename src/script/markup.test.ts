@@ -99,12 +99,16 @@ describe("markupAt", () => {
 
   it("allows no tag for controls", () => {
     expect(markup("@{done = true|}")?.state.tagAllowed).toBe(false);
+    expect(markup("@{true;|}")?.state.tagAllowed).toBe(false);
     expect(markup("@{total = a + b|}")?.state.tagAllowed).toBe(true);
   });
 
   it("clears the style and the tag and unwraps plain text", () => {
     expect(apply('[x ${"a"; style: {fontWeight: "bold"}} ${hp; display: "tag", style: {color: #color.red}}]', { kind: "clear" })).toBe("[x a ${hp}]");
     expect(apply('@{hp = 3|; max: 10, style: {fontWeight: "bold"}}', { kind: "clear" })).toBe("@{hp = 3[]; max: 10}");
+    expect(apply('@{done = true|; style: {fontWeight: "bold"}}', { kind: "clear" })).toBe("@{done = true[];}");
+    expect(apply('@{true|; style: {fontWeight: "bold"}}', { kind: "clear" })).toBe("@{true[];}");
+    expect(apply('@{total = a + b|; style: {fontWeight: "bold"}}', { kind: "clear" })).toBe("@{total = a + b[];}");
   });
 
   it("is blocked by a computed style or an invalid tag", () => {

@@ -192,7 +192,7 @@ function addNumberPage(sheet: Sheet) {
 
   page.subheading("Inline in a textarea");
   page.row(
-    inline("Empty option list: all defaults", "Arrows: @{num_arrows = 3;}"),
+    inline("Empty option list: all defaults, also without a name", "Arrows: @{num_arrows = 3;}, bolts: @{12;}"),
     inline("Range options", "Gold: @{num_gold = 30; min: 0, max: 100, step: 10}"),
   );
   page.row(
@@ -263,7 +263,10 @@ function addProgressPage(sheet: Sheet) {
     inline("buttons adds −/+", 'Rage: @{bar_in_rage = 3; display: "progress", max: 5, buttons}'),
     inline("segments: 1", 'Slots: @{bar_in_slots = 2; display: "progress", max: 4, segments: 1}'),
   );
-  page.row(inline(`The value next to it with ${code("${…}")}`, 'Mana @{bar_in_mana = 7; display: "progress", max: 10} ${bar_in_mana} / 10', CONTENT_WIDTH));
+  page.row(
+    inline(`The value next to it with ${code("${…}")}`, 'Mana @{bar_in_mana = 7; display: "progress", max: 10} ${bar_in_mana} / 10'),
+    inline("Without a name", 'Rage: @{2; display: "progress", max: 5, buttons}'),
+  );
   page.row(
     inline("Error: width only with a progress bar", "Ki: @{bar_in_ki = 2; width: 5}"),
     inline("Error: width not above 0", 'Luck: @{bar_in_luck = 2; display: "progress", width: 0}'),
@@ -296,14 +299,25 @@ function addCheckboxPage(sheet: Sheet) {
   );
 
   page.subheading("Inline in a textarea");
-  page.row(inline("A fixed boolean", "Torch lit: @{cb_torch = true}"), inline('display: "circle"', 'Blessed: @{cb_blessed = true; display: "circle"}'));
+  page.row(
+    inline("A fixed boolean, with ;", "Torch lit: @{cb_torch = true;}"),
+    inline('display: "circle"', 'Blessed: @{cb_blessed = true; display: "circle"}'),
+  );
   page.row(
     inline('display: "square"', 'Poisoned: @{cb_poisoned = true; display: "square"}'),
     inline('display: "circle-checkmark"', 'Hidden: @{cb_hidden = true; display: "circle-checkmark"}'),
   );
   page.row(
-    inline("Derived from an expression: disabled", "In the dark: @{cb_dark = !cb_torch}"),
+    inline("Derived from an expression: disabled", "In the dark: @{cb_dark = !cb_torch;}"),
     inline("Error: invalid display", 'Cursed: @{cb_cursed = false; display: "dropdown"}'),
+  );
+  page.row(
+    inline("Without ; a plain value: text", "Rested: @{cb_rested = true}, tired: @{cb_tired = !cb_rested}"),
+    inline("Without a name", "Spell slots: @{true;} @{false;} @{false;}"),
+  );
+  page.row(
+    inline('Without a name, display: "circle"', 'Inspired: @{true; display: "circle"}'),
+    inline("Error: without a name, the ; is required", "Slot: @{true}"),
   );
   page.row(
     show(`A boolean in a text element: ${code("${cb_torch && cb_blessed}")}`, "text", {
@@ -392,6 +406,13 @@ function addChoicePage(sheet: Sheet) {
     ),
   );
   page.row(inline("Error: not one of the keys", 'Pick: @{ch_wrong = "z"; options: {a, b}}'), inline("Error: options missing", 'Pick: @{ch_missing = "a";}'));
+  page.row(
+    inline(
+      'Without a name, also as "segment"',
+      'Armor: @{"light"; options: {light, medium, heavy}} @{"main"; display: "segment", options: {main: "Main", off: "Off"}}',
+    ),
+    inline("Error: without a name, the ; is required", 'Armor: @{"light"}'),
+  );
 }
 
 function addTextareaPage(sheet: Sheet) {
@@ -412,6 +433,7 @@ function addTextareaPage(sheet: Sheet) {
   page.row(
     inline("Declarations of every type", "Gold @{gold = 120}, rich @{rich = gold > 100}, prices @{prices = {sword: 15, shield: {small: 8, large: 20}}}", 38),
   );
+  page.row(inline("Error: without a name, only a fixed value", "Gold: @{gold}"), inline("Error: a calculation needs a name", "More: @{gold + 1}"));
   page.row(
     expression("Arithmetic and parentheses", "${7 + 3 * 2} and ${(7 + 3) * 2}"),
     expression("Division and modulo", "${10 / 4} and ${17 % 5}"),
@@ -506,7 +528,7 @@ function addStylePage(sheet: Sheet) {
       "Inline controls take the element's style",
       "textarea",
       { w: 14, h: 2, style: "{background: #color.green}" },
-      { value: "Rested @{sty_rested = true}, food @{sty_food = 3; buttons}" },
+      { value: "Rested @{sty_rested = true;}, food @{sty_food = 3; buttons}" },
     ),
   );
 
@@ -596,7 +618,7 @@ function addMarkupPage(sheet: Sheet) {
       { w: 38, h: 2, name: "mku_quest", style: style(10) },
       {
         value:
-          'Quest ${"Find the gem"; style: {fontWeight: "bold"}} ${"urgent"; display: "tag", style: {background: #color.red}} @{mku_done = true} @{mku_steps = 2; display: "progress", max: 5, buttons} @{mku_dice = 2; buttons}',
+          'Quest ${"Find the gem"; style: {fontWeight: "bold"}} ${"urgent"; display: "tag", style: {background: #color.red}} @{mku_done = true;} @{mku_steps = 2; display: "progress", max: 5, buttons} @{mku_dice = 2; buttons}',
       },
     ),
   );
@@ -698,11 +720,11 @@ function addIconPage(sheet: Sheet) {
     show("In an element with a style", "text", { w: 18, h: 2, content: "${#icon.shield} Armor 15", style: "{fontSize: 14, color: #color.blue}" }),
   );
   page.row(
-    inline("Chosen by a condition", "Alive @{ico_alive = true} ${ico_alive ? #icon.heartbeat : #icon.skull}"),
+    inline("Chosen by a condition", "Alive @{ico_alive = true;} ${ico_alive ? #icon.heartbeat : #icon.skull}"),
     inline("Stored in a variable", "@{ico_mark = #icon.star}${ico_mark} ${ico_mark} ${ico_mark}"),
   );
   page.row(
-    inline("Lined up with swatches and checkboxes", "Icon ${#icon.heart} swatch ${#color.red} box @{ico_box = true}"),
+    inline("Lined up with swatches and checkboxes", "Icon ${#icon.heart} swatch ${#color.red} box @{true;}"),
     inline("Compared by key", "${#icon.d20 == #icon.d20} ${#icon.d20 == #icon.d6}"),
   );
 
@@ -766,7 +788,7 @@ function addInlineImagePage(sheet: Sheet) {
   const page = addPage(sheet, "Inline images");
   page.heading("Inline images");
   page.note(
-    `${code("${#image.key}")} shows an image in running text, at its natural size (never wider than the text) or sized with width and height in em. An image taller than the line makes the line grow to the next half grid line.`,
+    `${code("${#image.key}")} shows an image in running text, at its natural size (never wider than the text) or sized with width and height in em. An image taller than the line makes the line grow to the next half grid line. verticalAlign places an image in its line: "bottom", "center" (default) or "top".`,
     3,
   );
 
@@ -797,6 +819,17 @@ function addInlineImagePage(sheet: Sheet) {
     inline("Chosen inline, as segments", '@{img_pick = "map"; display: "segment", options: {map: #image.img_map, crest: #image.img_crest}}'),
   );
 
+  page.row(
+    inline('verticalAlign: "top"', 'Top ${#image.img_crest; height: 0.6, verticalAlign: "top"} ${#image.img_map; height: 3, verticalAlign: "top"} text', 11, 5),
+    inline('"center" (default)', "Center ${#image.img_crest; height: 0.6} ${#image.img_map; height: 3} text", 11, 5),
+    inline(
+      'verticalAlign: "bottom"',
+      'Bottom ${#image.img_crest; height: 0.6, verticalAlign: "bottom"} ${#image.img_map; height: 3, verticalAlign: "bottom"} text',
+      11,
+      5,
+    ),
+  );
+
   page.subheading("Errors");
   page.row(
     expression("An image cannot be joined", '${#image.img_map + " Map"}'),
@@ -808,6 +841,7 @@ function addInlineImagePage(sheet: Sheet) {
     expression("height is for images", "${1; height: 2}"),
     expression("Unknown image", "${#image.img_unknown}"),
   );
+  page.row(expression("Unknown verticalAlign", '${#image.img_map; verticalAlign: "baseline"}'));
 }
 
 function addTablePage(sheet: Sheet) {

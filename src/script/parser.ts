@@ -1,4 +1,14 @@
-import type { BinaryOperator, Declaration, Expression, Interpolation, MapEntry, OptionEntry, Span, SpannedName } from "@/script/ast";
+import {
+  fixedValueOf,
+  type BinaryOperator,
+  type Declaration,
+  type Expression,
+  type Interpolation,
+  type MapEntry,
+  type OptionEntry,
+  type Span,
+  type SpannedName,
+} from "@/script/ast";
 import { capture, raise, type Result } from "@/script/errors";
 import { tokenize, type Operator, type Token } from "@/script/lexer";
 import { isOptionName } from "@/script/options";
@@ -61,16 +71,33 @@ class Parser {
   }
 
   parseDeclaration(span: Span): Declaration {
-    const name = this.next();
-    const equals = this.next();
-    if (name.kind !== "identifier" || equals.kind !== "operator" || equals.text !== "=") {
+    const name = this.peek();
+    if (name.kind === "identifier" && this.isOperator(this.tokens[this.position + 1] ?? this.endToken(), "=")) {
+      this.position += 2;
+      const expression = this.parseExpression();
+      if (!this.consumeOperator(";")) {
+        return { name: name.text, nameSpan: name.span, expression };
+      }
+      return { name: name.text, nameSpan: name.span, expression, options: this.parseOptions() };
+    }
+    return this.parseAnonymousDeclaration(span);
+  }
+
+  private parseAnonymousDeclaration(span: Span): Declaration {
+    if (this.peek().kind === "end" || this.isOperator(this.peek(), "=")) {
       raise("invalidDeclaration", {}, span);
     }
     const expression = this.parseExpression();
-    if (!this.consumeOperator(";")) {
-      return { name: name.text, nameSpan: name.span, expression };
+    if (fixedValueOf(expression) === undefined) {
+      raise("invalidDeclaration", {}, span);
     }
-    return { name: name.text, nameSpan: name.span, expression, options: this.parseOptions() };
+    if (!this.consumeOperator(";")) {
+      if (this.peek().kind === "end") {
+        raise("anonymousControlNeedsSemicolon", {}, span);
+      }
+      this.expectEnd();
+    }
+    return { expression, options: this.parseOptions() };
   }
 
   private parseOptions(): OptionEntry[] {

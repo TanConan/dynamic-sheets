@@ -1,4 +1,12 @@
-import { collectIdentifiers, optionEntryExpressions, type Declaration, type Expression, type OptionEntry, type Span } from "@/script/ast";
+import {
+  collectIdentifiers,
+  optionEntryExpressions,
+  type Declaration,
+  type Expression,
+  type NamedDeclaration,
+  type OptionEntry,
+  type Span,
+} from "@/script/ast";
 import {
   presentDeclaration,
   presentInterpolation,
@@ -122,8 +130,8 @@ export function tagAt(source: string, caret: number): TagAtCaret {
   return { kind: "text" };
 }
 
-export function templateDeclarations(template: Template): Declaration[] {
-  return template.parts.flatMap((part) => (part.kind === "declaration" ? [part.declaration] : []));
+export function templateDeclarations(template: Template): NamedDeclaration[] {
+  return template.parts.flatMap((part) => (part.kind === "declaration" && part.declaration.name !== undefined ? [part.declaration] : []));
 }
 
 export function templateExpressions(template: Template): Expression[] {
@@ -144,7 +152,10 @@ export function templateDependencies(template: Template): string[] {
     if (part.kind === "expression") {
       [part.expression, ...optionEntryExpressions(part.options)].flatMap(collectIdentifiers).forEach((name) => dependencies.add(name));
     } else if (part.kind === "declaration") {
-      dependencies.add(part.declaration.name);
+      const { name, options } = part.declaration;
+      [...(name === undefined ? [] : [name]), ...optionEntryExpressions(options).flatMap(collectIdentifiers)].forEach((dependency) =>
+        dependencies.add(dependency),
+      );
     }
   }
   return [...dependencies];
@@ -194,14 +205,16 @@ function presentedParts({ value, control, style, tag, tooltip, imageSize }: Extr
 
 function shownControl(control: InlineControl): { content: readonly StringPart[]; control?: InlineControl } {
   switch (control.kind) {
-    case "checkbox":
-      return { content: [], control: { name: control.name, kind: "checkbox", checked: control.checked, display: control.display } };
+    case "checkbox": {
+      const { name, kind, checked, display } = control;
+      return { content: [], control: { ...(name === undefined ? {} : { name }), kind, checked, display } };
+    }
     case "number": {
       if (control.display !== "progress") {
         return { content: stringParts(control.value) };
       }
       const { name, kind, value, range, display, segments, width } = control;
-      return { content: [], control: { name, kind, value, range, buttons: false, display, segments, width } };
+      return { content: [], control: { ...(name === undefined ? {} : { name }), kind, value, range, buttons: false, display, segments, width } };
     }
     case "choice":
       return { content: stringParts(control.choices.find((choice) => choice.key === control.value)?.label ?? control.value) };
@@ -296,6 +309,9 @@ function withPresentation(rendered: RenderedPart, { control, style, tag, tooltip
 }
 
 function lookupDeclaration(declaration: Declaration, scope: Scope): Result<Value> {
+  if (declaration.name === undefined) {
+    return evaluateExpression(declaration.expression, scope);
+  }
   return scope.lookup(declaration.name) ?? failure(scriptError("unknownVariable", { name: declaration.name }, declaration.nameSpan));
 }
 

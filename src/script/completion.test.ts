@@ -54,16 +54,22 @@ describe("complete", () => {
     expect(at("Total: $|", { typed: "$" })).toEqual({ from: 7, to: 8, items: [{ kind: "expression", label: "${…}", insert: "${}", caret: 2, reopen: true }] });
     expect(at("@|", { typed: "@" })?.items[0]).toEqual({ kind: "declaration", label: "@{…}", insert: "@{}", caret: 2 });
     expect(at("@|", { typed: "@" })?.items.slice(1)).toEqual([
-      { kind: "checkbox", label: "@{… = true}", insert: "@{ = true}", caret: 2 },
-      { kind: "number", label: "@{… = 0; min: 0, max: 10}", insert: "@{ = 0; min: 0, max: 10}", caret: 2 },
-      { kind: "choice", label: '@{… = "a"; options: {a, b}}', insert: '@{ = "a"; options: {a, b}}', caret: 2 },
+      { kind: "checkbox", label: "@{true;}", insert: "@{true;}", caret: 6 },
+      { kind: "namedCheckbox", label: "@{… = true;}", insert: "@{ = true;}", caret: 2 },
+      { kind: "number", label: "@{0; min: 0, max: 10}", insert: "@{0; min: 0, max: 10}", caret: 3 },
+      { kind: "namedNumber", label: "@{… = 0; min: 0, max: 10}", insert: "@{ = 0; min: 0, max: 10}", caret: 2 },
+      { kind: "choice", label: '@{"a"; options: {a, b}}', insert: '@{"a"; options: {a, b}}', caret: 4 },
+      { kind: "namedChoice", label: '@{… = "a"; options: {a, b}}', insert: '@{ = "a"; options: {a, b}}', caret: 2 },
     ]);
-    expect(labels(at("|", { explicit: true }))?.slice(0, 6)).toEqual([
+    expect(labels(at("|", { explicit: true }))?.slice(0, 9)).toEqual([
       "${…}",
       "${#icon.…}",
       "@{…}",
-      "@{… = true}",
+      "@{true;}",
+      "@{… = true;}",
+      "@{0; min: 0, max: 10}",
       "@{… = 0; min: 0, max: 10}",
+      '@{"a"; options: {a, b}}',
       '@{… = "a"; options: {a, b}}',
     ]);
     expect(labels(at("|", { explicit: true, allowDeclarations: false }))?.slice(0, 3)).toEqual(["${…}", "${#icon.…}", "quantity"]);
@@ -105,12 +111,15 @@ describe("complete", () => {
 
   it("wraps variables in braces when requested in plain text", () => {
     const completion = at("Price: |", { explicit: true });
-    expect(labels(completion)?.slice(0, 7)).toEqual([
+    expect(labels(completion)?.slice(0, 10)).toEqual([
       "${…}",
       "${#icon.…}",
       "@{…}",
-      "@{… = true}",
+      "@{true;}",
+      "@{… = true;}",
+      "@{0; min: 0, max: 10}",
       "@{… = 0; min: 0, max: 10}",
+      '@{"a"; options: {a, b}}',
       '@{… = "a"; options: {a, b}}',
       "quantity",
     ]);
@@ -199,6 +208,15 @@ describe("complete", () => {
     expect(at("@{gift = true|}", { explicit: true })).toMatchObject({ items: [{ kind: "optionList" }] });
     expect(labels(at('@{size = "m" |}', { explicit: true }))).toEqual(["; …"]);
     expect(labels(at("@{amount = qu|}", { explicit: true }))).toContain("quantity");
+    expect(labels(at("@{12|}", { explicit: true }))).toEqual(["; …"]);
+    expect(labels(at('@{"light"|}', { explicit: true }))).toEqual(["; …"]);
+    expect(at("@{qu|}", { explicit: true })).toBeUndefined();
+  });
+
+  it("offers the options of an anonymous control after its semicolon", () => {
+    expect(labels(at("@{12; |}", { typed: " " }))).toEqual(["display", "min", "max", "step", "buttons", "style", "sizes"]);
+    expect(labels(at("@{true; |}", { typed: " " }))).toEqual(["display", "style", "sizes"]);
+    expect(labels(at('@{"a"; |}', { typed: " " }))).toEqual(["display", "options", "style", "sizes"]);
   });
 
   it("offers the keys of a selection inside its own value", () => {
@@ -307,9 +325,10 @@ describe("complete", () => {
     expect(labels(at("${hp;|}", { typed: ";" }))).toEqual(["display", "style", "sizes"]);
     expect(labels(at('${hp; display: "progress", |}', { typed: " " }))).toEqual(["min", "max", "width", "segments", "style", "sizes"]);
     expect(labels(at('${hp; display: "tag", |}', { typed: " " }))).toEqual(["tooltip", "style", "sizes"]);
-    expect(labels(at("${#image.portrait; |}", { typed: " " }))).toEqual(["display", "width", "height", "fit", "style", "sizes"]);
-    expect(labels(at("@{pic = #image.portrait; |}", { typed: " " }))).toEqual(["display", "width", "height", "fit", "style", "sizes"]);
+    expect(labels(at("${#image.portrait; |}", { typed: " " }))).toEqual(["display", "width", "height", "fit", "verticalAlign", "style", "sizes"]);
+    expect(labels(at("@{pic = #image.portrait; |}", { typed: " " }))).toEqual(["display", "width", "height", "fit", "verticalAlign", "style", "sizes"]);
     expect(labels(at("${#image.portrait; fit: |}", { typed: " " }))).toEqual(['"contain"', '"cover"', '"stretch"']);
+    expect(labels(at("${#image.portrait; verticalAlign: |}", { typed: " " }))).toEqual(['"bottom"', '"center"', '"top"']);
     expect(labels(at("${gift; display: |}", { typed: " " }))).toEqual([
       '"square-checkmark"',
       '"square"',

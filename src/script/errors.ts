@@ -10,6 +10,7 @@ export interface ScriptErrorParams {
   unterminatedString: NoParams;
   unterminatedTemplate: NoParams;
   invalidDeclaration: NoParams;
+  anonymousControlNeedsSemicolon: NoParams;
   declarationNotAllowed: NoParams;
   unknownVariable: { name: string };
   unknownFunction: { name: string };
@@ -47,6 +48,7 @@ export interface ScriptErrorParams {
   segmentsNegative: NoParams;
   sizeNotPositive: { name: string };
   invalidFit: { fits: string };
+  invalidVerticalAlign: { alignments: string };
   optionNotForType: { name: string; type: ValueType };
   imageNotJoinable: NoParams;
   divisionByZero: NoParams;

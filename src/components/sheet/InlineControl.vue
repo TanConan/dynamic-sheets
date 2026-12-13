@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { computed } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { valueLabel } from "@/components/sheet/rendered-parts";
 import RenderedValue from "@/components/sheet/RenderedValue.vue";
@@ -18,6 +19,10 @@ const emit = defineEmits<{
   preview: [span: Span, value: Value];
   cancel: [];
 }>();
+
+const { t } = useI18n();
+
+const label = computed(() => props.control.name ?? t(`elements.types.${props.control.kind}`));
 
 function toggle(checked: boolean) {
   const { control } = props;
@@ -65,7 +70,7 @@ function choose(key: string) {
     :checked="control.checked"
     :display="control.display"
     :disabled="control.valueSpan === undefined"
-    :aria-label="control.name"
+    :aria-label="label"
     @change="toggle"
   />
 
@@ -81,7 +86,7 @@ function choose(key: string) {
     :buttons="control.buttons"
     :display="control.display"
     :segments="control.segments"
-    :label="control.name"
+    :label="label"
     :readonly="control.valueSpan === undefined"
     @preview="preview"
     @change="changeNumber"
@@ -96,7 +101,7 @@ function choose(key: string) {
     :value="control.value"
     :options="options"
     :display="control.display"
-    :label="control.name"
+    :label="label"
     @change="choose"
   >
     <template #label="{ option }">

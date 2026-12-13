@@ -1,4 +1,4 @@
-import { walkExpression, type Declaration, type Expression, type Span } from "@/script/ast";
+import { walkExpression, type Expression, type NamedDeclaration, type Span } from "@/script/ast";
 import { sourceLiteral, TABLE_TAB } from "@/script/values";
 import { parseExpressionField, parseTemplate, templateDeclarations, templateExpressions, type TemplateOptions } from "@/script/template";
 
@@ -78,7 +78,7 @@ function lookupEdits(node: Extract<Expression, { kind: "lookup" }>, rename: Rena
   return firstColumn === undefined ? columnEdits : [...columnEdits, { span: { start: node.open.end, end: node.open.end }, text: `${firstColumn}: ` }];
 }
 
-function declarationEdits(declarations: readonly Declaration[], names: ReadonlyMap<string, string>): Edit[] {
+function declarationEdits(declarations: readonly NamedDeclaration[], names: ReadonlyMap<string, string>): Edit[] {
   return declarations.flatMap((declaration) => {
     const renamed = names.get(declaration.name);
     return renamed === undefined ? [] : [{ span: declaration.nameSpan, text: renamed }];

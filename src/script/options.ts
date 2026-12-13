@@ -35,6 +35,7 @@ export const OPTIONS: readonly OptionDefinition[] = [
   { name: "width", value: "expression", subjects: { number: PROGRESS, value: PROGRESS }, valueTypes: IMAGE },
   { name: "height", value: "expression", subjects: {}, valueTypes: IMAGE },
   { name: "fit", value: "expression", subjects: {}, valueTypes: IMAGE },
+  { name: "verticalAlign", value: "expression", subjects: {}, valueTypes: IMAGE },
   { name: "segments", value: "expression", subjects: { number: PROGRESS, value: PROGRESS } },
   { name: "options", value: "expression", subjects: { choice: "any" }, required: ["choice"] },
   { name: "tooltip", value: "expression", subjects: { value: TAG } },

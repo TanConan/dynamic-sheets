@@ -23,44 +23,6 @@ Decided for every new tab:
 - A tab whose resources can be pasted registers a `ResourceKind` in `RESOURCE_KINDS` (spec 6.9.3) and, where it has one, a preview component in `resourceTabInfo`. Copied elements carry the resources they reference and pasted ones follow the renames (spec 6.9.3): a new tab's `ResourceKind` names its reference tab.
 - Every change in a tab is an undo step of its own, and undoing it shows the undo toast with the tab's resource name ("Color red restored", spec 6.6) – a new tab adds its `undoToast.subject`, `undoToast.count` (and `undoToast.order` when it can be reordered) messages. Lists that can be reordered use `ReorderHandle` (spec 6.6). The tab marks its rows with `data-highlight-key`, so the toast's Show can highlight a row (spec 6.9).
 
-## 8. Anonymous inline controls
-
-An inline control in a textarea without a variable name, when all one needs is a quick checkbox, number or selection.
-
-```
-Spell slots: @{false;} @{false;} @{false;}
-Arrows: @{12; min: 0, max: 20, buttons}
-Armor: @{"light"; options: {light, medium, heavy}}
-```
-
-Decided:
-
-- All three kinds exist without a name: checkbox, number and selection, with the same options as named inline controls (spec 3.10, including `display` and the `options` map). `@{12;}` with an empty option list is a number control with all defaults, like `@{arrows = 12;}`; `@{"a";}` is the error of a selection without `options`.
-- **Every inline control needs the `;`** – named or anonymous, checkboxes included. The `;` is what turns a declaration into a control:
-  - `@{gift = true}` without `;` is a **plain declaration** and is rendered as text (`true`/`false`, the literal words), like `@{amount = 3}` shows `3`. Only `@{gift = true;}` (or with options) is the editable checkbox. This changes the current rule that `true`/`false` always render as a checkbox.
-  - The same goes for computed booleans: `@{ready = level > 3}` shows `true` as text, `@{ready = level > 3;}` (or with `display`/`style`) shows the disabled checkbox. `${ready}` stays a disabled checkbox – `${…}` has no `;` rule.
-  - An anonymous literal without `;` (`@{true}`, `@{12}`, `@{"a"}`) is an **error**: "A control without a name needs a ; after its value, like true;".
-  - The demo sheet, the showcase, the completion snippets, the tests and spec 3.10 are updated to the new rule (no migration before 1.0.0).
-- Only **literal values** (`true`, `3`, `-3`, `"a"`) can be anonymous. `@{x}`, `@{a + 1}` (with or without options) stay errors, with the current message extended: "A declaration must look like name = expression, or be a fixed value followed by ;".
-- Anonymous values are **local**: they declare no variable and cannot be read, counted or written by functions from anywhere else. Whoever needs that gives them a name. They are not listed in the Variables tab.
-- In a named textarea shown elsewhere (`${notes}`), anonymous controls appear **like named ones** (read-only: a disabled checkbox, the number or the selected label as text, a read-only progress bar).
-- In design mode and in the textarea editor they are shown as text, like named ones.
-- **Accessible name:** the kind – "Checkbox", "Number" or "Choice" (named controls keep their variable name).
-- **Completion** offers both forms in pairs, the anonymous one first; the caret lands on the value (anonymous) or on the name (named):
-
-  | Label          | Insert                        |
-  | -------------- | ----------------------------- |
-  | Checkbox       | `@{true;}`                    |
-  | Named checkbox | `@{… = true;}`                |
-  | Number         | `@{0; min: 0, max: 10}`       |
-  | Named number   | `@{… = 0; min: 0, max: 10}`   |
-  | Choice         | `@{"a"; options: {a, b}}`     |
-  | Named choice   | `@{… = "a"; options: {a, b}}` |
-
-- **Showcase:** anonymous checkbox, number (dropdown, buttons, progress) and selection (dropdown, radio, segment) in a textarea, the plain declarations without `;` (`@{gift = true}`, a computed boolean), and the three errors (`@{x}`, `@{a + 1}`, `@{true}`).
-- **Also in this phase (image links, spec 6.9.6):** when an image link is pasted or dropped into the textarea editor, **Cancel** in its Edit image dialog pastes the address as plain text at the caret instead of dropping it.
-- **Also in this phase (inline images, spec 3.11 and 3.12):** a new image option **`verticalAlign`** places an inline image in its line: `"bottom"` (the bottom of the image on the bottom of the line), `"center"` (centered in the line, the text centered next to it) or `"top"` (hanging from the top of the line, the extra space opens below). The **default is `"center"`**. It applies to **every** inline image, small ones included – images no longer sit on the baseline. An image taller than the line still grows its line to the next half grid line. Like `width`, `height` and `fit` it is defined once in `OPTIONS` and bound to images (`valueTypes`, `optionNotForType` on other values); another value is an evaluation error like `invalidFit`, and completion offers the three values. A named textarea keeps it in its value. Images without the option (in option labels, tooltips, maps) use the default. The showcase shows the three values with a small and a tall image, and the invalid value.
-
 ## 10. Visibility and groups
 
 Switch parts of the sheet in fill mode – e.g. tabs "Attacks | Spells | Notes" on the same area, controlled by a choice element shown as `segment`. There is no accordion element: collapsing is covered by visibility.

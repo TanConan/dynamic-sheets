@@ -48,6 +48,7 @@ export interface NaturalSize {
 interface Insertion {
   sources: ImageInsertSource[];
   target: ImageInsertTarget;
+  current?: ImageInsertSource;
 }
 
 const LOADING: ImageDisplay = { status: "loading" };
@@ -263,6 +264,7 @@ export const useImageStore = defineStore("image", () => {
       insertion.value = null;
       return;
     }
+    pending.current = next;
     if (next.kind === "link") {
       open(nextHost, null);
       sourceKind.value = "link";
@@ -307,15 +309,18 @@ export const useImageStore = defineStore("image", () => {
     if (target.kind === "element") {
       sheetStore.updateElement(target.elementId, { source: reference });
     } else if (target.kind === "textarea") {
-      const text = `\${${reference}}`;
-      const current = sheetStore.values[target.elementId];
-      const source = typeof current === "string" ? current : "";
-      const offset = Math.min(target.offset, source.length);
-      sheetStore.setValue(target.elementId, source.slice(0, offset) + text + source.slice(offset));
-      target.offset = offset + text.length;
+      insertIntoTextarea(target, `\${${reference}}`);
     } else {
       placeElement(reference, target, naturalSizeOf(image.source));
     }
+  }
+
+  function insertIntoTextarea(target: Extract<ImageInsertTarget, { kind: "textarea" }>, text: string) {
+    const current = sheetStore.values[target.elementId];
+    const source = typeof current === "string" ? current : "";
+    const offset = Math.min(target.offset, source.length);
+    sheetStore.setValue(target.elementId, source.slice(0, offset) + text + source.slice(offset));
+    target.offset = offset + text.length;
   }
 
   function placeElement(reference: string, target: Extract<ImageInsertTarget, { kind: "sheet" }>, naturalSize: NaturalSize | undefined) {
@@ -342,7 +347,15 @@ export const useImageStore = defineStore("image", () => {
     host.value = null;
     confirmingRemoval.value = false;
     if (insertion.value !== null) {
+      pasteSkippedLink(insertion.value);
       void openNextInsertion(currentHost);
+    }
+  }
+
+  function pasteSkippedLink({ current, target }: Insertion) {
+    if (current?.kind === "link" && target.kind === "textarea") {
+      insertIntoTextarea(target, current.url);
+      history.commit();
     }
   }
 

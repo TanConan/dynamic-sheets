@@ -81,14 +81,14 @@ describe("parseTemplate", () => {
   });
 
   it("rejects malformed declarations", () => {
-    const [part] = parseTemplate("@{3}", textarea).parts;
+    const [part] = parseTemplate("@{3 + 1}", textarea).parts;
     expect(part).toMatchObject({ kind: "invalid", error: { code: "invalidDeclaration" } });
   });
 
   it("collects declarations and dependencies", () => {
-    const template = parseTemplate("@{items = count + 1} ${items * factor} ${factor}", textarea);
+    const template = parseTemplate("@{items = count + 1} ${items * factor} ${factor} @{2; max: limit}", textarea);
     expect(templateDeclarations(template).map((declaration) => declaration.name)).toEqual(["items"]);
-    expect(templateDependencies(template)).toEqual(["items", "factor"]);
+    expect(templateDependencies(template)).toEqual(["items", "factor", "limit"]);
   });
 });
 
@@ -207,7 +207,7 @@ describe("rendered textarea values", () => {
   });
 
   it("shows checkboxes and progress bars read-only and other controls as their value", () => {
-    const value = rendered('@{done = true} @{hp = 4; display: "progress", buttons} @{amount = 2; max: 5} @{race = "elf"; options: {elf: "Elf"}}', {
+    const value = rendered('@{done = true;} @{hp = 4; display: "progress", buttons} @{amount = 2; max: 5} @{race = "elf"; options: {elf: "Elf"}}', {
       done: true,
       hp: 4,
       amount: 2,

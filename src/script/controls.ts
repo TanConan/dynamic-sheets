@@ -1,4 +1,4 @@
-import type { Declaration, Expression, Interpolation, Span } from "@/script/ast";
+import { fixedValueOf, type Declaration, type Interpolation, type Span } from "@/script/ast";
 import { DEFAULT_DISPLAYS, isDisplayOf, TAG_DISPLAY, VALUE_DISPLAYS, type Display, type DisplayKind } from "@/script/displays";
 import { failure, scriptError, success, type Result, type ScriptError } from "@/script/errors";
 import type { Scope } from "@/script/evaluator";
@@ -15,7 +15,14 @@ import {
   writtenOptionSet,
   type OptionSet,
 } from "@/script/option-set";
-import { DEFAULT_IMAGE_FIT, IMAGE_FITS, isImageFit, type ImageFit, type ImageSize } from "@/script/image-size";
+import {
+  DEFAULT_IMAGE_FIT,
+  DEFAULT_IMAGE_VERTICAL_ALIGN,
+  IMAGE_KEYWORD_OPTIONS,
+  isImageKeyword,
+  type ImageKeywordOption,
+  type ImageSize,
+} from "@/script/image-size";
 import { typeBoundOption, writtenOptionsError, type InlineControlKind, type OptionCheckSpans, type OptionSubject } from "@/script/options";
 import type { ValueStyle } from "@/script/style";
 import { isImageReference, isMapValue, sourceLiteral, typeOf, type Value } from "@/script/values";
@@ -26,17 +33,12 @@ export const NUMBER_CONTROL_DEFAULTS: NumberRange = { min: 0, max: 20, step: 1 }
 
 export const PROGRESS_WIDTH_DEFAULT = 6;
 
-export interface FixedValue {
-  value: Value;
-  span: Span;
-}
-
 export interface Choice {
   key: string;
   label: Value;
 }
 
-export type InlineControl = { name: string } & (
+export type InlineControl = { name?: string } & (
   | { kind: "checkbox"; checked: boolean; valueSpan?: Span; display: Display<"checkbox"> }
   | {
       kind: "number";
@@ -61,19 +63,9 @@ export interface ValuePresentation {
 }
 
 interface Presented {
-  name: string;
+  name?: string;
   value: Value;
   options: OptionSet;
-}
-
-export function fixedValueOf(expression: Expression): FixedValue | undefined {
-  if (expression.kind === "literal") {
-    return { value: expression.value, span: expression.span };
-  }
-  if (expression.kind === "unary" && expression.operator === "-" && expression.operand.kind === "literal" && typeof expression.operand.value === "number") {
-    return { value: -expression.operand.value, span: expression.span };
-  }
-  return undefined;
 }
 
 export function controlKindOf(value: Value): InlineControlKind | undefined {
@@ -112,7 +104,7 @@ export function presentInterpolation(interpolation: Interpolation, source: strin
 }
 
 export function presentDeclaration(declaration: Declaration, result: Result<Value>, scope: Scope): ValuePresentation {
-  if (!result.ok) {
+  if (!result.ok || declaration.options === undefined) {
     return { errors: [] };
   }
   const subject = declarationSubject(declaration);
@@ -120,9 +112,9 @@ export function presentDeclaration(declaration: Declaration, result: Result<Valu
   if (!options.ok) {
     return { errors: [options.error] };
   }
-  const presented = { name: declaration.name, value: result.value, options: options.value };
+  const presented = { ...nameOf(declaration.name), value: result.value, options: options.value };
   const fixed = fixedValueOf(declaration.expression);
-  if (fixed === undefined || subject === "value" || (subject !== "checkbox" && declaration.options === undefined)) {
+  if (fixed === undefined || subject === "value") {
     return presentValue(presented, scope);
   }
   const style = styleOf(options.value, scope);
@@ -184,18 +176,20 @@ function imagePresentation({ value, options }: Presented, scope: Scope): ValuePr
   }
   const width = imageLength(options, "width", scope);
   const height = imageLength(options, "height", scope);
-  const fit = imageFit(options, scope);
-  const errors = [width, height, fit].flatMap((result) => (result.ok ? [] : [result.error]));
-  if (!width.ok || !height.ok || !fit.ok) {
+  const fit = imageKeyword(options, "fit", scope);
+  const verticalAlign = imageKeyword(options, "verticalAlign", scope);
+  const errors = [width, height, fit, verticalAlign].flatMap((result) => (result.ok ? [] : [result.error]));
+  if (!width.ok || !height.ok || !fit.ok || !verticalAlign.ok) {
     return { errors };
   }
-  if (width.value === undefined && height.value === undefined && !options.options.has("fit")) {
+  if (width.value === undefined && height.value === undefined && fit.value === undefined && verticalAlign.value === undefined) {
     return { errors: [] };
   }
   const imageSize: ImageSize = {
     ...(width.value === undefined ? {} : { width: width.value }),
     ...(height.value === undefined ? {} : { height: height.value }),
-    fit: fit.value,
+    fit: fit.value ?? DEFAULT_IMAGE_FIT,
+    verticalAlign: verticalAlign.value ?? DEFAULT_IMAGE_VERTICAL_ALIGN,
   };
   return { imageSize, errors: [] };
 }
@@ -212,18 +206,25 @@ function imageLength(options: OptionSet, name: string, scope: Scope): Result<num
   return length.value > 0 ? length : failure(scriptError("sizeNotPositive", { name }, optionValueSpan(option)));
 }
 
-function imageFit(options: OptionSet, scope: Scope): Result<ImageFit> {
-  const option = options.options.get("fit");
+function imageKeyword<Name extends ImageKeywordOption>(
+  options: OptionSet,
+  name: Name,
+  scope: Scope,
+): Result<(typeof IMAGE_KEYWORD_OPTIONS)[Name][number] | undefined> {
+  const option = options.options.get(name);
   const result = option === undefined ? undefined : evaluateOption(option, scope);
   if (option === undefined || result === undefined) {
-    return success(DEFAULT_IMAGE_FIT);
+    return success(undefined);
   }
   if (!result.ok) {
     return result;
   }
-  return isImageFit(result.value)
-    ? success(result.value)
-    : failure(scriptError("invalidFit", { fits: IMAGE_FITS.map((fit) => sourceLiteral(fit)).join(", ") }, optionValueSpan(option)));
+  return isImageKeyword(name, result.value) ? success(result.value) : failure(invalidImageKeyword(name, optionValueSpan(option)));
+}
+
+function invalidImageKeyword(name: ImageKeywordOption, span: Span) {
+  const allowed = IMAGE_KEYWORD_OPTIONS[name].map((keyword) => sourceLiteral(keyword)).join(", ");
+  return name === "fit" ? scriptError("invalidFit", { fits: allowed }, span) : scriptError("invalidVerticalAlign", { alignments: allowed }, span);
 }
 
 function readOnlyControl({ name, value, options }: Presented, scope: Scope): ValuePresentation {
@@ -274,11 +275,11 @@ function displayOption<Kind extends DisplayKind>(options: OptionSet, kind: Kind)
   return isDisplayOf(kind, display) ? display : DEFAULT_DISPLAYS[kind];
 }
 
-function checkboxControl(name: string, checked: boolean, valueSpan: Span | undefined, display: Display<"checkbox">): ValuePresentation {
-  return { control: { name, kind: "checkbox", checked, ...(valueSpan === undefined ? {} : { valueSpan }), display }, errors: [] };
+function checkboxControl(name: string | undefined, checked: boolean, valueSpan: Span | undefined, display: Display<"checkbox">): ValuePresentation {
+  return { control: { ...nameOf(name), kind: "checkbox", checked, ...(valueSpan === undefined ? {} : { valueSpan }), display }, errors: [] };
 }
 
-function numberControl(name: string, value: number, valueSpan: Span | undefined, options: OptionSet, scope: Scope): ValuePresentation {
+function numberControl(name: string | undefined, value: number, valueSpan: Span | undefined, options: OptionSet, scope: Scope): ValuePresentation {
   const display = displayOption(options, "number");
   const numberOption = (optionName: string, fallback: number) => typedOption(options, optionName, "number", fallback, scope);
   const fields: NumberFieldResults = {
@@ -306,7 +307,7 @@ function numberControl(name: string, value: number, valueSpan: Span | undefined,
   const { range, segments } = settings.value;
   return {
     control: {
-      name,
+      ...nameOf(name),
       kind: "number",
       value,
       ...(valueSpan === undefined ? {} : { valueSpan }),
@@ -344,7 +345,7 @@ function typedOption<Type extends "number" | "boolean">(
     : failure(scriptError("expectedType", { expected: type, actual: typeOf(result.value) }, optionValueSpan(option)));
 }
 
-function choiceControl(name: string, value: string, valueSpan: Span, options: OptionSet, scope: Scope): ValuePresentation {
+function choiceControl(name: string | undefined, value: string, valueSpan: Span, options: OptionSet, scope: Scope): ValuePresentation {
   const option = options.options.get("options");
   const result = option === undefined ? undefined : evaluateOption(option, scope);
   if (option === undefined || result === undefined) {
@@ -364,5 +365,9 @@ function choiceControl(name: string, value: string, valueSpan: Span, options: Op
   if (!choices.some((choice) => choice.key === value)) {
     return { errors: [scriptError("notAnOption", { value }, valueSpan)] };
   }
-  return { control: { name, kind: "choice", value, valueSpan, choices, display: displayOption(options, "choice") }, errors: [] };
+  return { control: { ...nameOf(name), kind: "choice", value, valueSpan, choices, display: displayOption(options, "choice") }, errors: [] };
+}
+
+function nameOf(name: string | undefined) {
+  return name === undefined ? {} : { name };
 }

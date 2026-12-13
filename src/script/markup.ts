@@ -51,6 +51,7 @@ interface Target {
   literalText?: string;
   options: MarkupOption[];
   canBeTag: boolean;
+  hasOptionList?: true;
   invalid?: true;
 }
 
@@ -125,10 +126,11 @@ function tagTarget(source: string, part: Exclude<TemplatePart, { kind: "text" }>
       const { declaration } = part;
       return {
         span: part.span,
-        head: source.slice(declaration.nameSpan.start, declaration.expression.span.end),
+        head: source.slice((declaration.nameSpan ?? declaration.expression.span).start, declaration.expression.span.end),
         sigil: "@",
         options: markupOptions(source, declaration.options),
         canBeTag: declarationSubject(declaration) === "value",
+        ...(declaration.options === undefined ? {} : { hasOptionList: true as const }),
       };
     }
   }
@@ -243,5 +245,8 @@ function serialize(target: Target, source: string): string {
     }
     return option.text === undefined ? option.name : `${option.name}: ${option.text}`;
   });
-  return `${target.sigil}{${target.head}${options.length === 0 ? "" : `; ${options.join(", ")}`}}`;
+  if (options.length === 0) {
+    return `${target.sigil}{${target.head}${target.hasOptionList ? ";" : ""}}`;
+  }
+  return `${target.sigil}{${target.head}; ${options.join(", ")}}`;
 }

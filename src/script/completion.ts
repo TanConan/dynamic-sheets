@@ -1,6 +1,6 @@
 import { builtins } from "@/script/builtins";
 import { controlKindOf, declarationChoiceKeys } from "@/script/controls";
-import { IMAGE_FITS } from "@/script/image-size";
+import { IMAGE_KEYWORD_OPTIONS, isImageKeywordOption } from "@/script/image-size";
 import { optionNames, SUBJECT_DISPLAYS, type OptionSubject } from "@/script/options";
 import { isValidIdentifier } from "@/script/identifiers";
 import { FONT_STYLES, FONT_WEIGHTS, isStylePropertyName, STYLE_PROPERTIES, stylePropertyNames, TEXT_ALIGNS, type StylePlace } from "@/script/style";
@@ -23,8 +23,11 @@ export type CompletionKind =
   | "expression"
   | "declaration"
   | "checkbox"
+  | "namedCheckbox"
   | "number"
+  | "namedNumber"
   | "choice"
+  | "namedChoice"
   | "optionList"
   | "numberOption"
   | "checkboxOption"
@@ -38,6 +41,7 @@ export type CompletionKind =
   | "tableColumn"
   | "display"
   | "fit"
+  | "verticalAlign"
   | "variable"
   | "function"
   | "boolean"
@@ -127,10 +131,10 @@ const DECLARED_VALUE_BEFORE = /^\s*[A-Za-z_][A-Za-z0-9_]*\s*=\s*$/;
 const OPTION_VALUE_BEFORE = /^\s*$/;
 const IMAGE_REFERENCE = /^#image\.[A-Za-z0-9_]+$/;
 const ACCESS_PATH_BEFORE = /([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\.([A-Za-z_][A-Za-z0-9_]*)?$/;
-const FIXED_VALUE_AT_END = /=\s*(-?\d+(?:\.\d+)?|true|false|"(?:[^"\\]|\\.)*")\s*$/;
-const FIXED_NUMBER_AT_END = /=\s*-?\d+(?:\.\d+)?\s*$/;
-const FIXED_BOOLEAN_AT_END = /=\s*(true|false)\s*$/;
-const FIXED_STRING_AT_END = /=\s*"(?:[^"\\]|\\.)*"\s*$/;
+const FIXED_VALUE_AT_END = /(?:^|=)\s*(-?\d+(?:\.\d+)?|true|false|"(?:[^"\\]|\\.)*")\s*$/;
+const FIXED_NUMBER_AT_END = /(?:^|=)\s*-?\d+(?:\.\d+)?\s*$/;
+const FIXED_BOOLEAN_AT_END = /(?:^|=)\s*(true|false)\s*$/;
+const FIXED_STRING_AT_END = /(?:^|=)\s*"(?:[^"\\]|\\.)*"\s*$/;
 const OPTION_NAME_AT_END = /^\s*([A-Za-z_][A-Za-z0-9_]*)?$/;
 const OPTION_NAME_BEFORE_COLON = /^\s*"?([^":\s]*)"?\s*$/;
 const OPTION_NAME_AT_START = /^\s*"?([^":\s]*)/;
@@ -168,9 +172,12 @@ const OPTION_ITEM_KINDS: Record<OptionSubject, CompletionKind> = {
 };
 
 const CONTROL_TEMPLATES: readonly CompletionItem[] = [
-  { kind: "checkbox", label: "@{… = true}", insert: "@{ = true}", caret: 2 },
-  { kind: "number", label: "@{… = 0; min: 0, max: 10}", insert: "@{ = 0; min: 0, max: 10}", caret: 2 },
-  { kind: "choice", label: '@{… = "a"; options: {a, b}}', insert: '@{ = "a"; options: {a, b}}', caret: 2 },
+  { kind: "checkbox", label: "@{true;}", insert: "@{true;}", caret: "@{true".length },
+  { kind: "namedCheckbox", label: "@{… = true;}", insert: "@{ = true;}", caret: 2 },
+  { kind: "number", label: "@{0; min: 0, max: 10}", insert: "@{0; min: 0, max: 10}", caret: "@{0".length },
+  { kind: "namedNumber", label: "@{… = 0; min: 0, max: 10}", insert: "@{ = 0; min: 0, max: 10}", caret: 2 },
+  { kind: "choice", label: '@{"a"; options: {a, b}}', insert: '@{"a"; options: {a, b}}', caret: '@{"a'.length },
+  { kind: "namedChoice", label: '@{… = "a"; options: {a, b}}', insert: '@{ = "a"; options: {a, b}}', caret: 2 },
 ];
 
 const ICON_ITEM: CompletionItem = { kind: "icon", label: "${#icon.…}", insert: "${#icon.}", caret: "${#icon.".length, reopen: true };
@@ -233,11 +240,11 @@ function completeDeclaration(request: CompletionRequest, contentStart: number, c
     const valueType = expressionType(declarationStart.slice(declarationStart.indexOf("=") + 1), context);
     return completeEntries(request, context, optionList(contentStart + semicolon + 1, subject, context, valueType));
   }
-  if (!hasAssignment(content)) {
-    return undefined;
-  }
   if (explicit && FIXED_VALUE_AT_END.test(content)) {
     return { from: caret, to: caret, items: [{ kind: "optionList", label: "; …", insert: "; ", caret: 2, reopen: true }] };
+  }
+  if (!hasAssignment(content)) {
+    return undefined;
   }
   const keys = ownChoiceKeys(source, caret, context.variables);
   return completeExpression(request, contentStart, context, {
@@ -274,8 +281,8 @@ function optionList(start: number, subject: OptionSubject, context: Context, val
       if (name === "display") {
         return { keys: { kind: "display", keys: SUBJECT_DISPLAYS[subject], before: OPTION_VALUE_BEFORE, outsideString: true } };
       }
-      if (name === "fit") {
-        return { keys: { kind: "fit", keys: IMAGE_FITS, before: OPTION_VALUE_BEFORE, outsideString: true } };
+      if (name !== undefined && isImageKeywordOption(name)) {
+        return { keys: { kind: name, keys: IMAGE_KEYWORD_OPTIONS[name], before: OPTION_VALUE_BEFORE, outsideString: true } };
       }
       return name === "style" ? { stylePlace: "value" } : {};
     },

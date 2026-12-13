@@ -102,12 +102,12 @@ export function createDemoSheet(): Sheet {
   sheet.values[quantity.id] = 2;
   sheet.values[unitPrice.id] = 25;
   sheet.values[notes.id] = [
-    "Wrap as a gift: @{gift = true} (@{gift_wrap = gift ? 3 : 0} EUR)",
+    "Wrap as a gift: @{gift = true;} (@{gift_wrap = gift ? 3 : 0} EUR)",
     'Ribbon: @{ribbon = "red"; display: "radio", options: {red: "Red", gold: "Gold", silver: "Silver"}}',
     "Card prices: @{card_fee = {none: 0, small: 1, large: 2}}",
     'Greeting card: @{card = "none"; display: "segment", options: {none: "None", small: "Small", large: "Large (" + card_fee.large + " EUR)"}}',
     "Candles: @{candles = 2; min: 0, max: 10, buttons}",
-    "Free shipping from 100 EUR: @{free_shipping = quantity * unit_price >= 100}",
+    "Free shipping from 100 EUR: @{free_shipping = quantity * unit_price >= 100;}",
     "Deliver after 5 pm.",
   ].join("\n");
 

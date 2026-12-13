@@ -51,7 +51,7 @@ export function templateOccurrences(template: Template): Occurrence[] {
     }
     if (part.kind === "declaration") {
       const { name, expression, options } = part.declaration;
-      return [...expressionOccurrences(expression), ...optionOccurrences(options, name)];
+      return [...expressionOccurrences(expression), ...optionOccurrences(options, name ?? template.source.slice(expression.span.start, expression.span.end))];
     }
     return [];
   });

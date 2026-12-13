@@ -11,6 +11,7 @@ import { complete, type Completion, type CompletionKind, type CompletionMode, ty
 import { formatValue, type StylePlace } from "@/script";
 import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
+import IconAlignVerticalJustifyCenter from "~icons/lucide/align-vertical-justify-center";
 import IconBraces from "~icons/lucide/braces";
 import IconKey from "~icons/lucide/key-round";
 import IconLayoutTemplate from "~icons/lucide/layout-template";
@@ -41,8 +42,11 @@ const kindIcons: Record<CompletionKind, Component> = {
   expression: IconBraces,
   declaration: IconBraces,
   checkbox: elementIcons.checkbox,
+  namedCheckbox: elementIcons.checkbox,
   number: elementIcons.number,
+  namedNumber: elementIcons.number,
   choice: elementIcons.choice,
+  namedChoice: elementIcons.choice,
   optionList: IconSlidersHorizontal,
   numberOption: IconSlidersHorizontal,
   checkboxOption: IconSlidersHorizontal,
@@ -58,6 +62,7 @@ const kindIcons: Record<CompletionKind, Component> = {
   tableColumn: IconTableColumns,
   display: IconLayoutTemplate,
   fit: IconScaling,
+  verticalAlign: IconAlignVerticalJustifyCenter,
   variable: IconVariable,
   function: IconSquareFunction,
   boolean: IconToggleLeft,

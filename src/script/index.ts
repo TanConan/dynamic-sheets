@@ -2,6 +2,8 @@ export {
   collectIdentifiers,
   type BinaryOperator,
   type Declaration,
+  fixedValueOf,
+  type NamedDeclaration,
   type ValueOption,
   type Expression,
   type Span,
@@ -9,7 +11,7 @@ export {
   walkExpression,
 } from "@/script/ast";
 export { type CompletionResource, type CompletionResources } from "@/script/completion";
-export { declarationChoiceKeys, fixedValueOf, NUMBER_CONTROL_DEFAULTS, type Choice, type InlineControl } from "@/script/controls";
+export { declarationChoiceKeys, NUMBER_CONTROL_DEFAULTS, type Choice, type InlineControl } from "@/script/controls";
 export { DISPLAYS, VALUE_DISPLAYS, type Display, type DisplayKind } from "@/script/displays";
 export { failure, scriptError, scriptErrorKey, success, type Result, type ScriptError, type ScriptErrorCode, type ScriptErrorParams } from "@/script/errors";
 export { evaluateExpression, type Scope } from "@/script/evaluator";

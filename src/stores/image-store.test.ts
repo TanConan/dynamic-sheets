@@ -116,6 +116,25 @@ describe("image store", () => {
     expect(sheet.images.map((image) => image.key)).toEqual(["a", "c"]);
   });
 
+  it("pastes the address of a cancelled link into a textarea as plain text", async () => {
+    const { sheet, images, pageId } = setup();
+    const notes = sheet.addElement(pageId, "textarea", { x: 0, y: 0 });
+    const page = sheet.addElement(pageId, "image", { x: 0, y: 4 });
+    sheet.setValue(notes?.id ?? "", "Map: !");
+    images.insertImages([{ kind: "link", url: "https://example.com/map.png" }], { kind: "textarea", elementId: notes?.id ?? "", offset: 5 }, "sheet");
+
+    expect(images.sourceKind).toBe("link");
+    images.cancel();
+
+    expect(sheet.values[notes?.id ?? ""]).toBe("Map: https://example.com/map.png!");
+    expect(sheet.images).toEqual([]);
+
+    images.insertImages([{ kind: "link", url: "https://example.com/map.png" }], { kind: "sheet", pageId, position: { x: 0, y: 8 } }, "sheet");
+    images.cancel();
+    expect(sheet.findElement(page?.id ?? "")).toMatchObject({ source: "" });
+    expect(sheet.elements.filter((element) => element.type === "image")).toHaveLength(1);
+  });
+
   it("links an image element to a new image from the empty dialog, with a file or a link", async () => {
     const { sheet, images, pageId, script } = setup();
     const elementId = sheet.addElement(pageId, "image", { x: 0, y: 0 })?.id ?? "";

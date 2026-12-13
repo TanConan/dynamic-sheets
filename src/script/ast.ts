@@ -58,11 +58,35 @@ export interface OptionMap {
 
 export type OptionEntry = ValueOption | OptionMap;
 
-export interface Declaration {
+export interface NamedDeclaration {
   name: string;
   nameSpan: Span;
   expression: Expression;
   options?: OptionEntry[];
+}
+
+export interface AnonymousDeclaration {
+  name?: undefined;
+  nameSpan?: undefined;
+  expression: Expression;
+  options: OptionEntry[];
+}
+
+export type Declaration = NamedDeclaration | AnonymousDeclaration;
+
+export interface FixedValue {
+  value: Value;
+  span: Span;
+}
+
+export function fixedValueOf(expression: Expression): FixedValue | undefined {
+  if (expression.kind === "literal") {
+    return { value: expression.value, span: expression.span };
+  }
+  if (expression.kind === "unary" && expression.operator === "-" && expression.operand.kind === "literal" && typeof expression.operand.value === "number") {
+    return { value: -expression.operand.value, span: expression.span };
+  }
+  return undefined;
 }
 
 export interface Interpolation {
