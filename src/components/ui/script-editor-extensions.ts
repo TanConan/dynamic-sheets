@@ -1,4 +1,4 @@
-import { EditorState, Prec, StateEffect, StateField, type Extension, type SelectionRange, type Transaction } from "@codemirror/state";
+import { EditorSelection, EditorState, Prec, StateEffect, StateField, type Extension, type SelectionRange, type Transaction } from "@codemirror/state";
 import { Decoration, EditorView, keymap, WidgetType, type DecorationSet } from "@codemirror/view";
 
 import { closingBrace, indentLines, lineBreak, type TextReplacement } from "@/script/code-editing";
@@ -157,6 +157,39 @@ function selectedPreviewDecorations() {
   );
 }
 
+function isStrictlyInside(preview: Pick<EditorPreview, "from" | "to">, position: number) {
+  return preview.from < position && position < preview.to;
+}
+
+function extendedHead(previews: readonly EditorPreview[], range: SelectionRange, previousHead: number) {
+  const entered = previews.find((preview) => isStrictlyInside(preview, range.head) && !isStrictlyInside(preview, range.anchor));
+  if (entered === undefined || range.head === previousHead) {
+    return range.head;
+  }
+  return range.head > previousHead ? entered.to : entered.from;
+}
+
+const wholePreviewSelection = EditorState.transactionFilter.of((transaction) => {
+  const { selection } = transaction;
+  const previous = transaction.startState.selection;
+  const byKeyboard = transaction.isUserEvent("select") && !transaction.isUserEvent("select.pointer");
+  if (selection === undefined || !byKeyboard || transaction.docChanged || selection.ranges.length !== previous.ranges.length) {
+    return transaction;
+  }
+  const previews = transaction.startState.field(previewsField);
+  let snapped = false;
+  const ranges = selection.ranges.map((range, index) => {
+    const before = previous.ranges[index];
+    if (range.empty || before === undefined || before.anchor !== range.anchor) {
+      return range;
+    }
+    const head = extendedHead(previews, range, before.head);
+    snapped ||= head !== range.head;
+    return EditorSelection.range(range.anchor, head);
+  });
+  return snapped ? [transaction, { selection: EditorSelection.create(ranges, selection.mainIndex), sequential: true }] : transaction;
+});
+
 export function livePreview(previewMount: PreviewMount): Extension {
   return [
     marksField,
@@ -165,6 +198,7 @@ export function livePreview(previewMount: PreviewMount): Extension {
     EditorView.focusChangeEffect.of((_state, focusing) => setFocused.of(focusing)),
     previewDecorations(previewMount),
     selectedPreviewDecorations(),
+    wholePreviewSelection,
   ];
 }
 
