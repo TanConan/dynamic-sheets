@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { history, historyKeymap, defaultKeymap } from "@codemirror/commands";
 import { Compartment, EditorState, Prec, Transaction, type Extension } from "@codemirror/state";
-import { EditorView, keymap, type ViewUpdate } from "@codemirror/view";
+import { drawSelection, EditorView, keymap, type ViewUpdate } from "@codemirror/view";
 import { getCurrentInstance, onBeforeUnmount, onMounted, render, useTemplateRef, watch, type VNode } from "vue";
 
 import {
@@ -121,6 +121,7 @@ function extensions(): Extension[] {
     Prec.highest(EditorView.domEventHandlers({ keydown: (event) => props.keyHandler?.(event) ?? false })),
     EditorView.domEventObservers({ scroll: () => emit("selectionMove") }),
     history(),
+    drawSelection({ drawRangeCursor: false }),
     ...(props.codeKeys ? [codeEditingKeys()] : []),
     ...(props.multiline ? [EditorView.lineWrapping] : [singleLine()]),
     keymap.of([...historyKeymap, ...defaultKeymap]),
@@ -276,6 +277,35 @@ defineExpose({ target, focus, offsetAt });
     border-radius: 0.15em;
     background: color-mix(in oklch, var(--script-editor-accent, var(--color-primary)) 12%, transparent);
     cursor: text;
+  }
+
+  // The editor draws the selection itself (`drawSelection`): bands as high as the text, behind it. Its bands leave out
+  // rendered expressions, so one inside the selection draws the same band over its content – its box has the height of
+  // the text, so both line up into one band, and parts with a fill of their own (tags, controls) are tinted too.
+  :deep(.cm-editor.cm-focused .cm-scroller > .cm-selectionLayer .cm-selectionBackground),
+  :deep(.cm-editor.cm-focused .cm-preview-selected .cm-preview:not(.cm-preview--empty)::after) {
+    background: color-mix(in oklch, var(--script-editor-accent, var(--color-primary)) 28%, transparent);
+  }
+
+  :deep(.cm-editor.cm-focused .cm-preview-selected .cm-preview:not(.cm-preview--empty)) {
+    position: relative;
+    border-radius: 0;
+    background: none;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+  }
+
+  :deep(.cm-editor:not(.cm-focused) .cm-selectionLayer) {
+    display: none;
+  }
+
+  :deep(.cm-cursor) {
+    border-left-color: currentColor;
   }
 
   :deep(.cm-preview--empty) {

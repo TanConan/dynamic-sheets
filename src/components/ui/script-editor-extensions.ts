@@ -1,4 +1,4 @@
-import { EditorState, StateEffect, StateField, type Extension, type SelectionRange, type Transaction } from "@codemirror/state";
+import { EditorState, Prec, StateEffect, StateField, type Extension, type SelectionRange, type Transaction } from "@codemirror/state";
 import { Decoration, EditorView, keymap, WidgetType, type DecorationSet } from "@codemirror/view";
 
 import { closingBrace, indentLines, lineBreak, type TextReplacement } from "@/script/code-editing";
@@ -111,17 +111,50 @@ class PreviewWidget extends WidgetType {
   override ignoreEvent() {
     return false;
   }
+
+  override coordsAt(dom: HTMLElement, pos: number) {
+    const rects = dom.getClientRects();
+    const rect = pos === 0 ? rects[0] : rects[rects.length - 1];
+    if (rect === undefined) {
+      return null;
+    }
+    const x = pos === 0 ? rect.left : rect.right;
+    return { left: x, right: x, top: rect.top, bottom: rect.bottom };
+  }
+}
+
+function isInsideRange(preview: Pick<EditorPreview, "from" | "to">, range: Pick<SelectionRange, "from" | "to" | "empty">) {
+  return !range.empty && range.from <= preview.from && preview.to <= range.to;
+}
+
+const selectedPreview = Decoration.mark({ class: "cm-preview-selected", inclusive: true });
+
+function shownPreviews(state: EditorState) {
+  const focused = state.field(focusedField);
+  return state.field(previewsField).filter((preview) => !focused || !state.selection.ranges.some((range) => touchesRange(preview, range)));
 }
 
 function previewDecorations(previewMount: PreviewMount) {
-  return EditorView.decorations.compute([previewsField, focusedField, "selection"], (state) => {
-    const focused = state.field(focusedField);
-    const shown = state.field(previewsField).filter((preview) => !focused || !state.selection.ranges.some((range) => touchesRange(preview, range)));
-    return Decoration.set(
-      shown.map((preview) => Decoration.replace({ widget: new PreviewWidget(preview, previewMount) }).range(preview.from, preview.to)),
+  return EditorView.decorations.compute([previewsField, focusedField, "selection"], (state) =>
+    Decoration.set(
+      shownPreviews(state).map((preview) => Decoration.replace({ widget: new PreviewWidget(preview, previewMount) }).range(preview.from, preview.to)),
       true,
-    );
-  });
+    ),
+  );
+}
+
+function selectedPreviewDecorations() {
+  return Prec.low(
+    EditorView.decorations.compute([previewsField, focusedField, "selection"], (state) => {
+      const selected = state.field(focusedField)
+        ? shownPreviews(state).filter((preview) => state.selection.ranges.some((range) => isInsideRange(preview, range)))
+        : [];
+      return Decoration.set(
+        selected.map((preview) => selectedPreview.range(preview.from, preview.to)),
+        true,
+      );
+    }),
+  );
 }
 
 export function livePreview(previewMount: PreviewMount): Extension {
@@ -131,6 +164,7 @@ export function livePreview(previewMount: PreviewMount): Extension {
     focusedField,
     EditorView.focusChangeEffect.of((_state, focusing) => setFocused.of(focusing)),
     previewDecorations(previewMount),
+    selectedPreviewDecorations(),
   ];
 }
 
