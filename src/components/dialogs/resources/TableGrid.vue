@@ -158,7 +158,7 @@ function openCompletion(input: EventTarget | null) {
   const column = columns.value[place?.columnIndex ?? -1];
   if (input instanceof HTMLInputElement && row !== undefined && column !== undefined && isReferenceColumnType(column.type)) {
     completingCell.value = cellHighlightKey(row.id, column.id);
-    completion.update(input, column.type);
+    void completion.update(input, column.type);
   }
 }
 

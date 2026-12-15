@@ -28,8 +28,8 @@ export interface FloatingArea {
 
 export async function anchorAfterRender(rect: () => DOMRect): Promise<FloatingAnchor> {
   await nextTick();
-  const { left, top, bottom } = rect();
-  return { left, top, bottom };
+  const { left, top, bottom, width } = rect();
+  return { left, top, bottom, width };
 }
 
 export function floatingPosition(element: HTMLElement, anchor: FloatingAnchor, preferred: FloatingSide): FloatingPosition | undefined {

@@ -1,7 +1,7 @@
 import { computed, ref, shallowRef, useId } from "vue";
 
 import type { CompletionListItem } from "@/components/ui/CompletionList.vue";
-import type { FloatingAnchor } from "@/components/ui/floating-position";
+import { anchorAfterRender, type FloatingAnchor } from "@/components/ui/floating-position";
 import { useCompletionResources } from "@/composables/use-completion-resources";
 import { fuzzySearch } from "@/model/fuzzy-search";
 import type { ReferenceTab } from "@/script";
@@ -45,13 +45,15 @@ export function useKeyCompletion(accept: (input: HTMLInputElement, key: string) 
     return key === null ? undefined : previews.value[referenceTab].get(key.trim());
   }
 
-  function update(target: HTMLInputElement, referenceTab: ReferenceTab) {
-    const rect = target.getBoundingClientRect();
+  async function update(target: HTMLInputElement, referenceTab: ReferenceTab) {
     input.value = target;
     tab.value = referenceTab;
     query.value = target.value;
     activeIndex.value = 0;
-    anchor.value = { left: rect.left, top: rect.top, bottom: rect.bottom, width: rect.width };
+    const placed = await anchorAfterRender(() => target.getBoundingClientRect());
+    if (input.value === target) {
+      anchor.value = placed;
+    }
   }
 
   function close() {
