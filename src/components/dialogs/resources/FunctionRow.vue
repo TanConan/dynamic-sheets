@@ -2,10 +2,12 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
+import ResourceProblem from "@/components/dialogs/resources/ResourceProblem.vue";
 import ResourceRow from "@/components/dialogs/resources/ResourceRow.vue";
 import HighlightedText from "@/components/ui/HighlightedText.vue";
+import { useFunctionErrorMessage } from "@/composables/use-script-error-message";
 import type { SheetFunction } from "@/model/sheet-functions";
-import type { Span } from "@/script";
+import type { ScriptError, Span } from "@/script";
 import type { Use } from "@/stores/script-store";
 import IconSquareFunction from "~icons/lucide/square-function";
 
@@ -13,7 +15,7 @@ const props = defineProps<{
   sheetFunction: SheetFunction;
   highlights: readonly Span[];
   uses: readonly Use[];
-  broken: boolean;
+  errors: readonly ScriptError[];
 }>();
 
 const expanded = defineModel<boolean>("expanded", { required: true });
@@ -27,8 +29,12 @@ defineSlots<{
 }>();
 
 const { t } = useI18n();
+const functionErrorMessage = useFunctionErrorMessage();
 
 const parameters = computed(() => props.sheetFunction.params.map((param) => (param.ref ? `ref ${param.name}` : param.name)).join(", "));
+const problem = computed(() =>
+  props.errors.length === 0 ? undefined : props.errors.map((error) => functionErrorMessage(props.sheetFunction.body, error)).join(" · "),
+);
 </script>
 
 <template>
@@ -44,7 +50,7 @@ const parameters = computed(() => props.sheetFunction.params.map((param) => (par
       <span class="function-row__signature">
         <HighlightedText class="function-row__name" :title="sheetFunction.name" :text="sheetFunction.name" :highlights="highlights" />
         <span class="function-row__parameters">({{ parameters }})</span>
-        <span v-if="broken" class="function-row__error">{{ t("functionsTab.hasErrors") }}</span>
+        <ResourceProblem v-if="problem !== undefined" :message="problem" />
       </span>
       <span v-if="sheetFunction.description !== ''" class="function-row__description">{{ sheetFunction.description }}</span>
     </span>
@@ -55,7 +61,7 @@ const parameters = computed(() => props.sheetFunction.params.map((param) => (par
 </template>
 
 <style lang="scss" scoped>
-// One function: its name with the parameters, whether it has errors, and its description. A press on the row opens it.
+// One function: its name with the parameters, its problems (if any) and its description. A press on the row opens it.
 .function-row__icon {
   @include icon-size(var(--icon-size-md));
   flex-shrink: 0;
@@ -85,12 +91,6 @@ const parameters = computed(() => props.sheetFunction.params.map((param) => (par
   min-width: 0;
   color: var(--color-text-muted);
   font-family: var(--font-family-mono);
-  font-size: var(--font-size-xs);
-}
-
-.function-row__error {
-  flex-shrink: 0;
-  color: var(--color-danger);
   font-size: var(--font-size-xs);
 }
 

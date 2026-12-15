@@ -8,8 +8,9 @@ import AppButton from "@/components/ui/AppButton.vue";
 import AppDialog from "@/components/ui/AppDialog.vue";
 import ConfirmDialog from "@/components/ui/ConfirmDialog.vue";
 import TextField from "@/components/ui/TextField.vue";
+import { useKeyProblemMessage } from "@/composables/use-key-problem-message";
 import { useOpenModel } from "@/composables/use-open-model";
-import { useScriptErrorMessage } from "@/composables/use-script-error-message";
+import { useScriptErrorsMessage } from "@/composables/use-script-error-message";
 import { useGroupStore, type EditGroupHost } from "@/stores/group-store";
 import IconTrash from "~icons/lucide/trash";
 
@@ -20,8 +21,9 @@ const props = defineProps<{
 const VISIBLE_WHEN_EXAMPLE = 'tab == "spells"';
 
 const { t } = useI18n();
+const keyProblemMessage = useKeyProblemMessage();
 const groups = useGroupStore();
-const errorMessage = useScriptErrorMessage();
+const errorsMessage = useScriptErrorsMessage();
 const formId = useId();
 const elementsId = useId();
 
@@ -42,12 +44,9 @@ const title = computed(() => {
   return groups.isAdding ? t("editGroupDialog.addTitle") : t("editGroupDialog.title");
 });
 
-const keyError = computed(() => {
-  const problem = groups.problem;
-  return problem === undefined ? undefined : t(`editGroupDialog.${problem}`, { key: groups.key });
-});
+const keyError = computed(() => keyProblemMessage(groups.keyProblem, "group", groups.key));
 
-const conditionError = computed(() => (groups.conditionErrors.length === 0 ? undefined : groups.conditionErrors.map(errorMessage).join(" · ")));
+const conditionError = computed(() => errorsMessage(groups.conditionErrors));
 </script>
 
 <template>
@@ -74,7 +73,7 @@ const conditionError = computed(() => (groups.conditionErrors.length === 0 ? und
         {{ t("editGroupDialog.remove") }}
       </AppButton>
       <AppButton @click="groups.cancel">{{ t("common.cancel") }}</AppButton>
-      <AppButton variant="primary" type="submit" :form="formId" :disabled="groups.problem !== undefined">
+      <AppButton variant="primary" type="submit" :form="formId" :disabled="!groups.canSave">
         {{ groups.isAdding ? t("editGroupDialog.add") : t("editGroupDialog.save") }}
       </AppButton>
     </template>

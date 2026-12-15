@@ -8,12 +8,14 @@ import AppDialog from "@/components/ui/AppDialog.vue";
 import ConfirmDialog from "@/components/ui/ConfirmDialog.vue";
 import MaskedIcon from "@/components/ui/MaskedIcon.vue";
 import TextField from "@/components/ui/TextField.vue";
+import { useKeyProblemMessage } from "@/composables/use-key-problem-message";
 import { useOpenModel } from "@/composables/use-open-model";
 import { useIconStore } from "@/stores/icon-store";
 import IconFileUp from "~icons/lucide/file-up";
 import IconTrash from "~icons/lucide/trash";
 
 const { t } = useI18n();
+const keyProblemMessage = useKeyProblemMessage();
 const icons = useIconStore();
 const formId = useId();
 
@@ -27,10 +29,7 @@ const confirmingRemoval = useOpenModel(
   () => icons.cancelRemove(),
 );
 
-const error = computed(() => {
-  const problem = icons.problem;
-  return problem === undefined ? undefined : t(`editIconDialog.${problem}`, { key: icons.key });
-});
+const error = computed(() => keyProblemMessage(icons.keyProblem, "icon", icons.key));
 </script>
 
 <template>
@@ -50,7 +49,7 @@ const error = computed(() => {
         {{ t("editIconDialog.remove") }}
       </AppButton>
       <AppButton @click="icons.cancel">{{ t("common.cancel") }}</AppButton>
-      <AppButton variant="primary" type="submit" :form="formId" :disabled="icons.problem !== undefined">
+      <AppButton variant="primary" type="submit" :form="formId" :disabled="!icons.canSave">
         {{ icons.isAdding ? t("editIconDialog.add") : t("editIconDialog.save") }}
       </AppButton>
     </template>

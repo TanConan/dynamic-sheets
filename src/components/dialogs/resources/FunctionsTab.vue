@@ -56,7 +56,7 @@ useHighlight(root, () => props.highlight);
         :sheet-function="sheetFunction"
         :highlights="highlights"
         :uses="functions.usesOf(sheetFunction.name)"
-        :broken="script.functionErrorsOf(sheetFunction.name).length > 0"
+        :errors="script.functionErrorsOf(sheetFunction.name)"
         :expanded="isExpanded(sheetFunction.name)"
         :data-highlight-key="sheetFunction.name"
         data-reorder-item

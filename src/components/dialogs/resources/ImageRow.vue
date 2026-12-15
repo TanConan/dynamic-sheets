@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import ImagePreview from "@/components/dialogs/resources/ImagePreview.vue";
+import ResourceProblem from "@/components/dialogs/resources/ResourceProblem.vue";
 import ResourceRow from "@/components/dialogs/resources/ResourceRow.vue";
 import HighlightedText from "@/components/ui/HighlightedText.vue";
 import { imageHost, type SheetImage } from "@/model/sheet-images";
@@ -53,7 +54,7 @@ const details = computed(() => {
     <ImagePreview :content="image" :title="images.descriptionOf(image.key)" />
     <span class="image-row__name">
       <HighlightedText class="image-row__key" :title="image.key" :text="image.key" :highlights="highlights" />
-      <span v-if="problem" class="image-row__problem">{{ problem }}</span>
+      <ResourceProblem v-if="problem" :message="problem" />
       <span v-else class="image-row__details">{{ image.description || details }}</span>
     </span>
     <template v-if="$slots.actions" #actions>
@@ -76,13 +77,6 @@ const details = computed(() => {
   flex-shrink: 0;
   max-width: 100%;
   font-family: var(--font-family-mono);
-}
-
-.image-row__problem {
-  @include truncate;
-  min-width: 0;
-  color: var(--color-danger);
-  font-size: var(--font-size-xs);
 }
 
 .image-row__details {

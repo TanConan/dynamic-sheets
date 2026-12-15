@@ -9,11 +9,13 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog.vue";
 import SelectField from "@/components/ui/SelectField.vue";
 import TextField from "@/components/ui/TextField.vue";
 import type { ChoiceOption } from "@/components/ui/types";
+import { useKeyProblemMessage } from "@/composables/use-key-problem-message";
 import { useOpenModel } from "@/composables/use-open-model";
 import { COLUMN_TYPES, type ColumnType } from "@/script";
 import { useTableStore } from "@/stores/table-store";
 
 const { t } = useI18n();
+const keyProblemMessage = useKeyProblemMessage();
 const tables = useTableStore();
 
 const open = useOpenModel(
@@ -47,8 +49,7 @@ const typeOptions = computed<ChoiceOption<ColumnType>[]>(() =>
 
 const keyError = computed(() => {
   const column = tables.editedColumn;
-  const problem = column === undefined ? undefined : tables.keyProblemOf(column);
-  return problem === undefined ? undefined : t(`editColumnDialog.keyProblems.${problem}`, { key: column?.key ?? "" });
+  return column === undefined ? undefined : keyProblemMessage(tables.keyProblemOf(column), "column", column.key);
 });
 
 const misfits = computed(() => {

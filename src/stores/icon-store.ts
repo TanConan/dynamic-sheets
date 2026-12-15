@@ -51,7 +51,8 @@ export const useIconStore = defineStore("icon", () => {
   });
 
   const customFiles = computed(() => new Map(sheetStore.icons.map((icon) => [icon.key, icon.file])));
-  const problem = computed(() => (isEditing.value ? iconKeyProblem(sheetStore.icons, key.value, editedKey.value ?? undefined) : undefined));
+  const keyProblem = computed(() => (isEditing.value ? iconKeyProblem(sheetStore.icons, key.value, editedKey.value ?? undefined) : undefined));
+  const canSave = computed(() => keyProblem.value === undefined);
   const image = computed(() => (file.value === "" ? undefined : fileImage(file.value)));
 
   function fileImage(id: string) {
@@ -150,7 +151,7 @@ export const useIconStore = defineStore("icon", () => {
 
   function save() {
     const current = editedKey.value;
-    if (!isEditing.value || problem.value !== undefined) {
+    if (!isEditing.value || !canSave.value) {
       return;
     }
     const icon = { key: key.value, file: file.value };
@@ -172,7 +173,8 @@ export const useIconStore = defineStore("icon", () => {
     confirmingRemoval,
     isAdding,
     editedUses,
-    problem,
+    keyProblem,
+    canSave,
     image,
     imageOf,
     isMissing,

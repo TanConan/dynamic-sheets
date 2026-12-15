@@ -36,7 +36,8 @@ export const useGroupStore = defineStore("group", () => {
   });
 
   const isNaming = computed(() => isAdding.value && namedGroupId.value !== null);
-  const problem = computed(() => (isEditing.value ? groupKeyProblem(sheetStore.groups, key.value, editedKey.value ?? undefined) : undefined));
+  const keyProblem = computed(() => (isEditing.value ? groupKeyProblem(sheetStore.groups, key.value, editedKey.value ?? undefined) : undefined));
+  const canSave = computed(() => keyProblem.value === undefined);
   const conditionErrors = computed(() => (isEditing.value ? script.conditionErrorsOf(visibleWhen.value) : []));
 
   function open(nextHost: EditGroupHost, groupKey: string | null, groupId: string | null, condition: string) {
@@ -79,7 +80,7 @@ export const useGroupStore = defineStore("group", () => {
 
   function save() {
     const current = editedKey.value;
-    if (!isEditing.value || problem.value !== undefined) {
+    if (!isEditing.value || !canSave.value) {
       return;
     }
     if (current === null) {
@@ -102,7 +103,8 @@ export const useGroupStore = defineStore("group", () => {
     editedUses,
     isAdding,
     isNaming,
-    problem,
+    keyProblem,
+    canSave,
     conditionErrors,
     usesOf,
     edit,

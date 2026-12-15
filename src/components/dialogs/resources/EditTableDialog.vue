@@ -13,6 +13,7 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog.vue";
 import TextField from "@/components/ui/TextField.vue";
 import type { ChoiceOption } from "@/components/ui/types";
 import { useHighlight } from "@/composables/use-highlight";
+import { useKeyProblemMessage } from "@/composables/use-key-problem-message";
 import { useOpenModel } from "@/composables/use-open-model";
 import { focusOpensKeyboard } from "@/composables/use-tap";
 import type { TableMatching } from "@/script";
@@ -24,6 +25,7 @@ import IconStairs from "~icons/lucide/chart-no-axes-column-increasing";
 import IconTrash from "~icons/lucide/trash";
 
 const { t } = useI18n();
+const keyProblemMessage = useKeyProblemMessage();
 const tables = useTableStore();
 const formId = useId();
 const content = useTemplateRef("content");
@@ -59,9 +61,7 @@ const matchingOptions = computed<ChoiceOption<TableMatching>[]>(() => [
   { value: "threshold", label: t("tablesTab.matchings.threshold"), icon: IconStairs },
 ]);
 
-const keyError = computed(() =>
-  tables.keyProblem === undefined ? undefined : t(`editTableDialog.keyProblems.${tables.keyProblem}`, { key: tables.draft.key }),
-);
+const keyError = computed(() => keyProblemMessage(tables.keyProblem, "table", tables.draft.key));
 
 const removedColumnCount = computed(() => tables.removedColumnUses.length);
 

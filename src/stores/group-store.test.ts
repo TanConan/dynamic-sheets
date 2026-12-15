@@ -43,7 +43,7 @@ describe("group store", () => {
 
     groups.editById(groupId);
     expect(groups.isNaming).toBe(true);
-    expect(groups.problem).toBe("required");
+    expect(groups.keyProblem).toBe("required");
     groups.save();
     expect(groups.isEditing).toBe(true);
 
@@ -61,7 +61,7 @@ describe("group store", () => {
 
     groups.edit("spells");
     groups.key = "magic";
-    expect(groups.problem).toBeUndefined();
+    expect(groups.keyProblem).toBeUndefined();
     groups.save();
     expect(sheet.findGroup("magic")?.id).toBe("g");
 

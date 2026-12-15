@@ -47,11 +47,11 @@ describe("color store", () => {
     const { sheet, colors } = setup();
     colors.edit("red");
     colors.key = "blue";
-    expect(colors.problem).toBe("taken");
+    expect(colors.keyProblem).toBe("taken");
     colors.save();
     expect(colors.isEditing).toBe(true);
     colors.key = "1st";
-    expect(colors.problem).toBe("invalid");
+    expect(colors.keyProblem).toBe("invalid");
     colors.cancel();
     expect(sheet.findColor("red")).toBeDefined();
   });

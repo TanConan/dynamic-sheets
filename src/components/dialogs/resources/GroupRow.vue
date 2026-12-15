@@ -2,13 +2,13 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
+import ResourceProblem from "@/components/dialogs/resources/ResourceProblem.vue";
 import ResourceRow from "@/components/dialogs/resources/ResourceRow.vue";
 import HighlightedText from "@/components/ui/HighlightedText.vue";
-import { useScriptErrorMessage } from "@/composables/use-script-error-message";
+import { useScriptErrorsMessage } from "@/composables/use-script-error-message";
 import type { SheetGroup } from "@/model/sheet-groups";
 import type { ScriptError, Span } from "@/script";
 import type { Use } from "@/stores/script-store";
-import IconCircleAlert from "~icons/lucide/circle-alert";
 import IconGroup from "~icons/lucide/group";
 
 const props = defineProps<{
@@ -29,9 +29,9 @@ defineSlots<{
 }>();
 
 const { t } = useI18n();
-const errorMessage = useScriptErrorMessage();
+const errorsMessage = useScriptErrorsMessage();
 
-const problem = computed(() => props.errors.map(errorMessage).join(" · "));
+const problem = computed(() => errorsMessage(props.errors));
 </script>
 
 <template>
@@ -39,10 +39,7 @@ const problem = computed(() => props.errors.map(errorMessage).join(" · "));
     <IconGroup class="group-row__icon" aria-hidden="true" />
     <span class="group-row__name">
       <HighlightedText class="group-row__key" :title="group.key" :text="group.key" :highlights="highlights" />
-      <span v-if="problem !== ''" class="group-row__problem" :title="problem">
-        <IconCircleAlert class="group-row__problem-icon" aria-hidden="true" />
-        <span class="group-row__problem-text">{{ problem }}</span>
-      </span>
+      <ResourceProblem v-if="problem !== undefined" :message="problem" />
       <code v-else-if="group.visibleWhen.trim() !== ''" class="group-row__condition" :title="group.visibleWhen">{{ group.visibleWhen }}</code>
       <span v-else class="group-row__details">{{ t("groupsTab.alwaysVisible") }}</span>
     </span>
@@ -75,15 +72,13 @@ const problem = computed(() => props.errors.map(errorMessage).join(" · "));
 }
 
 .group-row__condition,
-.group-row__details,
-.group-row__problem-text {
+.group-row__details {
   @include truncate;
   min-width: 0;
 }
 
 .group-row__condition,
-.group-row__details,
-.group-row__problem {
+.group-row__details {
   min-width: 0;
   font-size: var(--font-size-xs);
 }
@@ -95,16 +90,5 @@ const problem = computed(() => props.errors.map(errorMessage).join(" · "));
 
 .group-row__condition {
   font-family: var(--font-family-mono);
-}
-
-.group-row__problem {
-  @include flex(row, flex-start, center, var(--space-2xs));
-  align-self: center;
-  color: var(--color-danger);
-}
-
-.group-row__problem-icon {
-  @include icon-size(0.75rem);
-  flex-shrink: 0;
 }
 </style>

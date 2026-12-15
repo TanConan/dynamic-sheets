@@ -10,6 +10,7 @@ import ContextMenu from "@/components/ui/ContextMenu.vue";
 import MenuGroup from "@/components/ui/MenuGroup.vue";
 import MenuItem from "@/components/ui/MenuItem.vue";
 import ReorderHandle from "@/components/ui/ReorderHandle.vue";
+import { focusTextControl } from "@/components/ui/text-control";
 import { useContextMenuTrigger, type ContextMenuRequest } from "@/composables/use-context-menu-trigger";
 import { useKeyCompletion } from "@/composables/use-key-completion";
 import type { DraftColumn, DraftRow } from "@/model/table-draft";
@@ -86,10 +87,10 @@ async function focusCell(rowIndex: number, columnIndex: number) {
   await nextTick();
   const row = rows.value[rowIndex];
   const column = columns.value[columnIndex];
-  const control = row === undefined || column === undefined ? undefined : cellElement(row.id, column.id)?.querySelector<HTMLInputElement>("[data-cell]");
-  control?.focus();
-  if (control?.type !== "checkbox") {
-    control?.select();
+  const control =
+    row === undefined || column === undefined ? undefined : (cellElement(row.id, column.id)?.querySelector<HTMLInputElement>("[data-cell]") ?? undefined);
+  if (control !== undefined) {
+    focusTextControl(control, control.type === "checkbox" ? undefined : "all");
   }
 }
 

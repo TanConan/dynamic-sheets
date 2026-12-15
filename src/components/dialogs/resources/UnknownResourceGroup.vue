@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { useI18n } from "vue-i18n";
 
+import ResourceProblem from "@/components/dialogs/resources/ResourceProblem.vue";
 import ResourceRow from "@/components/dialogs/resources/ResourceRow.vue";
 import HighlightedText from "@/components/ui/HighlightedText.vue";
 import IconButton from "@/components/ui/IconButton.vue";
@@ -43,7 +44,7 @@ const { isExpanded, setExpanded } = useExpandedKeys();
       >
         <span class="unknown-resource-group__name">
           <HighlightedText class="unknown-resource-group__key" :title="item.key" :text="item.key" :highlights="highlights" />
-          <span class="unknown-resource-group__error">{{ errorMessage(item.error) }}</span>
+          <ResourceProblem :message="errorMessage(item.error)" />
         </span>
         <template #actions>
           <IconButton :icon="IconPencil" :label="t('resourcesDialog.renameReferences', { name: item.key })" size="sm" @click="emit('rename', item.key)" />
@@ -80,10 +81,5 @@ const { isExpanded, setExpanded } = useExpandedKeys();
 .unknown-resource-group__key {
   @include truncate;
   font-family: var(--font-family-mono);
-}
-
-.unknown-resource-group__error {
-  color: var(--color-danger);
-  font-size: var(--font-size-xs);
 }
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import ResourceProblem from "@/components/dialogs/resources/ResourceProblem.vue";
 import ResourceRow from "@/components/dialogs/resources/ResourceRow.vue";
 import HighlightedText from "@/components/ui/HighlightedText.vue";
 import MaskedIcon from "@/components/ui/MaskedIcon.vue";
@@ -31,7 +32,7 @@ defineSlots<{
     <MaskedIcon class="icon-row__preview" :image="image" :label="iconKey" />
     <span class="icon-row__name">
       <HighlightedText class="icon-row__key" :title="iconKey" :text="iconKey" :highlights="highlights" />
-      <span v-if="problem" class="icon-row__problem">{{ problem }}</span>
+      <ResourceProblem v-if="problem" :message="problem" />
       <span v-else-if="tags?.length" class="icon-row__tags">{{ tags.join(", ") }}</span>
     </span>
     <template v-if="$slots.actions" #actions>
@@ -58,13 +59,6 @@ defineSlots<{
   flex-shrink: 0;
   max-width: 100%;
   font-family: var(--font-family-mono);
-}
-
-.icon-row__problem {
-  @include truncate;
-  min-width: 0;
-  color: var(--color-danger);
-  font-size: var(--font-size-xs);
 }
 
 .icon-row__tags {

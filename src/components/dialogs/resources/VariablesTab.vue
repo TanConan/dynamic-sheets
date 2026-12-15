@@ -2,6 +2,7 @@
 import { computed, useId, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 
+import ResourceProblem from "@/components/dialogs/resources/ResourceProblem.vue";
 import UnknownResourceGroup from "@/components/dialogs/resources/UnknownResourceGroup.vue";
 import UsesToggle from "@/components/dialogs/resources/UsesToggle.vue";
 import UsesTree from "@/components/dialogs/resources/UsesTree.vue";
@@ -107,7 +108,7 @@ function usesId(name: string) {
               </PopoverMenu>
             </th>
             <td>
-              <span v-if="row.error" class="variables-tab__error">{{ row.error }}</span>
+              <ResourceProblem v-if="row.error" :message="row.error" wrap />
               <output v-else-if="row.value !== undefined && isRichString(row.value)" class="variables-tab__rendered">
                 <RichText :text="row.value.parts" />
               </output>
@@ -242,8 +243,7 @@ function usesId(name: string) {
 }
 
 .variables-tab__value,
-.variables-tab__rendered,
-.variables-tab__error {
+.variables-tab__rendered {
   overflow-wrap: anywhere;
 }
 
@@ -251,10 +251,6 @@ function usesId(name: string) {
 // spaces.
 .variables-tab__rendered {
   white-space: normal;
-}
-
-.variables-tab__error {
-  color: var(--color-danger);
 }
 
 // On phones the source shows only the type icon of its element (the text stays for screen readers).

@@ -29,7 +29,8 @@ export const useColorStore = defineStore("color", () => {
   });
 
   const isTheme = computed(() => editedKey.value !== null && isThemeColorKey(editedKey.value));
-  const problem = computed(() => (isEditing.value ? colorKeyProblem(sheetStore.colors, key.value, editedKey.value ?? undefined) : undefined));
+  const keyProblem = computed(() => (isEditing.value ? colorKeyProblem(sheetStore.colors, key.value, editedKey.value ?? undefined) : undefined));
+  const canSave = computed(() => keyProblem.value === undefined);
 
   function edit(colorKey: string) {
     const color = sheetStore.findColor(colorKey);
@@ -58,7 +59,7 @@ export const useColorStore = defineStore("color", () => {
 
   function save() {
     const current = editedKey.value;
-    if (!isEditing.value || problem.value !== undefined) {
+    if (!isEditing.value || !canSave.value) {
       return;
     }
     const color = { key: key.value, light: light.value, dark: dark.value };
@@ -82,7 +83,8 @@ export const useColorStore = defineStore("color", () => {
     editedUses,
     isAdding,
     isTheme,
-    problem,
+    keyProblem,
+    canSave,
     usesOf,
     edit,
     add,

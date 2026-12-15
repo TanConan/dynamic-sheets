@@ -2,6 +2,7 @@
 import { computed, useId, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 
+import DialogProblems from "@/components/dialogs/DialogProblems.vue";
 import FunctionBodyField from "@/components/dialogs/resources/FunctionBodyField.vue";
 import FunctionParameterRow from "@/components/dialogs/resources/FunctionParameterRow.vue";
 import UsesTree from "@/components/dialogs/resources/UsesTree.vue";
@@ -10,9 +11,9 @@ import AppDialog from "@/components/ui/AppDialog.vue";
 import ConfirmDialog from "@/components/ui/ConfirmDialog.vue";
 import TextField from "@/components/ui/TextField.vue";
 import { useOpenModel } from "@/composables/use-open-model";
-import { useScriptErrorMessage } from "@/composables/use-script-error-message";
+import { useFunctionErrorMessage } from "@/composables/use-script-error-message";
 import { functionSignature } from "@/model/sheet-functions";
-import { lineNumberAt, type ScriptError } from "@/script";
+import type { ScriptError } from "@/script";
 import { useFunctionStore } from "@/stores/function-store";
 import { useSheetStore } from "@/stores/sheet-store";
 import IconPlus from "~icons/lucide/plus";
@@ -21,7 +22,7 @@ import IconTrash from "~icons/lucide/trash";
 const { t } = useI18n();
 const functions = useFunctionStore();
 const sheetStore = useSheetStore();
-const errorMessage = useScriptErrorMessage();
+const functionErrorMessage = useFunctionErrorMessage();
 const formId = useId();
 const bodyField = useTemplateRef("bodyField");
 
@@ -50,14 +51,14 @@ function bodyContext() {
   };
 }
 
-function problemLabel(error: ScriptError) {
-  const message = errorMessage(error);
-  return error.span === undefined ? message : t("editFunctionDialog.problemAtLine", { line: lineNumberAt(functions.body, error.span.start), message });
+function describeProblem(error: ScriptError) {
+  return functionErrorMessage(functions.body, error);
 }
 
-function showProblem(error: ScriptError) {
-  if (error.span !== undefined) {
-    bodyField.value?.select(error.span);
+function showProblem(index: number) {
+  const span = functions.errors[index]?.span;
+  if (span !== undefined) {
+    bodyField.value?.select(span);
   }
 }
 </script>
@@ -71,6 +72,12 @@ function showProblem(error: ScriptError) {
     height-key="edit-function"
   >
     <form :id="formId" class="edit-function" @submit.prevent="functions.save">
+      <DialogProblems
+        :errors="functions.errors"
+        :describe="describeProblem"
+        :can-locate="(index) => functions.errors[index]?.span !== undefined"
+        @locate="showProblem"
+      />
       <div class="edit-function__head">
         <TextField v-model="functions.name" :autofocus="functions.caretRequest === null" :label="t('editFunctionDialog.name')" :error="nameError" code />
         <TextField v-model="functions.description" :label="t('editFunctionDialog.description')" :hint="t('editFunctionDialog.descriptionHint')" />
@@ -101,17 +108,6 @@ function showProblem(error: ScriptError) {
         :autofocus="functions.caretRequest !== null"
         :caret="functions.caretRequest?.caret"
       />
-      <section v-if="functions.errors.length > 0" class="edit-function__problems">
-        <h3 class="edit-function__legend">{{ t("editFunctionDialog.problems", functions.errors.length) }}</h3>
-        <ul class="edit-function__problem-list">
-          <li v-for="(error, index) in functions.errors" :key="index">
-            <button v-if="error.span !== undefined" type="button" class="edit-function__problem" @click="showProblem(error)">
-              {{ problemLabel(error) }}
-            </button>
-            <span v-else class="edit-function__problem">{{ problemLabel(error) }}</span>
-          </li>
-        </ul>
-      </section>
     </form>
     <template #footer>
       <AppButton v-if="!functions.isAdding" class="edit-function__remove" variant="danger" :icon="IconTrash" @click="functions.remove">
@@ -176,32 +172,6 @@ function showProblem(error: ScriptError) {
 
 .edit-function__add {
   align-self: flex-start;
-}
-
-.edit-function__problems {
-  @include flex(column, flex-start, stretch, var(--space-2xs));
-}
-
-.edit-function__problem-list {
-  @include flex(column, flex-start, stretch, var(--space-2xs));
-}
-
-.edit-function__problem {
-  color: var(--color-danger);
-  font-size: var(--font-size-sm);
-  text-align: start;
-}
-
-button.edit-function__problem {
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
-
-  &:focus-visible {
-    @include focus-ring;
-  }
 }
 
 .edit-function__remove {

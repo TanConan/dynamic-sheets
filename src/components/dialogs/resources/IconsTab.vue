@@ -119,7 +119,7 @@ useHighlight(root, () => props.highlight);
       @open="icons.pickNew($event)"
       @rename="renames.start('icons', $event)"
     />
-    <I18nT keypath="iconsTab.attribution" tag="p" class="icons-tab__attribution">
+    <I18nT keypath="iconsTab.attribution" tag="p" scope="global" class="icons-tab__attribution">
       <template #gameIcons>
         <a href="https://game-icons.net" target="_blank" rel="noopener noreferrer">game-icons.net</a>
       </template>

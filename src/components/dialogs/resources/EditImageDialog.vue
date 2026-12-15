@@ -10,6 +10,7 @@ import ChoiceField from "@/components/ui/ChoiceField.vue";
 import ConfirmDialog from "@/components/ui/ConfirmDialog.vue";
 import TextField from "@/components/ui/TextField.vue";
 import type { ChoiceOption } from "@/components/ui/types";
+import { useKeyProblemMessage } from "@/composables/use-key-problem-message";
 import { useOpenModel } from "@/composables/use-open-model";
 import type { ImageSource } from "@/model/sheet-images";
 import { useImageStore, type EditImageHost } from "@/stores/image-store";
@@ -22,6 +23,7 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const keyProblemMessage = useKeyProblemMessage();
 const images = useImageStore();
 const formId = useId();
 
@@ -45,7 +47,7 @@ const url = computed({
   set: (next: string) => images.setUrl(next),
 });
 
-const keyError = computed(() => (images.keyProblem === undefined ? undefined : t(`editImageDialog.keyProblems.${images.keyProblem}`, { key: images.key })));
+const keyError = computed(() => keyProblemMessage(images.keyProblem, "image", images.key));
 const urlError = computed(() => (images.urlProblem === undefined || images.url === "" ? undefined : t(`editImageDialog.urlProblems.${images.urlProblem}`)));
 
 const status = computed(() => {

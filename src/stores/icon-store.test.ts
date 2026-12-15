@@ -70,11 +70,11 @@ describe("icon store", () => {
     await icons.add(svgFile("heart.svg"));
     expect(icons.key).toBe("heart_2");
     icons.key = "sword";
-    expect(icons.problem).toBe("builtIn");
+    expect(icons.keyProblem).toBe("builtIn");
     icons.save();
     expect(icons.isEditing).toBe(true);
     icons.key = "";
-    expect(icons.problem).toBe("required");
+    expect(icons.keyProblem).toBe("required");
   });
 
   it("rejects files that are no SVG or too large, with an error toast", async () => {

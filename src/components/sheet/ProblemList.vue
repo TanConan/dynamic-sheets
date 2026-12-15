@@ -4,9 +4,10 @@ import { useI18n } from "vue-i18n";
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
 import type { ScriptError } from "@/script";
 
-defineProps<{
+const props = defineProps<{
   errors: readonly ScriptError[];
   heading?: boolean;
+  describe?: (error: ScriptError) => string;
 }>();
 
 defineSlots<{
@@ -15,6 +16,10 @@ defineSlots<{
 
 const { t } = useI18n();
 const errorMessage = useScriptErrorMessage();
+
+function messageOf(error: ScriptError) {
+  return props.describe?.(error) ?? errorMessage(error);
+}
 </script>
 
 <template>
@@ -22,7 +27,7 @@ const errorMessage = useScriptErrorMessage();
     <component :is="heading ? 'h3' : 'p'" class="problem-list__title">{{ t("sheet.problems", errors.length) }}</component>
     <ul class="problem-list__items">
       <li v-for="(error, index) in errors" :key="index">
-        {{ errorMessage(error) }}
+        {{ messageOf(error) }}
         <slot name="action" :error="error" :index="index" />
       </li>
     </ul>
@@ -30,7 +35,8 @@ const errorMessage = useScriptErrorMessage();
 </template>
 
 <style lang="scss" scoped>
-// The problems of an element: a count as title and one message per problem. Used in the sheet and in dialogs.
+// The problems of an element or a function: a count as title and one message per problem (`describe` may word it, e.g.
+// with its line). Used in the sheet and in dialogs.
 .problem-list__title {
   margin-bottom: var(--space-2xs);
   color: var(--color-danger);

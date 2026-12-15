@@ -10,6 +10,7 @@ import ColorSwatch from "@/components/ui/ColorSwatch.vue";
 import ConfirmDialog from "@/components/ui/ConfirmDialog.vue";
 import TextField from "@/components/ui/TextField.vue";
 import UsesTree from "@/components/dialogs/resources/UsesTree.vue";
+import { useKeyProblemMessage } from "@/composables/use-key-problem-message";
 import { useOpenModel } from "@/composables/use-open-model";
 import { cssColorToHex } from "@/model/color";
 import { automaticDark, darkColor } from "@/model/sheet-colors";
@@ -18,6 +19,7 @@ import { useSheetStore } from "@/stores/sheet-store";
 import IconTrash from "~icons/lucide/trash";
 
 const { t } = useI18n();
+const keyProblemMessage = useKeyProblemMessage();
 const colors = useColorStore();
 const sheetStore = useSheetStore();
 const formId = useId();
@@ -61,10 +63,7 @@ const confirmingRemoval = useOpenModel(
   () => colors.cancelRemove(),
 );
 
-const error = computed(() => {
-  const problem = colors.problem;
-  return problem === undefined ? undefined : t(`editColorDialog.${problem}`, { key: colors.key });
-});
+const error = computed(() => keyProblemMessage(colors.keyProblem, "color", colors.key));
 </script>
 
 <template>
@@ -94,7 +93,7 @@ const error = computed(() => {
         {{ t("editColorDialog.remove") }}
       </AppButton>
       <AppButton @click="colors.cancel">{{ t("common.cancel") }}</AppButton>
-      <AppButton variant="primary" type="submit" :form="formId" :disabled="colors.problem !== undefined">
+      <AppButton variant="primary" type="submit" :form="formId" :disabled="!colors.canSave">
         {{ colors.isAdding ? t("editColorDialog.add") : t("editColorDialog.save") }}
       </AppButton>
     </template>

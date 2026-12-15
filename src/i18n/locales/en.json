@@ -148,7 +148,6 @@
     "styleExpression": "Style expression",
     "styleHint": "A map like {example}. The fields above write into it.",
     "setByStyle": "Set by the style expression",
-    "showProblem": "Show the field",
     "tabList": "Element settings",
     "tabs": {
       "content": "Content",
@@ -184,6 +183,9 @@
     "chooseVariable": "Choose a variable",
     "confirmation": "Confirmation",
     "confirmationHint": "Optional. When set, pressing the button asks this question before the function runs."
+  },
+  "dialogProblems": {
+    "locate": "Show where it is"
   },
   "displays": {
     "checkbox": {
@@ -308,10 +310,6 @@
     "key": "Key",
     "hint": "Drawn as a silhouette in the color of the text around it, like every icon.",
     "replace": "Replace file",
-    "required": "A key is required",
-    "invalid": "A key may only contain letters, digits and underscores, and must not start with a digit",
-    "taken": "There already is an icon named \"{key}\"",
-    "builtIn": "\"{key}\" is a built-in icon",
     "remove": "Remove",
     "save": "Save",
     "add": "Add",
@@ -359,8 +357,7 @@
     "edit": "Edit function {name}",
     "noMatches": "No function matches \"{query}\".",
     "unknown": "Unknown functions",
-    "addUnknown": "Add a function as {name}",
-    "hasErrors": "Has errors"
+    "addUnknown": "Add a function as {name}"
   },
   "editFunctionDialog": {
     "title": "Edit function",
@@ -387,8 +384,6 @@
     "removeParameter": "Remove parameter {name}",
     "body": "Body",
     "bodyHint": "Tab indents. Press Escape, then Tab to leave the field.",
-    "problems": "{count} problem | {count} problems",
-    "problemAtLine": "Line {line}: {message}",
     "add": "Add",
     "save": "Save",
     "remove": "Remove",
@@ -412,11 +407,6 @@
     "remove": "Remove",
     "save": "Save",
     "add": "Add",
-    "keyProblems": {
-      "required": "A key is required",
-      "invalid": "A key may only contain letters, digits and underscores, and must not start with a digit",
-      "taken": "There already is a table named \"{key}\""
-    },
     "removeUsedTitle": "Remove a used table?",
     "removeUsedMessage": "The table {key} is used once. Its lookup becomes an error. | The table {key} is used {count} times. Its lookups become errors.",
     "removeAnyway": "Remove anyway",
@@ -462,11 +452,6 @@
       "icon": "Icon",
       "image": "Image"
     },
-    "keyProblems": {
-      "required": "A key is required",
-      "invalid": "A key may only contain letters, digits and underscores, and must not start with a digit",
-      "taken": "There already is a column named \"{key}\""
-    },
     "changeTypeTitle": "Change the type to {type}?",
     "changeTypeMessage": "One cell does not fit {type} and will be marked. | {count} cells do not fit {type} and will be marked.",
     "changeType": "Change type"
@@ -497,11 +482,6 @@
     "noPreview": "No image yet",
     "missing": "The file of this image is missing",
     "broken": "The image cannot be loaded from this address",
-    "keyProblems": {
-      "required": "A key is required",
-      "invalid": "A key may only contain letters, digits and underscores, and must not start with a digit",
-      "taken": "There already is an image named \"{key}\""
-    },
     "urlProblems": {
       "required": "An address is required",
       "invalid": "This is not a valid address",
@@ -538,9 +518,6 @@
     "automaticDark": "Automatic dark value",
     "automaticDarkHint": "Derived from the light value: its lightness is inverted for dark mode.",
     "dark": "Dark value",
-    "required": "A key is required",
-    "invalid": "A key may only contain letters, digits and underscores, and must not start with a digit",
-    "taken": "There already is a color named \"{key}\"",
     "remove": "Remove",
     "save": "Save",
     "add": "Add",
@@ -557,9 +534,6 @@
     "visibleWhenHint": "The group's elements are shown only while this is true, like {example}. Empty means always visible.",
     "elements": "Elements",
     "noElements": "No elements yet. Add elements with the Group field of their Layout tab or from the context menu.",
-    "required": "A key is required",
-    "invalid": "A key may only contain letters, digits and underscores, and must not start with a digit",
-    "taken": "There already is a group named \"{key}\"",
     "remove": "Remove",
     "save": "Save",
     "add": "Add",
@@ -643,6 +617,19 @@
   "variableName": {
     "required": "A name is required",
     "taken": "There already is a variable named \"{name}\""
+  },
+  "keyProblems": {
+    "required": "A key is required",
+    "invalid": "A key may only contain letters, digits and underscores, and must not start with a digit",
+    "builtIn": "\"{key}\" is a built-in icon",
+    "taken": {
+      "color": "There already is a color named \"{key}\"",
+      "icon": "There already is an icon named \"{key}\"",
+      "image": "There already is an image named \"{key}\"",
+      "table": "There already is a table named \"{key}\"",
+      "column": "There already is a column named \"{key}\"",
+      "group": "There already is a group named \"{key}\""
+    }
   },
   "renameDialog": {
     "name": "New name",
@@ -803,7 +790,8 @@
       "functionHasErrors": "The function \"{name}\" has errors",
       "missingArgument": "The argument for \"{parameter}\" is missing",
       "plainTextRequired": "Expected plain text without markup"
-    }
+    },
+    "errorAtLine": "Line {line}: {message}"
   },
   "sheetFile": {
     "errors": {
