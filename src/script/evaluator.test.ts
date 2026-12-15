@@ -69,10 +69,6 @@ describe("evaluateExpression", () => {
     ["abs(-4)", 4],
     ["min(4, 2, 8)", 2],
     ["max(4)", 4],
-    ["signed(3)", "+3"],
-    ["signed(0)", "+0"],
-    ["signed(-1)", "-1"],
-    ["signed(1.256)", "+1.26"],
   ])("evaluates builtin %s", (source, expected) => {
     expect(valueOf(source)).toBe(expected);
   });

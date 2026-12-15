@@ -39,6 +39,7 @@ import {
   parseTemplate,
   referenceTarget,
   renderTemplate,
+  richTextOf,
   scriptError,
   scriptErrorKey,
   success,
@@ -50,6 +51,7 @@ import {
   type Expression,
   type Evaluation,
   type FunctionWorld,
+  type NumberFormat,
   type Occurrence,
   type ParsedFunction,
   type RunArgument,
@@ -78,6 +80,7 @@ import {
 import { calledFunctions } from "@/script/function-check";
 import { raise } from "@/script/errors";
 import { isImageReference, isRichString } from "@/script/values";
+import { isValidDecimals, MAX_DECIMALS } from "@/script/number-format";
 import { useSheetStore } from "@/stores/sheet-store";
 
 export type VariableOrigin = { kind: "element"; elementId: string } | { kind: "declaration"; elementId: string; span: Span; valueSpan: Span };
@@ -156,6 +159,8 @@ export interface ElementFieldErrors {
   max: ScriptError[];
   step: ScriptError[];
   segments: ScriptError[];
+  decimals: ScriptError[];
+  unit: ScriptError[];
   source: ScriptError[];
   style: ScriptError[];
   visibleWhen: ScriptError[];
@@ -171,11 +176,19 @@ interface ParsedElement {
   content?: Template;
   optionLabels?: Template[];
   numberFields?: NumberFieldExpressions;
+  decimals?: Result<Expression>;
+  unit?: Template;
   source?: Result<Expression>;
   visibleWhen?: Result<Expression>;
   enabledWhen?: Result<Expression>;
   confirmation?: Template;
   arguments?: Map<string, Result<Expression>>;
+}
+
+interface ElementNumberFormat {
+  format: NumberFormat;
+  decimals: ScriptError[];
+  unit: ScriptError[];
 }
 
 interface ParsedGroup {
@@ -369,6 +382,16 @@ export const useScriptStore = defineStore("script", () => {
     return fields;
   });
 
+  const numberFormats = computed(() => {
+    const formats = new Map<string, ElementNumberFormat>();
+    for (const parsed of parsedElements.value) {
+      if (parsed.element.type === "number") {
+        formats.set(parsed.element.id, evaluateNumberFormat(parsed.element, parsed, evaluation.value));
+      }
+    }
+    return formats;
+  });
+
   const imageSources = computed(() => {
     const sources = new Map<string, Result<ReferenceValue>>();
     for (const { element, source } of parsedElements.value) {
@@ -474,6 +497,9 @@ export const useScriptStore = defineStore("script", () => {
     }
     for (const [elementId, parts] of renderedConfirmations.value) {
       partErrors(parts).forEach((error) => add(elementId, error));
+    }
+    for (const [elementId, { decimals, unit }] of numberFormats.value) {
+      [...decimals, ...unit].forEach((error) => add(elementId, error));
     }
     for (const [elementId, problems] of buttonProblems.value) {
       [...problems.function, ...Object.values(problems.arguments).flat()].forEach((error) => add(elementId, error));
@@ -805,6 +831,14 @@ export const useScriptStore = defineStore("script", () => {
     return definitionsNamed(name).length === 1;
   }
 
+  function renderSource(source: string, allowDeclarations: boolean): RenderedPart[] {
+    return renderTemplate(parseTemplate(source, { allowDeclarations }), evaluation.value);
+  }
+
+  function numberFormatOf(elementId: string): NumberFormat | undefined {
+    return numberFormats.value.get(elementId)?.format;
+  }
+
   function fieldErrorsOf(elementId: string): ElementFieldErrors {
     const fields = numberFields.value.get(elementId);
     const style = elementStyles.value.get(elementId);
@@ -812,10 +846,13 @@ export const useScriptStore = defineStore("script", () => {
     const visibleWhen = elementConditions.value.get(elementId);
     const enabledWhen = enabledConditions.value.get(elementId);
     const button = buttonProblems.value.get(elementId);
+    const numberFormat = numberFormats.value.get(elementId);
     return {
       content: partErrors(contentOf(elementId)),
       optionLabels: optionLabelsOf(elementId).map(partErrors),
       ...(fields === undefined ? { min: [], max: [], step: [], segments: [] } : numberFieldErrors(fields)),
+      decimals: numberFormat?.decimals ?? [],
+      unit: numberFormat?.unit ?? [],
       source: source === undefined || source.ok ? [] : [source.error],
       style: style === undefined || style.ok ? [] : [style.error],
       visibleWhen: visibleWhen === undefined || visibleWhen.ok ? [] : [visibleWhen.error],
@@ -876,6 +913,8 @@ export const useScriptStore = defineStore("script", () => {
     choiceKeysOf,
     optionLabelsOf,
     numberSettingsOf,
+    numberFormatOf,
+    renderSource,
     valueOf,
     errorsOf,
     fieldErrorsOf,
@@ -923,6 +962,8 @@ function parseElementContent(element: SheetElement, values: Values): ParsedEleme
           step: parseExpressionField(element.step),
           segments: parseExpressionField(element.display === "progress" ? element.segments : String(NO_SEGMENTS)),
         },
+        ...(element.decimals.trim() === "" ? {} : { decimals: parseExpressionField(element.decimals) }),
+        ...(element.unit.trim() === "" ? {} : { unit: parseTemplate(element.unit, { allowDeclarations: false }) }),
       };
     case "choice":
       return { element, optionLabels: element.options.map((option) => parseTemplate(option.label, { allowDeclarations: false })) };
@@ -1064,7 +1105,7 @@ function buttonUsesIn(
 }
 
 function usesIn(parsed: ParsedElement): ElementUse[] {
-  const { element, content, optionLabels, numberFields: fields, source, style, visibleWhen, enabledWhen } = parsed;
+  const { element, content, optionLabels, numberFields: fields, decimals, unit, source, style, visibleWhen, enabledWhen } = parsed;
   const toUse =
     (field: ElementField, source: string) =>
     (occurrence: Occurrence): ElementUse => ({
@@ -1092,12 +1133,29 @@ function usesIn(parsed: ParsedElement): ElementUse[] {
           const parsed = fields[field];
           return parsed.ok ? expressionOccurrences(parsed.value).map(toUse(field, element[field])) : [];
         });
+  const formatUses =
+    element.type !== "number"
+      ? []
+      : [
+          ...(decimals?.ok ? expressionOccurrences(decimals.value).map(toUse("decimals", element.decimals)) : []),
+          ...(unit === undefined ? [] : templateOccurrences(unit).map(toUse("unit", unit.source))),
+        ];
   const sourceUses = element.type === "image" && source?.ok ? expressionOccurrences(source.value).map(toUse("source", element.source)) : [];
   const styleUses = style?.ok ? expressionOccurrences(style.value).map(toUse("style", element.style)) : [];
   const visibilityUses = visibleWhen?.ok ? expressionOccurrences(visibleWhen.value).map(toUse("visibleWhen", element.visibleWhen)) : [];
   const enabledUses =
     enabledWhen?.ok && isFillableElement(element) ? expressionOccurrences(enabledWhen.value).map(toUse("enabledWhen", element.enabledWhen)) : [];
-  return [...contentUses, ...optionUses, ...fieldUses, ...sourceUses, ...styleUses, ...visibilityUses, ...enabledUses, ...buttonUsesIn(element, parsed, toUse)];
+  return [
+    ...contentUses,
+    ...optionUses,
+    ...fieldUses,
+    ...formatUses,
+    ...sourceUses,
+    ...styleUses,
+    ...visibilityUses,
+    ...enabledUses,
+    ...buttonUsesIn(element, parsed, toUse),
+  ];
 }
 
 function inputValueOf(element: SheetElement, values: Values, min: Result<number> | undefined): Value | undefined {
@@ -1116,6 +1174,35 @@ function inputValueOf(element: SheetElement, values: Values, min: Result<number>
     case "choice":
       return selectedKey(element, values);
   }
+}
+
+function evaluateNumberFormat(element: ElementOfType<"number">, { decimals, unit }: ParsedElement, scope: Scope): ElementNumberFormat {
+  const decimalsResult = decimals === undefined ? success(undefined) : evaluateDecimals(decimals, scope);
+  const unitParts = unit === undefined ? [] : renderTemplate(unit, scope);
+  const images = unitParts.flatMap((part) => (part.kind === "value" && isImageReference(part.value) ? [scriptError("imageNotJoinable", {}, part.span)] : []));
+  const unitErrors = [...partErrors(unitParts), ...images];
+  const unitText = unitErrors.length > 0 ? [] : richTextOf(unitParts);
+  const format: NumberFormat = {
+    ...(decimalsResult.ok && decimalsResult.value !== undefined ? { decimals: decimalsResult.value } : {}),
+    ...(element.sign ? { sign: true as const } : {}),
+    ...(element.grouping ? { grouping: true as const } : {}),
+    ...(unitText.length === 0 ? {} : { unit: unitText }),
+  };
+  return { format, decimals: decimalsResult.ok ? [] : [decimalsResult.error], unit: unitErrors };
+}
+
+function evaluateDecimals(parsed: Result<Expression>, scope: Scope): Result<number> {
+  if (!parsed.ok) {
+    return parsed;
+  }
+  const result = evaluateExpression(parsed.value, scope);
+  if (!result.ok) {
+    return result;
+  }
+  if (typeof result.value !== "number") {
+    return failure(scriptError("expectedType", { expected: "number", actual: typeOf(result.value) }, parsed.value.span));
+  }
+  return isValidDecimals(result.value) ? success(result.value) : failure(scriptError("invalidDecimals", { max: MAX_DECIMALS }, parsed.value.span));
 }
 
 function evaluateImage(parsed: Result<Expression>, scope: Scope): Result<ReferenceValue> {

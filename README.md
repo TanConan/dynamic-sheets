@@ -34,18 +34,18 @@ Work happens in phases: one phase is finished before the next one starts. When a
 | 18    | Anonymous inline controls, `;` makes every inline control, `verticalAlign` for inline images, pasting a cancelled image link        | [3.10](docs/spec.md#310-inline-controls), [3.11](docs/spec.md#311-resource-references), [3.12](docs/spec.md#312-options-of-rendered-values-and-style)       |
 | 19    | Visibility conditions and groups: Visible when of elements and named groups, anonymous and named groups, Groups tab                 | [4.4](docs/spec.md#44-visibility-and-groups), [6.9.8](docs/spec.md#698-groups-tab)                                                                          |
 | 20    | Functions and buttons: Functions tab, Edit function dialog with code field, button element, Enabled when for every fillable control | [3.15](docs/spec.md#315-functions), [4.5](docs/spec.md#45-enabled-when), [6.9.9](docs/spec.md#699-functions-tab)                                            |
+| 21    | Number formatting (`decimals`, `sign`, `grouping`, `unit`), live-preview script editor (CodeMirror) for every script field          | [3.12](docs/spec.md#312-options-of-rendered-values-and-style), [3.16](docs/spec.md#316-script-editor-and-live-preview)                                      |
 
 ### Next
 
-| Phase | Scope                                      | Todo                                                                                |
-| ----- | ------------------------------------------ | ----------------------------------------------------------------------------------- |
-| 21    | Number formatting and live-preview editing | [16](docs/todo.md#16-number-formatting), [20](docs/todo.md#20-live-preview-editing) |
-| 22    | Element styling (border, background, …)    | [19](docs/todo.md#19-element-styling)                                               |
-| 23    | Boxes and dividers                         | [18](docs/todo.md#18-boxes-and-dividers)                                            |
-| 24    | Google Drive                               | [13](docs/todo.md#13-google-drive)                                                  |
-| 25    | PWA                                        | [14](docs/todo.md#14-pwa)                                                           |
-| 26    | More languages                             | [17](docs/todo.md#17-more-languages)                                                |
-| 27    | Printing and PDF export                    | [15](docs/todo.md#15-printing-and-pdf-export)                                       |
+| Phase | Scope                                   | Todo                                          |
+| ----- | --------------------------------------- | --------------------------------------------- |
+| 22    | Element styling (border, background, …) | [19](docs/todo.md#19-element-styling)         |
+| 23    | Boxes and dividers                      | [18](docs/todo.md#18-boxes-and-dividers)      |
+| 24    | Google Drive                            | [13](docs/todo.md#13-google-drive)            |
+| 25    | PWA                                     | [14](docs/todo.md#14-pwa)                     |
+| 26    | More languages                          | [17](docs/todo.md#17-more-languages)          |
+| 27    | Printing and PDF export                 | [15](docs/todo.md#15-printing-and-pdf-export) |
 
 ## Development
 

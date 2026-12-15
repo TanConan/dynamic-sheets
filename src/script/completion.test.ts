@@ -83,7 +83,7 @@ describe("complete", () => {
     expect(labels(completion)).toEqual(["quantity"]);
     expect(labels(at("${pri|}", { typed: "i" }))).toEqual(["unit_price"]);
     expect(labels(at("${a|}", { typed: "a" }))).toEqual(["abs", "quantity", "max", "false"]);
-    expect(labels(at("${si|}", { typed: "i" }))).toEqual(["sizes", "size", "signed"]);
+    expect(labels(at("${si|}", { typed: "i" }))).toEqual(["sizes", "size"]);
   });
 
   it("stays closed without a reason in automatic mode", () => {
@@ -153,12 +153,28 @@ describe("complete", () => {
         { kind: "numberOption", label: "max" },
         { kind: "numberOption", label: "step" },
         { kind: "numberOption", label: "buttons", insert: "buttons", caret: 7 },
+        { kind: "numberOption", label: "decimals", insert: "decimals: ", caret: 10 },
+        { kind: "numberOption", label: "sign", insert: "sign", caret: 4 },
+        { kind: "numberOption", label: "grouping" },
+        { kind: "numberOption", label: "unit" },
         { kind: "numberOption", label: "style" },
         { kind: "numberOption", label: "enabled" },
         { kind: "variable", label: "sizes", insert: "sizes", caret: 5 },
       ],
     });
-    expect(labels(at("@{amount = -3; min: 0, |}", { typed: " " }))).toEqual(["display", "max", "step", "buttons", "style", "enabled", "sizes"]);
+    expect(labels(at("@{amount = -3; min: 0, |}", { typed: " " }))).toEqual([
+      "display",
+      "max",
+      "step",
+      "buttons",
+      "decimals",
+      "sign",
+      "grouping",
+      "unit",
+      "style",
+      "enabled",
+      "sizes",
+    ]);
     expect(labels(at("@{amount = 3; min: 0, bu|}", { typed: "u" }))).toEqual(["buttons"]);
     expect(at("@{amount = 3; buttons |}", { typed: " " })).toBeUndefined();
     expect(at("@{gift = true;|}", { typed: ";" })).toMatchObject({
@@ -195,6 +211,10 @@ describe("complete", () => {
       "buttons",
       "width",
       "segments",
+      "decimals",
+      "sign",
+      "grouping",
+      "unit",
       "style",
       "enabled",
       "sizes",
@@ -202,7 +222,19 @@ describe("complete", () => {
     expect(at('@{hp = 7; display: "progress", seg|}', { typed: "g" })).toMatchObject({
       items: [{ kind: "numberOption", label: "segments", insert: "segments: ", caret: 10 }],
     });
-    expect(labels(at('@{hp = 7; display: "dropdown", |}', { typed: " " }))).toEqual(["min", "max", "step", "buttons", "style", "enabled", "sizes"]);
+    expect(labels(at('@{hp = 7; display: "dropdown", |}', { typed: " " }))).toEqual([
+      "min",
+      "max",
+      "step",
+      "buttons",
+      "decimals",
+      "sign",
+      "grouping",
+      "unit",
+      "style",
+      "enabled",
+      "sizes",
+    ]);
     expect(at("@{hp = 7; wi|}", { typed: "i" })).toBeUndefined();
   });
 
@@ -227,7 +259,20 @@ describe("complete", () => {
   });
 
   it("offers the options of an anonymous control after its semicolon", () => {
-    expect(labels(at("@{12; |}", { typed: " " }))).toEqual(["display", "min", "max", "step", "buttons", "style", "enabled", "sizes"]);
+    expect(labels(at("@{12; |}", { typed: " " }))).toEqual([
+      "display",
+      "min",
+      "max",
+      "step",
+      "buttons",
+      "decimals",
+      "sign",
+      "grouping",
+      "unit",
+      "style",
+      "enabled",
+      "sizes",
+    ]);
     expect(labels(at("@{true; |}", { typed: " " }))).toEqual(["display", "style", "enabled", "sizes"]);
     expect(labels(at('@{"a"; |}', { typed: " " }))).toEqual(["display", "options", "style", "enabled", "sizes"]);
   });
@@ -337,7 +382,7 @@ describe("complete", () => {
   it("offers the options of a rendered value after its semicolon", () => {
     expect(labels(at("${hp;|}", { typed: ";" }))).toEqual(["display", "style", "sizes"]);
     expect(labels(at('${hp; display: "progress", |}', { typed: " " }))).toEqual(["min", "max", "width", "segments", "style", "sizes"]);
-    expect(labels(at('${hp; display: "tag", |}', { typed: " " }))).toEqual(["tooltip", "style", "sizes"]);
+    expect(labels(at('${hp; display: "tag", |}', { typed: " " }))).toEqual(["decimals", "sign", "grouping", "unit", "tooltip", "style", "sizes"]);
     expect(labels(at("${#image.portrait; |}", { typed: " " }))).toEqual(["display", "width", "height", "fit", "verticalAlign", "style", "sizes"]);
     expect(labels(at("@{pic = #image.portrait; |}", { typed: " " }))).toEqual(["display", "width", "height", "fit", "verticalAlign", "style", "sizes"]);
     expect(labels(at("${#image.portrait; fit: |}", { typed: " " }))).toEqual(['"contain"', '"cover"', '"stretch"']);

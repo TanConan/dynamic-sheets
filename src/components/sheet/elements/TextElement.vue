@@ -14,7 +14,7 @@ const script = useScriptStore();
 
 <template>
   <p class="text-element" data-scroll-container>
-    <RenderedText :parts="script.contentOf(element.id)" :source="element.content" :raw="editor.mode === 'design'" />
+    <RenderedText :parts="script.contentOf(element.id)" :source="element.content" :design="editor.mode === 'design'" />
   </p>
 </template>
 

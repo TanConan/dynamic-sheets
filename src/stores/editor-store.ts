@@ -44,7 +44,7 @@ export const useEditorStore = defineStore(
     const baseZoom = computed(() => Math.min(1, widthFittingZoom.value));
     const renderedZoom = computed(() => baseZoom.value * zoom.value);
 
-    const editing = ref<{ elementId: string; draft: string; caret?: number } | null>(null);
+    const editing = ref<{ elementId: string; caret?: number } | null>(null);
     const openProblems = ref<string | null>(null);
 
     watch(
@@ -101,16 +101,12 @@ export const useEditorStore = defineStore(
       return editing.value?.elementId === elementId;
     }
 
-    function draftOf(elementId: string) {
-      return editing.value?.elementId === elementId ? editing.value.draft : storedText(elementId);
-    }
-
     function startEditing(element: EditableElement, caret?: number) {
       if (isEditing(element.id)) {
         return;
       }
       finishEditing();
-      editing.value = { elementId: element.id, draft: storedText(element.id), caret };
+      editing.value = { elementId: element.id, caret };
       zoomToReadableSize(element);
     }
 
@@ -119,8 +115,8 @@ export const useEditorStore = defineStore(
     }
 
     function updateDraft(text: string) {
-      if (editing.value !== null) {
-        editing.value.draft = text;
+      if (editing.value !== null && text !== storedText(editing.value.elementId)) {
+        sheetStore.setValue(editing.value.elementId, text);
       }
     }
 
@@ -128,11 +124,7 @@ export const useEditorStore = defineStore(
       if (editing.value === null) {
         return;
       }
-      const { elementId, draft } = editing.value;
-      if (draft !== storedText(elementId)) {
-        sheetStore.setValue(elementId, draft);
-        history.commit();
-      }
+      history.commit();
       editing.value = null;
       restoreZoomBeforeEditing();
     }
@@ -207,7 +199,6 @@ export const useEditorStore = defineStore(
       resetZoom,
       fitWidth,
       isEditing,
-      draftOf,
       startEditing,
       caretOf,
       updateDraft,

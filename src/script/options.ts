@@ -25,6 +25,8 @@ const EVERY_SUBJECT = { checkbox: "any", number: "any", choice: "any", value: "a
 const PROGRESS = ["progress"] as const;
 const TAG = [TAG_DISPLAY] as const;
 const IMAGE = ["image"] as const;
+const NUMBER = ["number"] as const;
+const NUMBER_FORMAT = { number: "any", value: TAG } as const;
 
 export const OPTIONS: readonly OptionDefinition[] = [
   { name: "display", value: "display", subjects: EVERY_SUBJECT },
@@ -37,6 +39,10 @@ export const OPTIONS: readonly OptionDefinition[] = [
   { name: "fit", value: "expression", subjects: {}, valueTypes: IMAGE },
   { name: "verticalAlign", value: "expression", subjects: {}, valueTypes: IMAGE },
   { name: "segments", value: "expression", subjects: { number: PROGRESS, value: PROGRESS } },
+  { name: "decimals", value: "expression", subjects: NUMBER_FORMAT, valueTypes: NUMBER },
+  { name: "sign", value: "switch", subjects: NUMBER_FORMAT, valueTypes: NUMBER },
+  { name: "grouping", value: "switch", subjects: NUMBER_FORMAT, valueTypes: NUMBER },
+  { name: "unit", value: "expression", subjects: NUMBER_FORMAT, valueTypes: NUMBER },
   { name: "options", value: "expression", subjects: { choice: "any" }, required: ["choice"] },
   { name: "tooltip", value: "expression", subjects: { value: TAG } },
   { name: "style", value: "expression", subjects: EVERY_SUBJECT },
@@ -49,6 +55,10 @@ export const SUBJECT_DISPLAYS: Record<OptionSubject, readonly string[]> = {
   choice: DISPLAYS.choice,
   value: [...new Set(Object.values(VALUE_DISPLAYS).flat())],
 };
+
+export function isSwitchOption(name: string) {
+  return OPTIONS.some((option) => option.name === name && option.value === "switch");
+}
 
 export function isOptionName(name: string) {
   return OPTIONS.some((option) => option.name === name);
@@ -136,10 +146,10 @@ function needsControl(name: string, display: string | undefined) {
 
 function appliesTo(option: OptionDefinition, subject: OptionSubject, display: string | undefined, valueType: TypeCondition) {
   const condition = option.subjects[subject];
-  if (condition === "any" || (condition !== undefined && display !== undefined && condition.includes(display))) {
-    return true;
-  }
   const types = option.valueTypes;
+  if (condition === "any" || (condition !== undefined && display !== undefined && condition.includes(display))) {
+    return subject !== "value" || types === undefined || valueType === undefined || valueType === "any" || types.includes(valueType);
+  }
   return subject === "value" && display === undefined && types !== undefined && valueType !== undefined && (valueType === "any" || types.includes(valueType));
 }
 

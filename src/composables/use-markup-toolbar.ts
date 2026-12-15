@@ -1,4 +1,3 @@
-import { useEventListener } from "@vueuse/core";
 import { computed, shallowRef } from "vue";
 
 import type { FloatingAnchor } from "@/components/ui/floating-position";
@@ -67,29 +66,15 @@ export function useMarkupToolbar(target: () => TemplateTarget | undefined, optio
     update();
   }
 
-  function handleKeydown(event: KeyboardEvent) {
+  function handleKeydown(event: KeyboardEvent): boolean {
     const property = SHORTCUTS[event.key.toLowerCase()];
     if (property === undefined || !hasCommandModifier(event) || event.shiftKey || event.altKey) {
-      return;
+      return false;
     }
     event.preventDefault();
     apply({ kind: "toggle", property });
+    return true;
   }
 
-  const element = () => target()?.element;
-  useEventListener(document, "selectionchange", () => {
-    const current = element();
-    if (current !== undefined && (document.activeElement === current || current.contains(document.activeElement))) {
-      update();
-    }
-  });
-  useEventListener(element, ["input", "focus", "keyup", "pointerup"], update);
-  useEventListener(element, "keydown", handleKeydown);
-  useEventListener(document, "focusout", (event: FocusEvent) => {
-    if (event.target === element()) {
-      hide();
-    }
-  });
-
-  return { state, anchor: visibleAnchor, colors, apply };
+  return { state, anchor: visibleAnchor, colors, apply, update, hide, handleKeydown };
 }

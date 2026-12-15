@@ -8,7 +8,7 @@ import { provideStaticTags } from "@/components/sheet/tag-tooltips";
 import SheetCheckbox from "@/components/ui/SheetCheckbox.vue";
 import SheetChoice from "@/components/ui/SheetChoice.vue";
 import SheetNumberInput from "@/components/ui/SheetNumberInput.vue";
-import { stringParts, type InlineControl, type Span, type Value } from "@/script";
+import { numberParts, stringParts, type InlineControl, type Span, type Value } from "@/script";
 
 const props = defineProps<{
   control: InlineControl;
@@ -92,10 +92,15 @@ function choose(key: string) {
     :label="label"
     :readonly="control.valueSpan === undefined"
     :disabled="isDisabled"
+    :format="control.format"
     @preview="preview"
     @change="changeNumber"
     @cancel="emit('cancel')"
-  />
+  >
+    <template #value="{ value }">
+      <RenderedValue :parts="numberParts(value, control.format)" />
+    </template>
+  </SheetNumberInput>
 
   <SheetChoice
     v-else

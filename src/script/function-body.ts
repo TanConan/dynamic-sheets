@@ -1,7 +1,6 @@
 import type { Branch, FunctionLine, Span, Statement } from "@/script/ast";
-import { capture, scriptError, type ScriptError } from "@/script/errors";
-import { tokenize, type Token } from "@/script/lexer";
-import { parseFunctionLine, STATEMENT_KEYWORDS } from "@/script/parser";
+import { scriptError, type ScriptError } from "@/script/errors";
+import { parseFunctionLine } from "@/script/parser";
 
 export interface BodyLine {
   number: number;
@@ -145,64 +144,5 @@ function placeLine(line: FunctionLine, place: { span: Span; line: number }, stac
     }
     case "close":
       return stack.pop() === undefined ? scriptError("unexpectedClosing", {}, place.span) : undefined;
-  }
-}
-
-export type BodyMark = "keyword" | "sheet" | "string" | "number" | "comment" | "error";
-
-export interface BodySegment {
-  text: string;
-  marks: BodyMark[];
-}
-
-const KEYWORDS: ReadonlySet<string> = new Set(STATEMENT_KEYWORDS);
-
-export function highlightFunctionBody(source: string, errors: readonly ScriptError[] = []): BodySegment[] {
-  const marks = [...bodyLines(source).flatMap((line) => lineMarks(source, line)), ...errorMarks(source, errors)];
-  const boundaries = [...new Set([0, source.length, ...marks.flatMap(({ span }) => [span.start, span.end])])]
-    .filter((offset) => offset >= 0 && offset <= source.length)
-    .sort((a, b) => a - b);
-  return boundaries.slice(0, -1).map((start, index) => {
-    const end = boundaries[index + 1] ?? source.length;
-    const covering = marks.filter(({ span }) => span.start <= start && span.end >= end).map(({ mark }) => mark);
-    return { text: source.slice(start, end), marks: [...new Set(covering)] };
-  });
-}
-
-function errorMarks(source: string, errors: readonly ScriptError[]): { span: Span; mark: BodyMark }[] {
-  return errors.flatMap(({ span }) => {
-    if (span === undefined) {
-      return [];
-    }
-    const end = Math.min(source.length, span.end === span.start ? span.end + 1 : span.end);
-    return end > span.start ? [{ span: { start: span.start, end }, mark: "error" as const }] : [];
-  });
-}
-
-function lineMarks(source: string, line: BodyLine): { span: Span; mark: BodyMark }[] {
-  const comment = line.comment === undefined ? [] : [{ span: line.comment, mark: "comment" as const }];
-  const tokens = capture(() => tokenize(source.slice(line.code.start, line.code.end), line.code.start));
-  if (!tokens.ok) {
-    return comment;
-  }
-  return [...tokens.value.flatMap((token, index) => tokenMark(token, tokens.value[index + 1])), ...comment];
-}
-
-function tokenMark(token: Token, next: Token | undefined): { span: Span; mark: BodyMark }[] {
-  switch (token.kind) {
-    case "string":
-      return [{ span: token.span, mark: "string" }];
-    case "number":
-      return [{ span: token.span, mark: "number" }];
-    case "boolean":
-      return [{ span: token.span, mark: "keyword" }];
-    case "identifier":
-      return KEYWORDS.has(token.text) ? [{ span: token.span, mark: "keyword" }] : [];
-    case "operator":
-      return token.text === "@" && next?.kind === "identifier" && next.span.start === token.span.end
-        ? [{ span: { start: token.span.start, end: next.span.end }, mark: "sheet" }]
-        : [];
-    case "end":
-      return [];
   }
 }

@@ -62,6 +62,10 @@ export const numberElementSchema = baseElementSchema.extend({
   display: z.enum(DISPLAYS.number),
   orientation: orientationSchema,
   segments: z.string(),
+  decimals: z.string(),
+  sign: z.boolean(),
+  grouping: z.boolean(),
+  unit: z.string(),
   enabledWhen: enabledWhenSchema,
 });
 
@@ -128,6 +132,8 @@ export type ElementField =
   | "max"
   | "step"
   | "segments"
+  | "decimals"
+  | "unit"
   | "style"
   | "source"
   | "visibleWhen"
@@ -312,6 +318,10 @@ export function createElement<Type extends ElementType>(
       display: DEFAULT_DISPLAYS.number,
       orientation: "horizontal",
       segments: String(NO_SEGMENTS),
+      decimals: "",
+      sign: false,
+      grouping: false,
+      unit: "",
       enabledWhen: "",
     }),
     checkbox: () => ({ ...base, type: "checkbox", name, display: DEFAULT_DISPLAYS.checkbox, enabledWhen: "" }),

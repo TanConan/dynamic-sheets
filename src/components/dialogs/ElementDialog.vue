@@ -9,6 +9,7 @@ import EnabledWhenField from "@/components/dialogs/element/EnabledWhenField.vue"
 import ImageSettings from "@/components/dialogs/element/ImageSettings.vue";
 import LayoutSettings from "@/components/dialogs/element/LayoutSettings.vue";
 import NameField from "@/components/dialogs/element/NameField.vue";
+import NumberFormatSettings from "@/components/dialogs/element/NumberFormatSettings.vue";
 import NumberRangeSettings from "@/components/dialogs/element/NumberRangeSettings.vue";
 import OrientedDisplaySettings from "@/components/dialogs/element/OrientedDisplaySettings.vue";
 import OptionsEditor from "@/components/dialogs/element/OptionsEditor.vue";
@@ -19,6 +20,7 @@ import AppButton from "@/components/ui/AppButton.vue";
 import AppDialog from "@/components/ui/AppDialog.vue";
 import FieldGroup from "@/components/ui/FieldGroup.vue";
 import type { ChoiceOption } from "@/components/ui/types";
+import { focusTextControl, TEXT_CONTROLS } from "@/components/ui/text-control";
 import { useDialogOpen } from "@/composables/use-dialog-open";
 import { elementDialogTabOf, elementDialogTabs, isFillableElement, isNamedElement, type ElementDialogTab, type SheetElement } from "@/model/elements";
 import { useDesignStore } from "@/stores/design-store";
@@ -111,13 +113,9 @@ async function showField({ field, caret }: FieldFocus) {
   }
   tab.value = elementDialogTabOf(field, element.value.type);
   await nextTick();
-  const control = body.value?.querySelector(`[data-field="${CSS.escape(field)}"]`)?.querySelector<HTMLElement>("input, textarea, [role='combobox']");
-  if (control === null || control === undefined) {
-    return;
-  }
-  control.focus();
-  if (caret !== undefined && (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement)) {
-    control.setSelectionRange(caret, caret);
+  const control = body.value?.querySelector(`[data-field="${CSS.escape(field)}"]`)?.querySelector<HTMLElement>(TEXT_CONTROLS);
+  if (control !== null && control !== undefined) {
+    focusTextControl(control, caret === undefined ? undefined : { start: caret, end: caret });
   }
 }
 
@@ -151,6 +149,7 @@ function remove() {
         <NameField :element="element" data-field="name" />
         <OrientedDisplaySettings v-if="element.type === 'number' || element.type === 'choice'" :element="element" />
         <NumberRangeSettings v-if="element.type === 'number'" :element="element" />
+        <NumberFormatSettings v-if="element.type === 'number'" :element="element" />
         <DisplayField v-if="element.type === 'checkbox'" :element="element" icon-only />
         <EnabledWhenField v-if="isFillableElement(element)" :element="element" />
       </FieldGroup>

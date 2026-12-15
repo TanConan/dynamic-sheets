@@ -84,7 +84,7 @@ export function createDemoSheet(): Sheet {
     h: 9,
     content: [
       "Subtotal: ${quantity * unit_price} EUR",
-      "Discount: ${member ? signed(-quantity * unit_price * 0.1) : 0} EUR",
+      "Discount: ${member ? -quantity * unit_price * 0.1 : 0; sign, decimals: 2} EUR",
       'Shipping: ${free_shipping ? 0 : shipping == "express" ? 15 : 5} EUR',
       'Gift wrap: ${gift ? ribbon + " ribbon, " + gift_wrap + " EUR" : "none"}',
       "Greeting card: ${card_fee[card]} EUR",

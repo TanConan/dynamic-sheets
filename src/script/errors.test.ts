@@ -42,6 +42,7 @@ const errorCodes = {
   stepNotPositive: true,
   segmentsNegative: true,
   sizeNotPositive: true,
+  invalidDecimals: true,
   invalidFit: true,
   invalidVerticalAlign: true,
   optionNotForType: true,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { highlightFunctionBody, parseFunctionBody } from "@/script/function-body";
+import { expressionMarks, functionBodyMarks } from "@/script/code-marks";
+import { parseFunctionBody } from "@/script/function-body";
 import { checkFunctions, type FunctionContext, type FunctionParameter, type ParsedFunction } from "@/script/function-check";
 import { functionBodyOccurrences, renameInFunctionBody } from "@/script/function-references";
 import { runFunction, type FunctionWorld } from "@/script/function-runner";
@@ -85,17 +86,26 @@ describe("parsing function bodies", () => {
   });
 
   it("highlights keywords, sheet variables, strings, numbers, comments and errors", () => {
-    const segments = highlightFunctionBody('let a = @hp + 2 // x\n@name = "Bob"', [scriptError("unknownLocal", { name: "a" }, { start: 4, end: 5 })]);
-    expect(segments.filter((segment) => segment.marks.length > 0).map((segment) => [segment.text, segment.marks])).toEqual([
-      ["let", ["keyword"]],
-      ["a", ["error"]],
-      ["@hp", ["sheet"]],
-      ["2", ["number"]],
-      ["// x", ["comment"]],
-      ["@name", ["sheet"]],
-      ['"Bob"', ["string"]],
+    const source = 'let a = @hp + 2 // x\n@name = "Bob"';
+    const marks = functionBodyMarks(source, [scriptError("unknownLocal", { name: "a" }, { start: 4, end: 5 })]);
+    expect(marks.map(({ span, mark }) => [source.slice(span.start, span.end), mark])).toEqual([
+      ["let", "keyword"],
+      ["@hp", "sheet"],
+      ["2", "number"],
+      ["// x", "comment"],
+      ["@name", "sheet"],
+      ['"Bob"', "string"],
+      ["a", "error"],
     ]);
-    expect(segments.map((segment) => segment.text).join("")).toBe('let a = @hp + 2 // x\n@name = "Bob"');
+  });
+
+  it("highlights expression fields, also wrapped in a template tag", () => {
+    const marks = (source: string) => expressionMarks(source).map(({ span, mark }) => [source.slice(span.start, span.end), mark]);
+    expect(marks('hp > 3 && name == "Bob"')).toEqual([
+      ["3", "number"],
+      ['"Bob"', "string"],
+    ]);
+    expect(marks("${ready || true}")).toEqual([["true", "keyword"]]);
   });
 });
 

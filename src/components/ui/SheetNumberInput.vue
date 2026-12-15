@@ -8,7 +8,7 @@ import { useForwardedAttrs } from "@/composables/use-forwarded-attrs";
 import { useNumberChoices } from "@/composables/use-number-choices";
 import type { Orientation } from "@/model/elements";
 import type { NumberRangeValues } from "@/model/number-options";
-import { formatValue, type Display } from "@/script";
+import { formatNumber, numberParts, partsText, type Display, type NumberFormat } from "@/script";
 import IconMinus from "~icons/lucide/minus";
 import IconPlus from "~icons/lucide/plus";
 
@@ -27,9 +27,23 @@ const props = withDefaults(
     barWidth?: number;
     readonly?: boolean;
     disabled?: boolean;
+    format?: NumberFormat;
   }>(),
-  { display: "dropdown", segments: 0, orientation: "horizontal", label: undefined, barWidth: undefined, readonly: false, disabled: false },
+  {
+    display: "dropdown",
+    segments: 0,
+    orientation: "horizontal",
+    label: undefined,
+    barWidth: undefined,
+    readonly: false,
+    disabled: false,
+    format: undefined,
+  },
 );
+
+defineSlots<{
+  value?(props: { value: number }): unknown;
+}>();
 
 const emit = defineEmits<{
   preview: [value: number];
@@ -45,7 +59,12 @@ const { options, set, commitInput, step } = useNumberChoices(
   (next) => emit("change", next),
 );
 
-const listOptions = computed(() => options.value?.map((option) => ({ value: String(option), label: formatValue(option) })));
+const listOptions = computed(() => options.value?.map((option) => ({ value: String(option), label: plainText(option) })));
+const formatted = computed(() => props.format !== undefined);
+
+function plainText(value: number) {
+  return props.format === undefined ? formatNumber(value) : partsText(numberParts(value, props.format), (reference) => reference.key);
+}
 const vertical = computed(() => props.display === "progress" && props.orientation === "vertical");
 const decreaseLabel = computed(() => (props.label === undefined ? t("sheet.decrease") : t("sheet.decreaseNamed", { name: props.label })));
 const increaseLabel = computed(() => (props.label === undefined ? t("sheet.increase") : t("sheet.increaseNamed", { name: props.label })));
@@ -98,21 +117,29 @@ const style = computed(() => [rootStyle.value, props.barWidth === undefined ? {}
       :disabled="disabled"
       :aria-label="label"
       @update:model-value="set(Number($event))"
-    />
-    <input
-      v-else
-      v-bind="controlAttrs"
-      class="sheet-number-input__input"
-      type="number"
-      inputmode="decimal"
-      :value="value"
-      :min="range.min"
-      :max="range.max"
-      :step="range.step"
-      :disabled="disabled"
-      :aria-label="label"
-      @change="commitInput"
-    />
+    >
+      <template #label="{ option }">
+        <slot name="value" :value="Number(option.value)">{{ option.label }}</slot>
+      </template>
+    </ListboxSelect>
+    <span v-else class="sheet-number-input__field" :class="{ 'sheet-number-input__field--formatted': formatted }">
+      <input
+        v-bind="controlAttrs"
+        class="sheet-number-input__input"
+        type="number"
+        inputmode="decimal"
+        :value="value"
+        :min="range.min"
+        :max="range.max"
+        :step="range.step"
+        :disabled="disabled"
+        :aria-label="label"
+        @change="commitInput"
+      />
+      <span v-if="formatted" class="sheet-number-input__formatted" aria-hidden="true">
+        <slot name="value" :value="value">{{ plainText(value) }}</slot>
+      </span>
+    </span>
     <button
       v-if="buttons"
       type="button"
@@ -180,7 +207,7 @@ const style = computed(() => [rootStyle.value, props.barWidth === undefined ? {}
 // text: it is `barWidth` em wide, as high as capital letters and sits on the baseline. Its −/+ buttons get their
 // baseline and their height of one line from an invisible character, like the value of a number gives them.
 .sheet-number-input--inline {
-  :is(.sheet-number-input__select, .sheet-number-input__input) {
+  :is(.sheet-number-input__select, .sheet-number-input__field) {
     align-self: baseline;
   }
 
@@ -203,6 +230,31 @@ const style = computed(() => [rootStyle.value, props.barWidth === undefined ? {}
   flex: 1;
   min-width: 0;
   min-height: 0;
+}
+
+// A formatted number (`format`) is shown on top of the input while it is not focused; the focused input shows the plain
+// number to type into. Both share one grid cell, so the cell is as wide as the wider of them.
+.sheet-number-input__field {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr);
+  flex: 1;
+  min-width: 1.5em;
+}
+
+.sheet-number-input__formatted {
+  @include flex(row, var(--text-align, center), center);
+  grid-area: 1 / 1;
+  padding-inline: 0.3em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.sheet-number-input__field--formatted .sheet-number-input__input:not(:focus) {
+  color: transparent;
+}
+
+.sheet-number-input__input:focus + .sheet-number-input__formatted {
+  visibility: hidden;
 }
 
 .sheet-number-input__select,
@@ -234,10 +286,18 @@ const style = computed(() => [rootStyle.value, props.barWidth === undefined ? {}
   --listbox-select-focus-ring: none;
 }
 
+// The input has no width of its own (`contain`), so the cell takes the width of the formatted number; inline it is at
+// least 3em wide.
 .sheet-number-input__input {
   @include sheet-marker;
-  width: 3em;
+  grid-area: 1 / 1;
+  width: 100%;
+  contain: inline-size;
   appearance: textfield;
+
+  .sheet-number-input--inline & {
+    min-width: 3em;
+  }
 
   &::-webkit-inner-spin-button {
     appearance: none;

@@ -94,10 +94,16 @@ describe("inline controls", () => {
     expect(syntaxError('@{hp = 7; display: "dropdown", segments: 2}')).toBe("unknownOption");
     expect(syntaxError("@{gift = true; width: 4}")).toBe("unknownOption");
     const [part] = parseTemplate("@{hp = 7; segments: 2}", { allowDeclarations: true }).parts;
-    expect(part).toMatchObject({ kind: "invalid", error: { code: "unknownOption", params: { options: "display, min, max, step, buttons, style, enabled" } } });
+    expect(part).toMatchObject({
+      kind: "invalid",
+      error: { code: "unknownOption", params: { options: "display, min, max, step, buttons, decimals, sign, grouping, unit, style, enabled" } },
+    });
     const [progress] = parseTemplate('@{hp = 7; display: "progress", size: 2}', { allowDeclarations: true }).parts;
     expect(progress).toMatchObject({
-      error: { code: "unknownOption", params: { options: "display, min, max, step, buttons, width, segments, style, enabled" } },
+      error: {
+        code: "unknownOption",
+        params: { options: "display, min, max, step, buttons, width, segments, decimals, sign, grouping, unit, style, enabled" },
+      },
     });
   });
 

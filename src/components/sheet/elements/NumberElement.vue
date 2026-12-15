@@ -6,7 +6,8 @@ import SheetNumberInput from "@/components/ui/SheetNumberInput.vue";
 import { useElementLabels } from "@/composables/use-element-labels";
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
 import type { ElementOfType } from "@/model/elements";
-import { formatValue } from "@/script";
+import RenderedValue from "@/components/sheet/RenderedValue.vue";
+import { numberParts } from "@/script";
 import { useEditorStore } from "@/stores/editor-store";
 import { useScriptStore } from "@/stores/script-store";
 
@@ -20,6 +21,7 @@ const errorMessage = useScriptErrorMessage();
 const { fallbackName } = useElementLabels(() => props.element);
 
 const settings = computed(() => script.numberSettingsOf(props.element.id));
+const format = computed(() => script.numberFormatOf(props.element.id));
 const value = computed(() => {
   const current = script.valueOf(props.element.id);
   return typeof current === "number" ? current : 0;
@@ -40,12 +42,17 @@ const value = computed(() => {
       :orientation="element.orientation"
       :label="fallbackName"
       :disabled="script.isDisabled(element.id)"
+      :format="format"
       @preview="editor.previewValue(element.id, $event)"
       @change="editor.setValue(element.id, $event)"
       @cancel="editor.discardPreview"
-    />
+    >
+      <template #value="{ value: shown }">
+        <RenderedValue :parts="numberParts(shown, format)" />
+      </template>
+    </SheetNumberInput>
     <span v-else class="number-element__control number-element__control--plain" :title="settings ? errorMessage(settings.error) : undefined">
-      <output class="number-element__value">{{ formatValue(value) }}</output>
+      <output class="number-element__value"><RenderedValue :parts="numberParts(value, format)" /></output>
     </span>
   </div>
 </template>

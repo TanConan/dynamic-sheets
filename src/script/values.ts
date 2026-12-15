@@ -1,6 +1,7 @@
 import type { InlineControl } from "@/script/controls";
 import type { ImageSize } from "@/script/image-size";
 import { isValidIdentifier } from "@/script/identifiers";
+import { formatNumber, numberParts } from "@/script/number-format";
 import type { ValueStyle } from "@/script/style";
 
 export const REFERENCE_TABS = ["color", "icon", "image"] as const;
@@ -151,7 +152,7 @@ export function referenceLiteral({ tab, key }: ReferenceValue) {
 
 export function formatValue(value: Value): string {
   if (isMapValue(value)) {
-    return mapLiteral(value, (entry) => (isStringValue(entry) ? sourceLiteral(entry) : formatValue(entry)));
+    return mapLiteral(value, entryLiteral);
   }
   if (isReferenceValue(value)) {
     return referenceLiteral(value);
@@ -171,7 +172,7 @@ function presentedText({ content, control }: PresentedPart, referenceText?: (ref
     case "checkbox":
       return String(control.checked);
     case "number":
-      return formatNumber(control.value);
+      return partsText(numberParts(control.value, control.format), referenceText);
     default:
       return partsText(content, referenceText);
   }
@@ -243,7 +244,13 @@ function stringLiteral(value: string) {
   return `"${value.replace(/[\\"\n\t]/g, (char) => ESCAPED_CHARACTERS[char] ?? char)}"`;
 }
 
-function formatNumber(value: number) {
-  const rounded = Number(value.toFixed(2));
-  return Object.is(rounded, -0) ? "0" : String(rounded);
+function entryLiteral(value: Value): string {
+  if (isStringValue(value)) {
+    return sourceLiteral(value);
+  }
+  if (typeof value === "number") {
+    const rounded = Number(value.toFixed(2));
+    return Object.is(rounded, -0) ? "0" : String(rounded);
+  }
+  return formatValue(value);
 }

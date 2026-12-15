@@ -62,6 +62,7 @@ export interface ScriptErrorParams {
   stepNotPositive: NoParams;
   segmentsNegative: NoParams;
   sizeNotPositive: { name: string };
+  invalidDecimals: { max: number };
   invalidFit: { fits: string };
   invalidVerticalAlign: { alignments: string };
   optionNotForType: { name: string; type: ValueType };

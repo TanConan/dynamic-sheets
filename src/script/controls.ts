@@ -24,8 +24,9 @@ import {
   type ImageSize,
 } from "@/script/image-size";
 import { typeBoundOption, writtenOptionsError, type InlineControlKind, type OptionCheckSpans, type OptionSubject } from "@/script/options";
+import { isValidDecimals, MAX_DECIMALS, NUMBER_FORMAT_OPTIONS, type NumberFormat } from "@/script/number-format";
 import type { ValueStyle } from "@/script/style";
-import { isImageReference, isMapValue, sourceLiteral, typeOf, type Value } from "@/script/values";
+import { isImageReference, isMapValue, sourceLiteral, stringParts, typeOf, type StringPart, type Value } from "@/script/values";
 
 export type { InlineControlKind } from "@/script/options";
 
@@ -49,6 +50,7 @@ export type InlineControl = { name?: string; disabled?: true } & (
       display: Display<"number">;
       segments: number;
       width: number;
+      format?: NumberFormat;
     }
   | { kind: "choice"; value: string; valueSpan: Span; choices: Choice[]; display: Display<"choice"> }
 );
@@ -59,6 +61,7 @@ export interface ValuePresentation {
   tag?: true;
   tooltip?: Value;
   imageSize?: ImageSize;
+  numberFormat?: NumberFormat;
   errors: ScriptError[];
 }
 
@@ -243,15 +246,77 @@ function readOnlyControl({ name, value, options }: Presented, scope: Scope): Val
     return checkboxControl(name, value, undefined, isDisplayOf("checkbox", display) ? display : DEFAULT_DISPLAYS.checkbox);
   }
   if (display === undefined) {
-    return { errors: [] };
+    return typeof value === "number" ? numberFormatPresentation(options, scope) : { errors: [] };
   }
   if (display === TAG_DISPLAY && !isMapValue(value)) {
-    return tagPresentation(options, scope);
+    const tag = tagPresentation(options, scope);
+    const format = typeof value === "number" ? numberFormatPresentation(options, scope) : formatOptionNotForType(options, value);
+    return { ...tag, ...format, errors: [...tag.errors, ...format.errors] };
   }
   if (typeof value === "number" && (VALUE_DISPLAYS.number as readonly string[]).includes(display)) {
     return numberControl(name, value, undefined, options, scope);
   }
   return { errors: [displayNotForType(display, value, displaySpan)] };
+}
+
+function numberFormatPresentation(options: OptionSet, scope: Scope): ValuePresentation {
+  const { format, errors } = numberFormatOf(options, scope);
+  return format === undefined ? { errors } : { numberFormat: format, errors };
+}
+
+function formatOptionNotForType(options: OptionSet, value: Value): ValuePresentation {
+  const name = NUMBER_FORMAT_OPTIONS.find((candidate) => options.options.has(candidate));
+  return name === undefined ? { errors: [] } : { errors: [scriptError("optionNotForType", { name, type: typeOf(value) }, optionSpanOf(options, name))] };
+}
+
+function numberFormatOf(options: OptionSet, scope: Scope): { format?: NumberFormat; errors: ScriptError[] } {
+  if (!NUMBER_FORMAT_OPTIONS.some((name) => options.options.has(name))) {
+    return { errors: [] };
+  }
+  const decimals = decimalsOption(options, scope);
+  const sign = typedOption(options, "sign", "boolean", false, scope);
+  const grouping = typedOption(options, "grouping", "boolean", false, scope);
+  const unit = unitOption(options, scope);
+  if (!decimals.ok || !sign.ok || !grouping.ok || !unit.ok) {
+    return { errors: [decimals, sign, grouping, unit].flatMap((result) => (result.ok ? [] : [result.error])) };
+  }
+  const format: NumberFormat = {
+    ...(decimals.value === undefined ? {} : { decimals: decimals.value }),
+    ...(sign.value ? { sign: true as const } : {}),
+    ...(grouping.value ? { grouping: true as const } : {}),
+    ...(unit.value === undefined ? {} : { unit: unit.value }),
+  };
+  return { format, errors: [] };
+}
+
+function decimalsOption(options: OptionSet, scope: Scope): Result<number | undefined> {
+  const option = options.options.get("decimals");
+  if (option === undefined) {
+    return success(undefined);
+  }
+  const decimals = typedOption(options, "decimals", "number", 0, scope);
+  if (!decimals.ok) {
+    return decimals;
+  }
+  return isValidDecimals(decimals.value) ? decimals : failure(scriptError("invalidDecimals", { max: MAX_DECIMALS }, optionValueSpan(option)));
+}
+
+function unitOption(options: OptionSet, scope: Scope): Result<readonly StringPart[] | undefined> {
+  const option = options.options.get("unit");
+  const result = option === undefined ? undefined : evaluateOption(option, scope);
+  if (option === undefined || result === undefined) {
+    return success(undefined);
+  }
+  if (!result.ok) {
+    return result;
+  }
+  if (isMapValue(result.value)) {
+    return failure(scriptError("expectedType", { expected: "string", actual: "map" }, optionValueSpan(option)));
+  }
+  if (isImageReference(result.value)) {
+    return failure(scriptError("imageNotJoinable", {}, optionValueSpan(option)));
+  }
+  return success(stringParts(result.value));
 }
 
 function tagPresentation(options: OptionSet, scope: Scope): ValuePresentation {
@@ -294,7 +359,9 @@ function numberControl(name: string | undefined, value: number, valueSpan: Span 
   const widthOption = options.options.get("width");
   const width = positiveWidth(numberOption("width", PROGRESS_WIDTH_DEFAULT), widthOption === undefined ? undefined : optionValueSpan(widthOption));
   const buttons = typedOption(options, "buttons", "boolean", false, scope);
+  const { format, errors: formatErrors } = numberFormatOf(options, scope);
   const errors = [
+    ...formatErrors,
     ...fieldErrors.min,
     ...fieldErrors.max,
     ...fieldErrors.step,
@@ -318,6 +385,7 @@ function numberControl(name: string | undefined, value: number, valueSpan: Span 
       display,
       segments,
       width: width.value,
+      ...(format === undefined ? {} : { format }),
     },
     errors: [],
   };

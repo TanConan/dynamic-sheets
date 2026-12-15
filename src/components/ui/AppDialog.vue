@@ -6,6 +6,7 @@ import AppTabs from "@/components/ui/AppTabs.vue";
 import IconButton from "@/components/ui/IconButton.vue";
 import SearchField from "@/components/ui/SearchField.vue";
 import type { ChoiceOption } from "@/components/ui/types";
+import { focusTextControl } from "@/components/ui/text-control";
 import { useDialogLightDismiss } from "@/composables/use-dialog-light-dismiss";
 import { useDialogResize } from "@/composables/use-dialog-resize";
 import { focusOpensKeyboard } from "@/composables/use-tap";
@@ -56,13 +57,11 @@ async function focusInitialControl(element: HTMLDialogElement) {
   }
   await nextTick();
   const control = element.querySelector<HTMLElement>("[data-autofocus]");
-  control?.focus();
-  const caret = Number.parseInt(control?.dataset.caret ?? "", 10);
-  if ((control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) && Number.isInteger(caret)) {
-    control.setSelectionRange(caret, caret);
-  } else if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) {
-    control.select();
+  if (control === null) {
+    return;
   }
+  const caret = Number.parseInt(control.dataset.caret ?? "", 10);
+  focusTextControl(control, Number.isInteger(caret) ? { start: caret, end: caret } : "all");
 }
 
 function syncOpenState(isOpen: boolean) {

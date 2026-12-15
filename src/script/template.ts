@@ -18,6 +18,7 @@ import {
 import { failure, scriptError, success, type Result, type ScriptError } from "@/script/errors";
 import { evaluateExpression, type Scope } from "@/script/evaluator";
 import type { ImageSize } from "@/script/image-size";
+import { numberParts, type NumberFormat } from "@/script/number-format";
 import { parseDeclaration, parseExpression, parseInterpolation } from "@/script/parser";
 import type { ValueStyle } from "@/script/style";
 import { formatValue, joinParts, presentedPart, stringParts, trimParts, type StringPart, type Value } from "@/script/values";
@@ -217,10 +218,23 @@ function shownControl(control: InlineControl): { content: readonly StringPart[];
     }
     case "number": {
       if (control.display !== "progress") {
-        return { content: stringParts(control.value) };
+        return { content: numberParts(control.value, control.format) };
       }
-      const { name, kind, value, range, display, segments, width } = control;
-      return { content: [], control: { ...(name === undefined ? {} : { name }), kind, value, range, buttons: false, display, segments, width } };
+      const { name, kind, value, range, display, segments, width, format } = control;
+      return {
+        content: [],
+        control: {
+          ...(name === undefined ? {} : { name }),
+          kind,
+          value,
+          range,
+          buttons: false,
+          display,
+          segments,
+          width,
+          ...(format === undefined ? {} : { format }),
+        },
+      };
     }
     case "choice":
       return { content: stringParts(control.choices.find((choice) => choice.key === control.value)?.label ?? control.value) };
@@ -299,12 +313,13 @@ function renderDeclaration(template: Template, part: Extract<TemplatePart, { kin
   return withPresentation(renderResult(template, part.span, result), presentDeclaration(part.declaration, result, scope));
 }
 
-function withPresentation(rendered: RenderedPart, { control, style, tag, tooltip, imageSize, errors }: ValuePresentation): RenderedPart {
+function withPresentation(rendered: RenderedPart, { control, style, tag, tooltip, imageSize, numberFormat, errors }: ValuePresentation): RenderedPart {
   if (rendered.kind !== "value") {
     return rendered;
   }
   return {
     ...rendered,
+    ...(numberFormat === undefined || typeof rendered.value !== "number" ? {} : formattedValue(rendered.value, numberFormat)),
     ...(control === undefined ? {} : { control }),
     ...(style === undefined ? {} : { style }),
     ...(tag === undefined ? {} : { tag }),
@@ -312,6 +327,11 @@ function withPresentation(rendered: RenderedPart, { control, style, tag, tooltip
     ...(imageSize === undefined ? {} : { imageSize }),
     ...(errors.length === 0 ? {} : { errors }),
   };
+}
+
+function formattedValue(value: number, format: NumberFormat): { value: Value; text: string } {
+  const formatted = joinParts(numberParts(value, format));
+  return { value: formatted, text: formatValue(formatted) };
 }
 
 function lookupDeclaration(declaration: Declaration, scope: Scope): Result<Value> {

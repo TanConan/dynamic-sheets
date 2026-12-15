@@ -50,7 +50,7 @@ function focusTarget(event: MouseEvent) {
 
 <template>
   <label :id="labelId(element.id)" class="label-element" :for="labelFor" data-scroll-container @click="focusTarget">
-    <RenderedText :parts="script.contentOf(element.id)" :source="element.content" :raw="editor.mode === 'design'" />
+    <RenderedText :parts="script.contentOf(element.id)" :source="element.content" :design="editor.mode === 'design'" />
   </label>
 </template>
 

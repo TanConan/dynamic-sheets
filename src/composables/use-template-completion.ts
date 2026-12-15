@@ -175,12 +175,10 @@ export function useTemplateCompletion(target: () => TemplateTarget | undefined, 
     return current === undefined || caret === undefined ? null : current.text().charAt(caret - 1);
   }
 
-  function handleInput(event: Event) {
+  function handleEdit({ typed, deleting }: { typed: string | null; deleting: boolean }) {
     if (applying) {
       return;
     }
-    const typed = event instanceof InputEvent && event.data !== null ? event.data.slice(-1) : null;
-    const deleting = event instanceof InputEvent && event.inputType.startsWith("delete");
     if (deleting) {
       if (completion.value === undefined) {
         return;
@@ -193,39 +191,39 @@ export function useTemplateCompletion(target: () => TemplateTarget | undefined, 
     }
   }
 
-  function handleKeydown(event: KeyboardEvent) {
+  function handleKeydown(event: KeyboardEvent): boolean {
     if (event.ctrlKey && event.code === "Space") {
       event.preventDefault();
       update(true);
-      return;
+      return true;
     }
     const count = completion.value?.items.length ?? 0;
     if (count === 0) {
-      return;
+      return false;
     }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       activeIndex.value = (activeIndex.value + (event.key === "ArrowDown" ? 1 : -1) + count) % count;
-    } else if (event.key === "Enter" || (event.key === "Tab" && !event.shiftKey)) {
+      return true;
+    }
+    if (event.key === "Enter" || (event.key === "Tab" && !event.shiftKey)) {
       event.preventDefault();
       accept();
-    } else if (event.key === "Escape") {
+      return true;
+    }
+    if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
       close();
-    } else if (CLOSING_KEYS.has(event.key)) {
+      return true;
+    }
+    if (CLOSING_KEYS.has(event.key)) {
       close();
     }
+    return false;
   }
 
   const element = () => target()?.element;
-  useEventListener(element, "input", handleInput);
-  useEventListener(element, "keydown", handleKeydown);
-  useEventListener(document, "focusout", (event: FocusEvent) => {
-    if (event.target === element()) {
-      close();
-    }
-  });
   useEventListener(
     document,
     "pointerdown",
@@ -261,5 +259,5 @@ export function useTemplateCompletion(target: () => TemplateTarget | undefined, 
     }
   });
 
-  return { listId, items, activeIndex, anchor, accept, close };
+  return { listId, items, activeIndex, anchor, accept, close, handleEdit, handleKeydown };
 }

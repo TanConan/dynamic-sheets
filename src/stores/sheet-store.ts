@@ -833,6 +833,8 @@ function renameInLayout(element: SheetElement, rename: Rename) {
       element.max = renameInExpressionField(element.max, rename);
       element.step = renameInExpressionField(element.step, rename);
       element.segments = renameInExpressionField(element.segments, rename);
+      element.decimals = renameInExpressionField(element.decimals, rename);
+      element.unit = renameInTemplate(element.unit, { allowDeclarations: false }, rename);
       break;
     case "choice":
       for (const option of element.options) {

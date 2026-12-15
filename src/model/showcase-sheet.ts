@@ -111,7 +111,7 @@ function addTextPage(sheet: Sheet) {
   const page = addPage(sheet, "Text & labels");
   page.heading("Showcase");
   page.note(
-    "Every feature of Dynamic Sheets, arranged by element. Each example has a small caption above it. Switch to design mode to see the raw text, and open an element to see its configuration.",
+    "Every feature of Dynamic Sheets, arranged by element. Each example has a small caption above it. Design mode renders like fill mode and tints every calculated part; open an element to see its configuration.",
   );
 
   page.subheading("Text element");
@@ -132,7 +132,7 @@ function addTextPage(sheet: Sheet) {
     show(`Expressions in ${code("${…}")} react to the inputs`, "text", {
       w: 18,
       h: 2,
-      content: "Strength ${strength}, modifier ${signed(floor((strength - 10) / 2))}",
+      content: "Strength ${strength}, modifier ${floor((strength - 10) / 2); sign}",
       style: style(10),
     }),
     show("A boolean result: a disabled checkbox", "text", { w: 8, h: 2, content: "Strong: ${strength >= 14}", style: style(10) }),
@@ -211,6 +211,64 @@ function addNumberPage(sheet: Sheet) {
   page.row(
     inline("Error: unknown option", "Bolts: @{num_bolts = 1; size: 3}"),
     inline("Error: options need a fixed value", "Coins: @{num_coins = num_gold; min: 0}"),
+  );
+}
+
+function addNumberFormatPage(sheet: Sheet) {
+  const page = addPage(sheet, "Number formatting");
+  page.heading("Number formatting");
+  page.note(
+    "Numbers render with at most 2 decimals. decimals, sign, grouping and unit change that for rendered values, inline number controls and number elements; the separators follow the app language.",
+  );
+
+  page.subheading("Rendered values");
+  page.row(
+    expression("Default: at most 2 decimals", "${3.14159} and ${2.5}"),
+    expression("decimals: fixed digits", "${3.5; decimals: 2}, ${12.4; decimals: 0}"),
+    expression("sign: always a sign", "${3; sign}, ${0; sign}, ${-2; sign}"),
+  );
+  page.row(
+    expression("grouping: thousands separators", "${12500; grouping}"),
+    expression("unit: text after the number", '${3.5; unit: "kg"}, ${12; unit: "%"}'),
+    expression("unit: an icon", "${250; unit: #icon.coins}"),
+  );
+  page.row(
+    expression("unit: rich text", '${3; unit: #icon.potion + " left"}'),
+    expression("All together", "${1234.5; decimals: 2, sign, grouping, unit: #icon.gem}", 15),
+    expression("A formatted tag", '${2; display: "tag", sign}', 7),
+  );
+
+  page.subheading("Number element");
+  page.row(
+    show("decimals: 2, step 0.25", "number", { w: 4, h: 2, name: "fmt_weight", max: "10", step: "0.25", decimals: "2" }, { width: 8, value: 2.5 }),
+    show("sign, min: -5", "number", { w: 4, h: 2, name: "fmt_bonus", min: "-5", max: "5", sign: true, stepButtons: true }, { width: 8, value: 2 }),
+    show(
+      `unit: ${code("${#icon.coins}")}, grouping`,
+      "number",
+      { w: 6, h: 2, name: "fmt_gold", max: "50000", grouping: true, unit: "${#icon.coins}" },
+      {
+        width: 8,
+        value: 12500,
+      },
+    ),
+    show("unit: kg", "number", { w: 4, h: 2, name: "fmt_load", max: "40", unit: "kg" }, { width: 8, value: 12 }),
+  );
+
+  page.subheading("Inline in a textarea");
+  page.row(
+    inline("Formatting a dropdown", "Bonus: @{fmt_inline_bonus = 2; min: -5, max: 5, sign, buttons}"),
+    inline("A number field shows the plain number while focused", "Gold: @{fmt_inline_gold = 12500; max: 50000, grouping, unit: #icon.coins}"),
+  );
+
+  page.subheading("Errors");
+  page.row(
+    expression("Error: decimals above 10", "${3.5; decimals: 11}"),
+    expression("Error: an image as unit", "${3; unit: #image.portrait}"),
+    expression("Error: sign on a string", '${"text"; display: "tag", sign}'),
+  );
+  page.row(
+    show("Error: decimals is no number", "number", { w: 4, h: 2, name: "fmt_bad_decimals", decimals: '"two"' }, { width: 8, value: 3 }),
+    inline("Error: decimals in a control", "Bolts: @{fmt_bolts = 3; decimals: -1}"),
   );
 }
 
@@ -420,12 +478,17 @@ function addTextareaPage(sheet: Sheet) {
   const page = addPage(sheet, "Textarea & script");
   page.heading("Textarea & script");
   page.note(
-    "A textarea is edited in fill mode by tapping it. Its text may declare variables and inline controls (see the other pages). With a name, its rendered text is a variable itself.",
+    "A textarea is edited in fill mode by tapping it, with the cursor at the tapped place. While editing, expressions stay rendered; only the one the cursor touches shows its source (errors always do). Its text may declare variables and inline controls (see the other pages). With a name, its rendered text is a variable itself.",
   );
 
   page.subheading("Element");
   page.row(
-    show("Without a name: just notes", "textarea", { w: 18, h: 4, style: style(10) }, { value: "Tap to edit this text.\nIt keeps its line breaks." }),
+    show(
+      "Without a name: just notes",
+      "textarea",
+      { w: 18, h: 4, style: style(10) },
+      { value: 'Tap to edit this text.\nIt keeps its line breaks.\nEmpty: ${""} (a placeholder while editing)' },
+    ),
     show("With the name scr_motto", "textarea", { w: 18, h: 4, name: "scr_motto", style: style(10) }, { value: 'Fortune favors @{scr_hero = "Ayla"}.' }),
   );
   page.row(show("The rendered text of scr_motto", "text", { w: 38, h: 2, content: "Motto: ${scr_motto}", style: style(10) }));
@@ -447,7 +510,7 @@ function addTextareaPage(sheet: Sheet) {
   );
   page.row(
     expression("abs, min and max", "${abs(-4)}, ${min(3, 1)}, ${max(3, 1)}"),
-    expression("signed for modifiers", "${signed(3)}, ${signed(0)}, ${signed(-1)}"),
+    expression("sign for modifiers", "${3; sign}, ${0; sign}, ${-1; sign}"),
     expression("Map access", "${prices.sword} and ${prices.shield.large}"),
   );
   page.row(
@@ -1245,6 +1308,7 @@ export function createShowcaseSheet(): Sheet {
 
   addTextPage(sheet);
   addNumberPage(sheet);
+  addNumberFormatPage(sheet);
   addProgressPage(sheet);
   addCheckboxPage(sheet);
   addChoicePage(sheet);

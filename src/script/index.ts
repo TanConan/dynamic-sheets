@@ -91,7 +91,8 @@ export {
   type ValueType,
 } from "@/script/values";
 export { evaluateVariables, type Evaluation, type ResourceScope, type Variable, type VariableDefinition, type VariableSource } from "@/script/variables";
-export { bodyLines, highlightFunctionBody, lineNumberAt, parseFunctionBody, type BodyMark, type BodySegment, type ParsedBody } from "@/script/function-body";
+export { bodyLines, lineNumberAt, parseFunctionBody, type ParsedBody } from "@/script/function-body";
+export { expressionMarks, functionBodyMarks, type CodeMark, type CodeMarkKind } from "@/script/code-marks";
 export {
   calledFunctions,
   checkFunctions,
@@ -111,3 +112,4 @@ export {
 } from "@/script/function-references";
 export { runFunction, type FunctionWorld, type RunArgument, type RunFailure, type RunResult } from "@/script/function-runner";
 export { functionNameProblem } from "@/script/identifiers";
+export { formatNumber, MAX_DECIMALS, NUMBER_FORMAT_OPTIONS, numberParts, type NumberFormat } from "@/script/number-format";

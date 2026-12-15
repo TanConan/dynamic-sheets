@@ -2,7 +2,7 @@ import { builtins, RANDOM_FUNCTION } from "@/script/builtins";
 import { commentStart } from "@/script/function-body";
 import { controlKindOf, declarationChoiceKeys } from "@/script/controls";
 import { IMAGE_KEYWORD_OPTIONS, isImageKeywordOption } from "@/script/image-size";
-import { optionNames, SUBJECT_DISPLAYS, type OptionSubject } from "@/script/options";
+import { isSwitchOption, optionNames, SUBJECT_DISPLAYS, type OptionSubject } from "@/script/options";
 import { isValidIdentifier } from "@/script/identifiers";
 import { FONT_STYLES, FONT_WEIGHTS, isStylePropertyName, STYLE_PROPERTIES, stylePropertyNames, TEXT_ALIGNS, type StylePlace } from "@/script/style";
 import { parseTemplate, tagAt } from "@/script/template";
@@ -163,7 +163,6 @@ const ENTRY_TRIGGERS = new Set([";", ",", " ", "{"]);
 const DISPLAY_TRIGGERS = new Set([" ", ":"]);
 
 const ENTRY_INSERTS: Record<string, { insert: string; caret?: number; reopen?: boolean }> = {
-  buttons: { insert: "buttons" },
   display: { insert: "display: ", reopen: true },
   options: { insert: "options: {}", caret: "options: {".length },
   style: { insert: "style: {}", caret: "style: {".length, reopen: true },
@@ -395,7 +394,7 @@ function completeEntries(request: CompletionRequest, context: Context, list: Ent
     .names(previous)
     .filter((name) => !used.has(name))
     .map((name): CompletionItem => {
-      const { insert, caret: insertCaret, reopen } = ENTRY_INSERTS[name] ?? { insert: `${name}: ` };
+      const { insert, caret: insertCaret, reopen } = ENTRY_INSERTS[name] ?? { insert: isSwitchOption(name) ? name : `${name}: ` };
       return { kind: list.kind, label: name, insert, caret: insertCaret ?? insert.length, ...(reopen ? { reopen } : {}) };
     })
     .concat(list.entryItems?.filter((item) => !used.has(item.label)) ?? []);

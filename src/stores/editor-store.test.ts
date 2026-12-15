@@ -64,25 +64,32 @@ describe("editor store", () => {
     expect(editor.zoom).toBe(0.25);
   });
 
-  it("edits textareas through a draft that is applied when editing ends", () => {
+  it("previews the edited text on the sheet and commits it as one step when editing ends", () => {
     const sheet = useSheetStore();
     const editor = useEditorStore();
+    const history = useHistoryStore();
     const notes = sheet.addElement(sheet.pages[0]?.id ?? "", "textarea", { x: 0, y: 0 });
     if (notes === undefined) {
       throw new Error("Element was not added");
     }
     sheet.setValue(notes.id, "Items: @{items = 1}");
+    history.commit();
+    const committed = history.committed;
 
     editor.startEditing(notes);
     expect(editor.isEditing(notes.id)).toBe(true);
-    expect(editor.draftOf(notes.id)).toBe("Items: @{items = 1}");
 
+    editor.updateDraft("Items: @{items = 2");
     editor.updateDraft("Items: @{items = 2}");
-    expect(sheet.values[notes.id]).toBe("Items: @{items = 1}");
+    expect(sheet.values[notes.id]).toBe("Items: @{items = 2}");
+    expect(history.committed).toBe(committed);
 
     editor.finishEditing();
     expect(editor.isEditing(notes.id)).toBe(false);
     expect(sheet.values[notes.id]).toBe("Items: @{items = 2}");
+    expect(history.committed).not.toBe(committed);
+    history.undo();
+    expect(sheet.values[notes.id]).toBe("Items: @{items = 1}");
   });
 
   it("applies the current draft when another textarea starts editing", () => {
