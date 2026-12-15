@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 
 import { elementIcons } from "@/components/sheet/element-icons";
 import type { CompletionListItem } from "@/components/ui/CompletionList.vue";
-import type { FloatingAnchor } from "@/components/ui/floating-position";
+import { anchorAfterRender, type FloatingAnchor } from "@/components/ui/floating-position";
 import type { TemplateTarget } from "@/composables/template-target";
 import { useCompletionResources } from "@/composables/use-completion-resources";
 import { complete, type BodyCompletionContext, type Completion, type CompletionKind, type CompletionMode, type CompletionVariable } from "@/script/completion";
@@ -140,12 +140,14 @@ export function useTemplateCompletion(target: () => TemplateTarget | undefined, 
     explicitSession = explicit;
     completion.value = next;
     activeIndex.value = 0;
-    anchorAt(current);
+    void anchorAt(current, next);
   }
 
-  function anchorAt(current: TemplateTarget) {
-    const rect = current.caretRect();
-    anchor.value = { left: rect.left, top: rect.top, bottom: rect.bottom };
+  async function anchorAt(current: TemplateTarget, shown: Completion) {
+    const placed = await anchorAfterRender(current.caretRect);
+    if (completion.value === shown) {
+      anchor.value = placed;
+    }
   }
 
   function close() {

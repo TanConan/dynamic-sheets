@@ -152,6 +152,11 @@ export interface UnknownResourceEntry {
 
 export type ElementStyle = ElementStyleDefaults & { color?: ReferenceValue };
 
+export interface ElementProblem {
+  error: ScriptError;
+  field: ElementField | undefined;
+}
+
 export interface ElementFieldErrors {
   content: ScriptError[];
   optionLabels: ScriptError[][];
@@ -476,48 +481,32 @@ export const useScriptStore = defineStore("script", () => {
     return inputs;
   });
 
-  const elementErrors = computed(() => {
-    const errors = new Map<string, Map<string, ScriptError>>();
-    const add = (elementId: string, error: ScriptError) => {
-      const elementErrorMap = errors.get(elementId) ?? new Map<string, ScriptError>();
-      elementErrorMap.set(scriptErrorKey(error), error);
-      errors.set(elementId, elementErrorMap);
-    };
-
-    for (const [elementId, parts] of renderedContent.value) {
-      partErrors(parts).forEach((error) => add(elementId, error));
-    }
-    for (const [elementId, labels] of renderedOptionLabels.value) {
-      partErrors(labels.flat()).forEach((error) => add(elementId, error));
-    }
-    for (const [elementId, fields] of numberFields.value) {
-      Object.values(numberFieldErrors(fields))
-        .flat()
-        .forEach((error) => add(elementId, error));
-    }
-    for (const [elementId, parts] of renderedConfirmations.value) {
-      partErrors(parts).forEach((error) => add(elementId, error));
-    }
-    for (const [elementId, { decimals, unit }] of numberFormats.value) {
-      [...decimals, ...unit].forEach((error) => add(elementId, error));
-    }
-    for (const [elementId, problems] of buttonProblems.value) {
-      [...problems.function, ...Object.values(problems.arguments).flat()].forEach((error) => add(elementId, error));
-    }
-    for (const [elementId, result] of [...elementStyles.value, ...imageSources.value, ...elementConditions.value, ...enabledConditions.value]) {
-      if (!result.ok) {
-        add(elementId, result.error);
-      }
-    }
+  const elementProblems = computed(() => {
+    const declarationErrors = new Map<string, ScriptError[]>();
     for (const variable of variables.value) {
       if (!variable.result.ok) {
         const { error } = variable.result;
-        variable.definitions.forEach((definition) => add(definition.origin.elementId, error));
+        variable.definitions.forEach(({ origin }) => declarationErrors.set(origin.elementId, [...(declarationErrors.get(origin.elementId) ?? []), error]));
       }
     }
-
-    return new Map([...errors].map(([elementId, elementErrorMap]) => [elementId, [...elementErrorMap.values()]]));
+    return new Map(sheetStore.elements.map((element) => [element.id, problemsIn(errorsPerField(element.id), declarationErrors.get(element.id) ?? [])]));
   });
+
+  function problemsIn(fields: readonly [ElementField, readonly ScriptError[]][], others: readonly ScriptError[]): ElementProblem[] {
+    const problems = new Map<string, ElementProblem>();
+    for (const [field, errors] of fields) {
+      errors.forEach((error) => problems.set(JSON.stringify([field, scriptErrorKey(error)]), { error, field }));
+    }
+    const reported = new Set([...problems.values()].map(({ error }) => scriptErrorKey(error)));
+    for (const error of others) {
+      const key = scriptErrorKey(error);
+      if (!reported.has(key)) {
+        reported.add(key);
+        problems.set(key, { error, field: undefined });
+      }
+    }
+    return [...problems.values()];
+  }
 
   const groupErrors = computed(
     () => new Map([...groupConditions.value].flatMap(([groupId, result]): [string, ScriptError[]][] => (result.ok ? [] : [[groupId, [result.error]]]))),
@@ -791,8 +780,12 @@ export const useScriptStore = defineStore("script", () => {
     return inputValues.value.get(elementId);
   }
 
+  function problemsOf(elementId: string): ElementProblem[] {
+    return elementProblems.value.get(elementId) ?? [];
+  }
+
   function errorsOf(elementId: string): ScriptError[] {
-    return elementErrors.value.get(elementId) ?? [];
+    return problemsOf(elementId).map(({ error }) => error);
   }
 
   function groupErrorsOf(groupId: string): ScriptError[] {
@@ -863,17 +856,16 @@ export const useScriptStore = defineStore("script", () => {
     };
   }
 
-  function errorFieldsOf(elementId: string): ReadonlyMap<string, ElementField> {
+  function errorsPerField(elementId: string): [ElementField, readonly ScriptError[]][] {
     const { content, optionLabels, arguments: argumentErrors, ...expressionFields } = fieldErrorsOf(elementId);
     const element = sheetStore.findElement(elementId);
     const options = element?.type === "choice" ? element.options : [];
-    const fields: [ElementField, readonly ScriptError[]][] = [
+    return [
       [element?.type === "button" ? "label" : "content", content],
       ...options.map((option, index): [ElementField, readonly ScriptError[]] => [optionLabelField(option.id), optionLabels[index] ?? []]),
       ...Object.entries(argumentErrors).map(([parameter, errors]): [ElementField, readonly ScriptError[]] => [argumentField(parameter), errors]),
       ...(Object.entries(expressionFields) as [ElementField, readonly ScriptError[]][]),
     ];
-    return new Map(fields.flatMap(([field, errors]) => errors.map((error): [string, ElementField] => [scriptErrorKey(error), field])));
   }
 
   return {
@@ -903,7 +895,6 @@ export const useScriptStore = defineStore("script", () => {
     renderedOptionLabels,
     numberSettings,
     inputValues,
-    elementErrors,
     groupErrors,
     hiddenIds,
     isHidden,
@@ -919,7 +910,7 @@ export const useScriptStore = defineStore("script", () => {
     errorsOf,
     fieldErrorsOf,
     imageOf,
-    errorFieldsOf,
+    problemsOf,
     isNameTakenByOthers,
     isDeclared,
     isUniquelyDefined,

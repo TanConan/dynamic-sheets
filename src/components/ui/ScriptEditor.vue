@@ -304,7 +304,10 @@ defineExpose({ target, focus, offsetAt });
     display: none;
   }
 
+  // The drawn cursor starts at its position instead of straddling it, like the native caret: at the start of a line it
+  // would otherwise stick out of the scroller, which clips it away.
   :deep(.cm-cursor) {
+    margin-left: 0;
     border-left-color: currentColor;
   }
 

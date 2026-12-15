@@ -5,7 +5,6 @@ import { useI18n } from "vue-i18n";
 import ProblemList from "@/components/sheet/ProblemList.vue";
 import IconButton from "@/components/ui/IconButton.vue";
 import type { ElementField } from "@/model/elements";
-import { scriptErrorKey, type ScriptError } from "@/script";
 import { useScriptStore } from "@/stores/script-store";
 import IconLocate from "~icons/lucide/locate";
 
@@ -20,25 +19,32 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const script = useScriptStore();
 
-const errors = computed(() => script.errorsOf(props.elementId));
-const fields = computed(() => script.errorFieldsOf(props.elementId));
+const problems = computed(() => script.problemsOf(props.elementId));
+const errors = computed(() => problems.value.map(({ error }) => error));
 
-function fieldOf(error: ScriptError) {
-  return fields.value.get(scriptErrorKey(error));
+function fieldAt(index: number) {
+  return problems.value[index]?.field;
+}
+
+function locate(index: number) {
+  const field = fieldAt(index);
+  if (field !== undefined) {
+    emit("locate", field);
+  }
 }
 </script>
 
 <template>
   <section v-if="errors.length > 0" class="element-problems" role="status">
     <ProblemList :errors="errors" heading>
-      <template #action="{ error }">
+      <template #action="{ index }">
         <IconButton
-          v-if="fieldOf(error) !== undefined"
+          v-if="fieldAt(index) !== undefined"
           class="element-problems__locate"
           :icon="IconLocate"
           :label="t('elementDialog.showProblem')"
           size="sm"
-          @click="emit('locate', fieldOf(error) as ElementField)"
+          @click="locate(index)"
         />
       </template>
     </ProblemList>

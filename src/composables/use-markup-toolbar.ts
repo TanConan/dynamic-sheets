@@ -1,6 +1,6 @@
 import { computed, shallowRef } from "vue";
 
-import type { FloatingAnchor } from "@/components/ui/floating-position";
+import { anchorAfterRender, type FloatingAnchor } from "@/components/ui/floating-position";
 import { hasCommandModifier } from "@/components/ui/shortcut-keys";
 import type { TemplateTarget } from "@/composables/template-target";
 import { useRenderedColor } from "@/composables/use-rendered-color";
@@ -38,15 +38,17 @@ export function useMarkupToolbar(target: () => TemplateTarget | undefined, optio
       : { current, markup: markupAt(current.text(), selection, { allowDeclarations: options.allowDeclarations }) };
   }
 
-  function update() {
+  async function update() {
     const found = currentMarkup();
     markup.value = found?.markup;
     if (found?.markup === undefined) {
       anchor.value = undefined;
       return;
     }
-    const rect = found.current.selectionRect();
-    anchor.value = { left: rect.left, top: rect.top, bottom: rect.bottom };
+    const placed = await anchorAfterRender(found.current.selectionRect);
+    if (markup.value === found.markup) {
+      anchor.value = placed;
+    }
   }
 
   function hide() {
@@ -63,7 +65,7 @@ export function useMarkupToolbar(target: () => TemplateTarget | undefined, optio
     const length = found.current.text().length;
     found.current.replace(0, length, source, 0);
     found.current.select(selection);
-    update();
+    void update();
   }
 
   function handleKeydown(event: KeyboardEvent): boolean {

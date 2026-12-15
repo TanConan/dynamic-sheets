@@ -185,10 +185,23 @@ describe("script store", () => {
     const options = [createOption("a", "A"), createOption("b", "${missing}")];
     sheet.updateElement(choice.id, { options });
 
-    const fields = (elementId: string) => [...script.errorFieldsOf(elementId).values()];
+    const fields = (elementId: string) => script.problemsOf(elementId).map(({ field }) => field);
     expect(fields(amount.id)).toEqual(["min", "style"]);
     expect(fields(choice.id)).toEqual([`option:${options[1]?.id}`]);
     expect(script.errorsOf(amount.id)).toHaveLength(2);
+  });
+
+  it("keeps the same error in different fields apart, but reports a declaration error of a field only once", () => {
+    const { sheet, script, add } = setup();
+    const amount = add("number", { name: "amount", min: "w", visibleWhen: "w" });
+    const notes = add("textarea", { name: "notes" });
+    sheet.setValue(notes.id, "@{total = w}");
+
+    expect(script.problemsOf(amount.id).map(({ error, field }) => [error.code, field])).toEqual([
+      ["unknownVariable", "min"],
+      ["unknownVariable", "visibleWhen"],
+    ]);
+    expect(script.problemsOf(notes.id).map(({ error }) => error.code)).toEqual(["unknownVariable"]);
   });
 
   it("lists the keys of inline selections, also when their options come from a variable", () => {
@@ -335,7 +348,7 @@ describe("script store", () => {
 
     expect(script.isHidden(element.id)).toBe(false);
     expect(script.fieldErrorsOf(element.id).visibleWhen.map((error) => error.code)).toEqual(["expectedType"]);
-    expect([...script.errorFieldsOf(element.id).values()]).toEqual(["visibleWhen"]);
+    expect(script.problemsOf(element.id).map(({ field }) => field)).toEqual(["visibleWhen"]);
     expect(script.isHidden(member.id)).toBe(false);
     expect(script.groupErrorsOf("broken")).toHaveLength(1);
     expect(script.errorsOf(member.id)).toEqual([]);

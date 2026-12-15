@@ -2,7 +2,7 @@
 import { useI18n } from "vue-i18n";
 
 import { useScriptErrorMessage } from "@/composables/use-script-error-message";
-import { scriptErrorKey, type ScriptError } from "@/script";
+import type { ScriptError } from "@/script";
 
 defineProps<{
   errors: readonly ScriptError[];
@@ -10,7 +10,7 @@ defineProps<{
 }>();
 
 defineSlots<{
-  action?(props: { error: ScriptError }): unknown;
+  action?(props: { error: ScriptError; index: number }): unknown;
 }>();
 
 const { t } = useI18n();
@@ -21,9 +21,9 @@ const errorMessage = useScriptErrorMessage();
   <div class="problem-list">
     <component :is="heading ? 'h3' : 'p'" class="problem-list__title">{{ t("sheet.problems", errors.length) }}</component>
     <ul class="problem-list__items">
-      <li v-for="error in errors" :key="scriptErrorKey(error)">
+      <li v-for="(error, index) in errors" :key="index">
         {{ errorMessage(error) }}
-        <slot name="action" :error="error" />
+        <slot name="action" :error="error" :index="index" />
       </li>
     </ul>
   </div>

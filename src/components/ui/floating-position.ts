@@ -1,3 +1,5 @@
+import { nextTick } from "vue";
+
 export interface FloatingAnchor {
   left: number;
   top: number;
@@ -22,6 +24,12 @@ export interface FloatingArea {
   top: number;
   right: number;
   bottom: number;
+}
+
+export async function anchorAfterRender(rect: () => DOMRect): Promise<FloatingAnchor> {
+  await nextTick();
+  const { left, top, bottom } = rect();
+  return { left, top, bottom };
 }
 
 export function floatingPosition(element: HTMLElement, anchor: FloatingAnchor, preferred: FloatingSide): FloatingPosition | undefined {

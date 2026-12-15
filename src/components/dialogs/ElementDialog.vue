@@ -61,7 +61,9 @@ const element = computed(() => (elementId.value === null ? undefined : sheetStor
 
 const tabsWithProblems = computed(() => {
   const current = element.value;
-  return new Set(current === undefined ? [] : [...script.errorFieldsOf(current.id).values()].map((field) => elementDialogTabOf(field, current.type)));
+  return new Set(
+    current === undefined ? [] : script.problemsOf(current.id).flatMap(({ field }) => (field === undefined ? [] : [elementDialogTabOf(field, current.type)])),
+  );
 });
 
 const tabs = computed<ChoiceOption<ElementDialogTab>[]>(() =>
