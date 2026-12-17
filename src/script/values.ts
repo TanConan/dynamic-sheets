@@ -2,6 +2,7 @@ import type { InlineControl } from "@/script/controls";
 import type { ImageSize } from "@/script/image-size";
 import { isValidIdentifier } from "@/script/identifiers";
 import { formatNumber, numberParts } from "@/script/number-format";
+import { sameData } from "@/script/same-data";
 import type { ValueStyle } from "@/script/style";
 
 export const REFERENCE_TABS = ["color", "icon", "image"] as const;
@@ -194,45 +195,7 @@ export function sourceLiteral(value: Value): string {
 }
 
 export function valuesEqual(a: Value, b: Value): boolean {
-  if (isMapValue(a) && isMapValue(b)) {
-    return a.size === b.size && [...a].every(([key, value]) => b.has(key) && valuesEqual(value, b.get(key) as Value));
-  }
-  if (isReferenceValue(a) && isReferenceValue(b)) {
-    return a.tab === b.tab && a.key === b.key;
-  }
-  if (isRichString(a) && isRichString(b)) {
-    return partsEqual(a.parts, b.parts);
-  }
-  return a === b;
-}
-
-function partsEqual(a: readonly StringPart[], b: readonly StringPart[]) {
-  return a.length === b.length && a.every((part, index) => partEqual(part, b[index] as StringPart));
-}
-
-function partEqual(a: StringPart, b: StringPart): boolean {
-  if (isPresentedPart(a) || isPresentedPart(b)) {
-    return (
-      isPresentedPart(a) &&
-      isPresentedPart(b) &&
-      a.tag === b.tag &&
-      partsEqual(a.content, b.content) &&
-      partsEqual(a.tooltip ?? [], b.tooltip ?? []) &&
-      dataEqual(a.style, b.style) &&
-      dataEqual(a.control, b.control) &&
-      dataEqual(a.imageSize, b.imageSize)
-    );
-  }
-  return valuesEqual(a, b);
-}
-
-function dataEqual(a: unknown, b: unknown): boolean {
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) {
-    return a === b;
-  }
-  const aEntries = Object.entries(a).filter(([, value]) => value !== undefined);
-  const bEntries = new Map(Object.entries(b).filter(([, value]) => value !== undefined));
-  return aEntries.length === bEntries.size && aEntries.every(([key, value]) => bEntries.has(key) && dataEqual(value, bEntries.get(key)));
+  return sameData(a, b);
 }
 
 function mapLiteral(map: MapValue, formatEntry: (value: Value) => string) {

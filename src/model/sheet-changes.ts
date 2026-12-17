@@ -1,6 +1,7 @@
 import type { StringPart } from "@/script";
 import type { SheetElement } from "@/model/elements";
-import { sameContent, type ResourceKind } from "@/model/resources";
+import type { ResourceKind } from "@/model/resources";
+import { sameData } from "@/script/same-data";
 import type { Page, Sheet } from "@/model/sheet";
 
 export const SHEET_SUBJECTS = ["pages", "elements", "values", "pageSize", "cellSize", "sheetName"] as const;
@@ -73,7 +74,7 @@ function resourceChangesOf(kind: ChangeKind, before: Sheet, after: Sheet, { rena
     kept.add(afterKey);
     if (afterKey !== key) {
       changes.push({ subject, key: afterKey, effect: "renamed", from: key });
-    } else if (!sameContent(content, afterResources[afterKey])) {
+    } else if (!sameData(content, afterResources[afterKey])) {
       changes.push({ subject, key, effect: "changed" });
     }
   }
@@ -168,7 +169,7 @@ function valueChanges(before: Sheet, after: Sheet, elementChanges: readonly Shee
 
 function settingChanges(before: Sheet, after: Sheet): SheetChange[] {
   const changed: [SheetSubject, boolean][] = [
-    ["pageSize", !sameContent(before.layout.page, after.layout.page)],
+    ["pageSize", !sameData(before.layout.page, after.layout.page)],
     ["cellSize", before.layout.grid.cellSize !== after.layout.grid.cellSize],
     ["sheetName", before.name !== after.name],
   ];

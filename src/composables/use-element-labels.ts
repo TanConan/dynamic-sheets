@@ -7,10 +7,7 @@ import { useSheetStore } from "@/stores/sheet-store";
 export function useElementLabels(element: MaybeRefOrGetter<NamedElement>) {
   const sheetStore = useSheetStore();
 
-  const labelIds = computed(() => {
-    const target = toValue(element).id;
-    return sheetStore.elements.flatMap((candidate) => (candidate.type === "label" && candidate.for === target ? [labelId(candidate.id)] : []));
-  });
+  const labelIds = computed(() => sheetStore.labelsOf(toValue(element).id).map(labelId));
 
   const fallbackName = computed(() => (labelIds.value.length === 0 ? toValue(element).name : undefined));
 

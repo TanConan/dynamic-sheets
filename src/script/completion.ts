@@ -132,7 +132,7 @@ interface EntryList {
 }
 
 interface Context {
-  variables: readonly CompletionVariable[];
+  variables: () => readonly CompletionVariable[];
   resources: CompletionResources;
   names?: readonly CompletionItem[];
 }
@@ -199,7 +199,7 @@ const ICON_ITEM: CompletionItem = { kind: "icon", label: "${#icon.…}", insert:
 
 export function complete(
   request: CompletionRequest,
-  variables: readonly CompletionVariable[],
+  variables: () => readonly CompletionVariable[],
   resources: CompletionResources = NO_RESOURCES,
 ): Completion | undefined {
   const { source, caret, mode } = request;
@@ -230,7 +230,8 @@ function completeBody(request: CompletionRequest, context: Context): Completion 
       return undefined;
     }
     const to = caret + (IDENTIFIER_AFTER.exec(source.slice(caret))?.[0].length ?? 0);
-    const items = context.variables
+    const items = context
+      .variables()
       .toSorted((a, b) => Number(b.assignable === true) - Number(a.assignable === true))
       .map((variable): CompletionItem => ({
         kind: "variable",
@@ -264,7 +265,7 @@ function bodyNameItems(before: string, body: BodyCompletionContext | undefined):
   return [...localItems, ...functionItems, ...builtinItems(), randomItem, ...booleanItems()];
 }
 
-function completeText(request: CompletionRequest, variables: readonly CompletionVariable[]): Completion | undefined {
+function completeText(request: CompletionRequest, variables: () => readonly CompletionVariable[]): Completion | undefined {
   const { source, caret, typed, explicit, allowDeclarations } = request;
 
   if (!explicit) {
@@ -277,7 +278,7 @@ function completeText(request: CompletionRequest, variables: readonly Completion
 
   const prefix = IDENTIFIER_BEFORE.exec(source.slice(0, caret))?.[0] ?? "";
   const brackets = prefix === "" ? [bracketItem("$"), ICON_ITEM, ...(allowDeclarations ? [bracketItem("@"), ...CONTROL_TEMPLATES] : [])] : [];
-  const wrapped = variables.map((variable): CompletionItem => {
+  const wrapped = variables().map((variable): CompletionItem => {
     const insert = `\${${variable.name}}`;
     return { kind: "variable", label: variable.name, detail: variable.detail, insert, caret: insert.length };
   });
@@ -312,7 +313,7 @@ function completeDeclaration(request: CompletionRequest, contentStart: number, c
   if (!hasAssignment(content)) {
     return undefined;
   }
-  const keys = ownChoiceKeys(source, caret, context.variables);
+  const keys = ownChoiceKeys(source, caret, context.variables());
   return completeExpression(request, contentStart, context, {
     keys: keys === undefined ? undefined : { kind: "option", keys, before: DECLARED_VALUE_BEFORE, outsideString: false },
   });
@@ -323,12 +324,12 @@ function expressionType(expression: string, context: Context): ValueType | undef
   if (IMAGE_REFERENCE.test(trimmed)) {
     return "image";
   }
-  const value = context.variables.find((variable) => variable.name === trimmed)?.value;
+  const value = context.variables().find((variable) => variable.name === trimmed)?.value;
   return value === undefined ? undefined : typeOf(value);
 }
 
 function optionList(start: number, subject: OptionSubject, context: Context, valueType?: ValueType): EntryList {
-  const optionMaps = context.variables.filter((variable) => variable.value !== undefined && isMapValue(variable.value));
+  const optionMaps = context.variables().filter((variable) => variable.value !== undefined && isMapValue(variable.value));
   return {
     start,
     kind: OPTION_ITEM_KINDS[subject],
@@ -436,7 +437,7 @@ function completeExpression(request: CompletionRequest, contentStart: number, co
   const stringStart = openStringStart(content);
   if (stringStart !== undefined) {
     const beforeString = content.slice(0, stringStart);
-    const comparisonKeys = optionKeysBefore(beforeString, variables);
+    const comparisonKeys = optionKeysBefore(beforeString, variables());
     const keys = comparisonKeys ?? (valueKeys?.before.test(beforeString) ? valueKeys.keys : undefined);
     if (keys === undefined) {
       return undefined;
@@ -461,7 +462,7 @@ function completeExpression(request: CompletionRequest, contentStart: number, co
 
   const accessPath = ACCESS_PATH_BEFORE.exec(content);
   if (accessPath !== null) {
-    return completeAccess(request, accessPath, variables);
+    return completeAccess(request, accessPath, variables());
   }
   if (isMapKeyPosition(content)) {
     return undefined;
@@ -480,7 +481,7 @@ function completeExpression(request: CompletionRequest, contentStart: number, co
   }
 
   if (prefix === "") {
-    const keys = optionKeysBefore(content, variables);
+    const keys = optionKeysBefore(content, variables());
     if (keys !== undefined && (explicit || typed === " " || typed === "=")) {
       return result(from, to, quotedKeyItems("option", keys));
     }
@@ -592,7 +593,7 @@ function quotedKeyItems(kind: CompletionKind, keys: readonly string[]): Completi
 }
 
 function namesOf(context: Context): readonly CompletionItem[] {
-  return context.names ?? nameItems(context.variables);
+  return context.names ?? nameItems(context.variables());
 }
 
 function nameItems(variables: readonly CompletionVariable[]): CompletionItem[] {

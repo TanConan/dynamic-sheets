@@ -1,5 +1,6 @@
 import { copyName } from "@/model/names";
-import { sameContent, type ResourceContents, type ResourceKind, type ResourceRenames } from "@/model/resources";
+import { sameData } from "@/script/same-data";
+import type { ResourceContents, ResourceKind, ResourceRenames } from "@/model/resources";
 
 export const RESOURCE_CHOICES = ["copy", "existing", "skip"] as const;
 
@@ -41,7 +42,7 @@ export function planResourcePaste(copied: ResourceContents, target: ResourceCont
         return [{ id: entryId(tab, key), tab, key, content, copyKey: key }];
       }
       const existing = targetOfTab[key];
-      if (sameContent(content, existing)) {
+      if (sameData(content, existing)) {
         return [];
       }
       const copyKey = copyName(key, taken);

@@ -212,6 +212,10 @@ describe("script store", () => {
     expect(script.choiceKeysOf("size")).toEqual(["s", "m"]);
     expect(script.choiceKeysOf("color")).toEqual(["red", "blue"]);
     expect(script.choiceKeysOf("sizes")).toEqual([]);
+    const choice = add("choice", { name: "mood", options: [createOption("calm", "Calm"), createOption("angry", "Angry")] });
+    expect(script.choiceKeysOf("mood")).toEqual(["calm", "angry"]);
+    sheet.updateElement(choice.id, { name: "" });
+    expect(script.choiceKeysOf("mood")).toEqual([]);
     expect(script.contentOf(notes.id).find((part) => part.kind === "value" && part.control?.kind === "choice")).toMatchObject({
       control: {
         name: "size",

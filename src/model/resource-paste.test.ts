@@ -11,7 +11,7 @@ import {
   type ResourcePastePlan,
 } from "@/model/resource-paste";
 import { iconKind, RESOURCE_KINDS, tableKind } from "@/model/resource-kinds";
-import { sameContent, validResources, type ResourceKind } from "@/model/resources";
+import { validResources, type ResourceKind } from "@/model/resources";
 
 const swatches: ResourceKind = {
   tab: "swatch",
@@ -123,12 +123,6 @@ describe("resolving a resource paste", () => {
 });
 
 describe("resource contents", () => {
-  it("compares contents structurally, regardless of key order", () => {
-    expect(sameContent({ a: 1, b: [1, { c: 2 }] }, { b: [1, { c: 2 }], a: 1 })).toBe(true);
-    expect(sameContent({ a: 1 }, { a: 1, b: 2 })).toBe(false);
-    expect(sameContent([1], { 0: 1 })).toBe(false);
-  });
-
   it("keeps only resources of known tabs with valid content", () => {
     expect(validResources({ swatch: { red: { value: "#f00" }, broken: { value: 3 } }, unknown: { x: {} } }, kinds)).toEqual({
       swatch: { red: { value: "#f00" } },

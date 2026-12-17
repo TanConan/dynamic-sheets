@@ -50,6 +50,7 @@ describe("configuration store", () => {
     const pageName = sheet.pages[0]?.name;
     history.commit();
 
+    const originalMax = element.max;
     for (const max of ["1", "12", "120"]) {
       configuration.updateElement(element.id, { max });
     }
@@ -66,7 +67,7 @@ describe("configuration store", () => {
     history.undo();
     expect(sheet.findElement(element.id)).toMatchObject({ x: 0 });
     history.undo();
-    expect(sheet.findElement(element.id)).toMatchObject({ max: element.max });
+    expect(sheet.findElement(element.id)).toMatchObject({ max: originalMax });
   });
 
   it("removes a page as a step of its own, so closing the dialog keeps it removed", () => {

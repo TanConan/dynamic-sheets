@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { computed, ref } from "vue";
+import { computed, ref, toRaw } from "vue";
 
 import type { CopiedElements } from "@/model/clipboard";
 import {
@@ -59,9 +59,23 @@ export const useSheetStore = defineStore("sheet", () => {
   const groups = computed(() => sheet.value.resources.groups);
   const functions = computed(() => sheet.value.resources.functions);
   const elementNames = computed(() => elements.value.filter(isNamedElement).map((element) => element.name));
+  const elementsById = computed(() => new Map(elements.value.map((element) => [element.id, element])));
+  const labelsByTarget = computed(() => {
+    const labels = new Map<string, string[]>();
+    for (const element of elements.value) {
+      if (element.type === "label" && element.for !== null) {
+        labels.set(element.for, [...(labels.get(element.for) ?? []), element.id]);
+      }
+    }
+    return labels;
+  });
 
   function findElement(elementId: string) {
-    return elements.value.find((element) => element.id === elementId);
+    return elementsById.value.get(elementId);
+  }
+
+  function labelsOf(elementId: string): readonly string[] {
+    return labelsByTarget.value.get(elementId) ?? [];
   }
 
   function findPage(pageId: string) {
@@ -81,7 +95,7 @@ export const useSheetStore = defineStore("sheet", () => {
   }
 
   function snapshot() {
-    return JSON.stringify(sheet.value);
+    return JSON.stringify(toRaw(sheet.value));
   }
 
   function restore(saved: string) {
@@ -423,7 +437,7 @@ export const useSheetStore = defineStore("sheet", () => {
   function updateElement(elementId: string, patch: ElementPatch) {
     const element = findElement(elementId);
     if (element !== undefined) {
-      replaceElement({ ...element, ...patch } as SheetElement);
+      Object.assign(element, patch, clampRect({ ...element, ...patch } as SheetElement, grid.value));
     }
   }
 
@@ -721,6 +735,7 @@ export const useSheetStore = defineStore("sheet", () => {
     grid,
     elementNames,
     findElement,
+    labelsOf,
     findPage,
     findPageOfElement,
     load,

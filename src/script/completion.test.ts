@@ -44,7 +44,7 @@ const resources: CompletionResources = {
 function at(sourceWithCaret: string, overrides: Partial<CompletionRequest> = {}) {
   const caret = sourceWithCaret.indexOf("|");
   const source = sourceWithCaret.replace("|", "");
-  return complete({ source, caret, mode: "template", allowDeclarations: true, explicit: false, ...overrides }, variables, resources);
+  return complete({ source, caret, mode: "template", allowDeclarations: true, explicit: false, ...overrides }, () => variables, resources);
 }
 
 const labels = (completion: ReturnType<typeof complete>) => completion?.items.map((item) => item.label);
@@ -432,7 +432,7 @@ describe("complete in function bodies", () => {
   const inBody = (sourceWithCaret: string, overrides: Partial<CompletionRequest> = {}) => {
     const caret = sourceWithCaret.indexOf("|");
     const source = sourceWithCaret.replace("|", "");
-    return complete({ source, caret, mode: "body", allowDeclarations: false, explicit: false, body, ...overrides }, sheetVariables, resources);
+    return complete({ source, caret, mode: "body", allowDeclarations: false, explicit: false, body, ...overrides }, () => sheetVariables, resources);
   };
 
   it("lists the sheet variables after @, assignable ones first", () => {

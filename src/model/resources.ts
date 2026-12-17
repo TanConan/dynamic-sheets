@@ -50,15 +50,3 @@ export function validResources(resources: ResourceContents, kinds: readonly Reso
     }),
   );
 }
-
-export function sameContent(a: unknown, b: unknown): boolean {
-  if (a === b) {
-    return true;
-  }
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null || Array.isArray(a) !== Array.isArray(b)) {
-    return false;
-  }
-  const aEntries = Object.entries(a);
-  const bRecord = b as Record<string, unknown>;
-  return aEntries.length === Object.keys(b).length && aEntries.every(([key, value]) => key in bRecord && sameContent(value, bRecord[key]));
-}

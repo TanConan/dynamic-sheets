@@ -81,6 +81,7 @@ import { calledFunctions } from "@/script/function-check";
 import { raise } from "@/script/errors";
 import { isImageReference, isRichString } from "@/script/values";
 import { isValidDecimals, MAX_DECIMALS } from "@/script/number-format";
+import { stableLookup, stableSet } from "@/composables/stable-computed";
 import { useSheetStore } from "@/stores/sheet-store";
 
 export type VariableOrigin = { kind: "element"; elementId: string } | { kind: "declaration"; elementId: string; span: Span; valueSpan: Span };
@@ -259,16 +260,27 @@ export const useScriptStore = defineStore("script", () => {
     return broken;
   });
 
-  const declaredChoiceKeys = computed(() => {
-    const keys = new Map<string, string[]>();
+  const choiceKeys = computed(() => {
+    const declared = new Map<string, readonly string[]>();
     for (const { content } of parsedElements.value) {
       for (const declaration of content === undefined ? [] : templateDeclarations(content)) {
-        const choiceKeys = declarationChoiceKeys(declaration, evaluation.value);
-        if (choiceKeys !== undefined) {
-          keys.set(declaration.name, choiceKeys);
+        const keys = declarationChoiceKeys(declaration, evaluation.value);
+        if (keys !== undefined) {
+          declared.set(declaration.name, keys);
         }
       }
     }
+    const keys = new Map<string, readonly string[]>();
+    const add = (name: string, added: readonly string[]) => keys.set(name, [...(keys.get(name) ?? []), ...added]);
+    for (const element of sheetStore.elements) {
+      if (element.type === "choice" && element.name !== "") {
+        add(
+          element.name,
+          element.options.map((option) => option.key),
+        );
+      }
+    }
+    declared.forEach((added, name) => add(name, added));
     return keys;
   });
 
@@ -457,13 +469,21 @@ export const useScriptStore = defineStore("script", () => {
     return rendered;
   });
 
-  const hiddenIds = computed(
+  const hiddenIds = stableSet(
     () =>
       new Set(
         sheetStore.elements
           .filter(
             (element) => isFalse(elementConditions.value.get(element.id)) || (element.group !== null && isFalse(groupConditions.value.get(element.group))),
           )
+          .map((element) => element.id),
+      ),
+  );
+  const disabledIds = stableSet(
+    () =>
+      new Set(
+        sheetStore.elements
+          .filter((element) => (element.type === "button" && !isRunnable(element.id)) || isFalse(enabledConditions.value.get(element.id)))
           .map((element) => element.id),
       ),
   );
@@ -480,6 +500,13 @@ export const useScriptStore = defineStore("script", () => {
     }
     return inputs;
   });
+  const stableContent = stableLookup(() => renderedContent.value);
+  const stableOptionLabels = stableLookup(() => renderedOptionLabels.value);
+  const stableNumberSettings = stableLookup(() => numberSettings.value);
+  const stableNumberFormats = stableLookup(() => numberFormats.value);
+  const stableImageSources = stableLookup(() => imageSources.value);
+  const stableInputValues = stableLookup(() => inputValues.value);
+  const stableElementStyles = stableLookup(() => elementStyles.value);
 
   const elementProblems = computed(() => {
     const declarationErrors = new Map<string, ScriptError[]>();
@@ -581,11 +608,7 @@ export const useScriptStore = defineStore("script", () => {
   }
 
   function isDisabled(elementId: string) {
-    const element = sheetStore.findElement(elementId);
-    if (element?.type === "button" && !isRunnable(elementId)) {
-      return true;
-    }
-    return isFalse(enabledConditions.value.get(elementId));
+    return disabledIds.value.has(elementId);
   }
 
   function confirmationOf(elementId: string): RenderedPart[] {
@@ -714,7 +737,7 @@ export const useScriptStore = defineStore("script", () => {
   }
 
   function elementStyleOf(element: SheetElement): ElementStyle {
-    const style = elementStyles.value.get(element.id);
+    const style = stableElementStyles(element.id);
     return { ...elementStyleDefaults(element.type), ...(style?.ok ? style.value : {}) };
   }
 
@@ -757,27 +780,27 @@ export const useScriptStore = defineStore("script", () => {
   }
 
   function choiceKeysOf(name: string): readonly string[] {
-    return declaredChoiceKeys.value.get(name) ?? [];
+    return choiceKeys.value.get(name) ?? [];
   }
 
   function contentOf(elementId: string): RenderedPart[] {
-    return renderedContent.value.get(elementId) ?? [];
+    return stableContent(elementId) ?? [];
   }
 
   function optionLabelsOf(elementId: string): RenderedPart[][] {
-    return renderedOptionLabels.value.get(elementId) ?? [];
+    return stableOptionLabels(elementId) ?? [];
   }
 
   function numberSettingsOf(elementId: string): Result<NumberSettings> | undefined {
-    return numberSettings.value.get(elementId);
+    return stableNumberSettings(elementId);
   }
 
   function imageOf(elementId: string): Result<ReferenceValue> | undefined {
-    return imageSources.value.get(elementId);
+    return stableImageSources(elementId);
   }
 
   function valueOf(elementId: string): Value | undefined {
-    return inputValues.value.get(elementId);
+    return stableInputValues(elementId);
   }
 
   function problemsOf(elementId: string): ElementProblem[] {
@@ -829,7 +852,7 @@ export const useScriptStore = defineStore("script", () => {
   }
 
   function numberFormatOf(elementId: string): NumberFormat | undefined {
-    return numberFormats.value.get(elementId)?.format;
+    return stableNumberFormats(elementId)?.format;
   }
 
   function fieldErrorsOf(elementId: string): ElementFieldErrors {

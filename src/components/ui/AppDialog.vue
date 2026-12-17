@@ -1,5 +1,5 @@
 <script lang="ts" setup generic="Tab extends string = string">
-import { computed, nextTick, onMounted, useId, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import AppTabs from "@/components/ui/AppTabs.vue";
@@ -42,6 +42,7 @@ const titleId = useId();
 const dialog = useTemplateRef("dialog");
 const resizeHandle = useTemplateRef("resizeHandle");
 
+const contentShown = ref(open.value);
 const isResizable = computed(() => props.resizable || search.value !== undefined || props.tabs !== undefined);
 const { height } = useDialogResize(dialog, resizeHandle, () => props.heightKey);
 const sizeStyle = computed(() =>
@@ -70,6 +71,7 @@ function syncOpenState(isOpen: boolean) {
     return;
   }
   if (isOpen && !element.open) {
+    contentShown.value = true;
     element.showModal();
     void focusInitialControl(element);
   } else if (!isOpen && element.open) {
@@ -81,9 +83,19 @@ function dismiss() {
   dialog.value?.close();
 }
 
+async function hideContentWhenClosed(element: HTMLDialogElement) {
+  await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
+  if (!element.open) {
+    contentShown.value = false;
+  }
+}
+
 function handleClose() {
   open.value = false;
   void nextTick(() => syncOpenState(open.value));
+  if (dialog.value !== null) {
+    void hideContentWhenClosed(dialog.value);
+  }
 }
 
 useDialogLightDismiss(dialog, dismiss);
@@ -132,7 +144,7 @@ onMounted(() => syncOpenState(open.value));
     </header>
 
     <div class="app-dialog__body">
-      <div class="app-dialog__content" :class="{ 'app-dialog__content--tabbed': tabs !== undefined }">
+      <div v-if="contentShown" class="app-dialog__content" :class="{ 'app-dialog__content--tabbed': tabs !== undefined }">
         <div v-if="tabs !== undefined && $slots.aboveTabs" class="app-dialog__above-tabs">
           <slot name="aboveTabs" />
         </div>
@@ -160,6 +172,8 @@ onMounted(() => syncOpenState(open.value));
 // Mobile first: a bottom sheet that slides up. It lives in the area below the app header (anchor `--app-header`)
 // and sits at its bottom, so at most it reaches up to the header. From `sm` on: a centered dialog that fades and
 // scales in.
+// Its content is rendered only while it is open (and until its closing animation has ended), so closed dialogs cost
+// nothing while the sheet changes.
 // The dialog itself never scrolls (the UA makes modal dialogs scrollable); only its body does. The dialog itself gets
 // the initial focus, so opening it does not highlight the close button – unless a control is marked with
 // `data-autofocus` (the `autofocus` prop of `TextField`): that one is focused, with its text selected. Not on touch

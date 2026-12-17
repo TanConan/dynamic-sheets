@@ -13,6 +13,7 @@ import NumberElement from "@/components/sheet/elements/NumberElement.vue";
 import TextareaElement from "@/components/sheet/elements/TextareaElement.vue";
 import TextElement from "@/components/sheet/elements/TextElement.vue";
 import { useContentOverflow } from "@/composables/use-content-overflow";
+import { stableRecord } from "@/composables/stable-computed";
 import { elementStyleProperties } from "@/components/sheet/sheet-style";
 import { defaultColorKey, isNamedElement, type SheetElement } from "@/model/elements";
 import { gridAreaOf } from "@/model/layout";
@@ -35,7 +36,7 @@ const root = useTemplateRef("root");
 
 const isDesign = computed(() => editor.mode === "design");
 const isSelected = computed(() => isDesign.value && design.isSelected(props.element.id));
-const errors = computed(() => script.errorsOf(props.element.id));
+const errorCount = computed(() => script.errorsOf(props.element.id).length);
 const isHidden = computed(() => isDesign.value && script.isHidden(props.element.id));
 const framed = computed(() => {
   const { element } = props;
@@ -51,7 +52,7 @@ const accessibleName = computed(() => {
 
 const EDITING_LAYER = 2147483640;
 
-const style = computed(() => {
+const style = stableRecord(() => {
   const { element } = props;
   const rect = design.rectOf(element);
   return {
@@ -105,7 +106,7 @@ function configure() {
       <ImageElement v-else-if="element.type === 'image'" :element="element" />
       <ButtonElement v-else-if="element.type === 'button'" :element="element" />
     </div>
-    <ErrorBadge v-if="errors.length > 0" :owner-id="element.id" :count="errors.length" />
+    <ErrorBadge v-if="errorCount > 0" :owner-id="element.id" :count="errorCount" />
     <ElementOverflowBadge v-if="overflowing" />
   </div>
 </template>

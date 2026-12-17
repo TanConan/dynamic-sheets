@@ -10,7 +10,6 @@ import { useCompletionResources } from "@/composables/use-completion-resources";
 import { complete, type BodyCompletionContext, type Completion, type CompletionKind, type CompletionMode, type CompletionVariable } from "@/script/completion";
 import { formatValue, type StylePlace } from "@/script";
 import { useScriptStore } from "@/stores/script-store";
-import { useSheetStore } from "@/stores/sheet-store";
 import IconAlignVerticalJustifyCenter from "~icons/lucide/align-vertical-justify-center";
 import IconBraces from "~icons/lucide/braces";
 import IconKey from "~icons/lucide/key-round";
@@ -74,7 +73,6 @@ const kindIcons: Record<CompletionKind, Component> = {
 export function useTemplateCompletion(target: () => TemplateTarget | undefined, options: TemplateCompletionOptions) {
   const { t } = useI18n();
   const script = useScriptStore();
-  const sheetStore = useSheetStore();
   const resources = useCompletionResources();
   const listId = useId();
 
@@ -90,12 +88,7 @@ export function useTemplateCompletion(target: () => TemplateTarget | undefined, 
       .map((variable) => ({
         name: variable.name,
         detail: variable.result.ok ? formatValue(variable.result.value) : "?",
-        options: [
-          ...sheetStore.elements.flatMap((element) =>
-            element.type === "choice" && element.name === variable.name ? element.options.map((option) => option.key) : [],
-          ),
-          ...script.choiceKeysOf(variable.name),
-        ],
+        options: script.choiceKeysOf(variable.name),
         ...(variable.result.ok ? { value: variable.result.value } : {}),
         ...(options.body !== undefined && script.isAssignable(variable.name) ? { assignable: true } : {}),
       })),
@@ -130,7 +123,7 @@ export function useTemplateCompletion(target: () => TemplateTarget | undefined, 
         typed,
         body: options.body?.(),
       },
-      variables.value,
+      () => variables.value,
       resources.value,
     );
     if (next === undefined) {
