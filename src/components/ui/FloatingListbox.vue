@@ -26,7 +26,7 @@ defineSlots<{
 
 const list = useTemplateRef("list");
 const open = ref(false);
-const position = ref<{ left: number; top: number; maxHeight?: number; minWidth?: number }>({ left: 0, top: 0 });
+const position = ref<{ left: number; top: number; maxWidth?: number; maxHeight?: number; minWidth?: number }>({ left: 0, top: 0 });
 
 async function place() {
   const { anchor } = props;
@@ -85,6 +85,7 @@ watch(
     :style="{
       left: `${position.left}px`,
       top: `${position.top}px`,
+      maxWidth: position.maxWidth === undefined ? undefined : `${position.maxWidth}px`,
       maxHeight: position.maxHeight === undefined ? undefined : `${position.maxHeight}px`,
       minWidth: position.minWidth === undefined ? undefined : `${position.minWidth}px`,
     }"

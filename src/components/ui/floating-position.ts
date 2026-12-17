@@ -10,6 +10,7 @@ export interface FloatingAnchor {
 export interface FloatingPosition {
   left: number;
   top: number;
+  maxWidth: number;
   maxHeight: number;
 }
 
@@ -64,9 +65,10 @@ export function placeInArea(
   const other: FloatingSide = preferred === "below" ? "above" : "below";
   const side = size.height <= space[preferred] || (size.height > space[other] && space[preferred] >= space[other]) ? preferred : other;
   const maxHeight = Math.min(size.height, space[side]);
-  const left = Math.max(area.left + VIEWPORT_MARGIN, Math.min(anchor.left, area.right - size.width - VIEWPORT_MARGIN));
+  const maxWidth = Math.min(size.width, area.right - area.left - 2 * VIEWPORT_MARGIN);
+  const left = Math.max(area.left + VIEWPORT_MARGIN, Math.min(anchor.left, area.right - maxWidth - VIEWPORT_MARGIN));
   const top = side === "below" ? anchor.bottom + GAP : anchor.top - GAP - maxHeight;
-  return { left, top, maxHeight };
+  return { left, top, maxWidth, maxHeight };
 }
 
 function visibleArea(container: Element | null) {
