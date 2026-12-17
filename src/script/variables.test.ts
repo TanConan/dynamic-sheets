@@ -95,6 +95,35 @@ describe("evaluateVariables", () => {
     expect(results([expression("a", "missing + 1")])).toEqual({ a: "unknownVariable" });
   });
 
+  it("evaluates named styles together with the variables they read and that read them", () => {
+    const styles = new Map([
+      ["base", parseExpression("{padding: pad}")],
+      ["card", parseExpression("#style.base + {borderWidth: 1}")],
+    ]);
+    const evaluation = evaluateVariables([value("pad", 2), expression("framed", "#style.card")], NO_RESOURCES, styles);
+    const card = new Map([
+      ["padding", 2],
+      ["borderWidth", 1],
+    ]);
+    expect(evaluation.styles.get("card")).toEqual({ ok: true, value: card });
+    expect(evaluation.variables.get("framed")?.result).toEqual({ ok: true, value: card });
+    expect(evaluation.styleOf?.("card")).toEqual({ ok: true, value: card });
+    expect(evaluation.styleOf?.("missing")).toBeUndefined();
+  });
+
+  it("reports cycles, invalid properties and parse errors of named styles", () => {
+    const styles = new Map([
+      ["a", parseExpression("#style.b")],
+      ["b", parseExpression("#style.a + {}")],
+      ["wrong", parseExpression("{borderWidth: -1}")],
+      ["broken", parseExpression("{padding: }")],
+      ["user", parseExpression("#style.wrong")],
+    ]);
+    const evaluation = evaluateVariables([], NO_RESOURCES, styles);
+    const codes = Object.fromEntries([...evaluation.styles].map(([key, result]) => [key, result.ok ? "ok" : result.error.code]));
+    expect(codes).toEqual({ a: "cycle", b: "cycle", wrong: "negativeLength", broken: "unexpectedToken", user: "styleHasErrors" });
+  });
+
   it("exposes dependencies and a scope for lookups", () => {
     const evaluation = evaluateVariables([value("x", 2), expression("y", "x * x")], NO_RESOURCES);
     expect(evaluation.variables.get("y")?.dependencies).toEqual(["x"]);

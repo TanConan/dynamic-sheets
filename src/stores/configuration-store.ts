@@ -1,6 +1,16 @@
 import { defineStore } from "pinia";
 
-import { isChoiceElement, isNamedElement, isNameOptional, optionKeyProblem, type ElementPatch, type NamedElement } from "@/model/elements";
+import {
+  isChoiceElement,
+  isNamedElement,
+  isNameOptional,
+  optionKeyProblem,
+  type DisplayElement,
+  type ElementPatch,
+  type NamedElement,
+  type ShapeDisplay,
+} from "@/model/elements";
+import type { Display } from "@/script";
 import type { Rect } from "@/model/layout";
 import type { PageSize } from "@/model/sheet";
 import { variableNameProblem, type VariableNameProblem } from "@/script";
@@ -36,6 +46,15 @@ export const useConfigurationStore = defineStore("configuration", () => {
     const kept = Object.fromEntries(Object.entries(element.arguments).filter(([parameter]) => params.some((param) => param.name === parameter)));
     sheetStore.updateElement(elementId, { function: name, arguments: kept });
     history.commit();
+  }
+
+  function setDisplay(element: DisplayElement, display: Display) {
+    if (element.type === "shape") {
+      sheetStore.setShapeDisplay(element.id, display as ShapeDisplay);
+    } else {
+      sheetStore.updateElement(element.id, { display } as ElementPatch);
+    }
+    history.commit(`element:${element.id}:display`);
   }
 
   function resizeElement(elementId: string, rect: Rect) {
@@ -139,6 +158,7 @@ export const useConfigurationStore = defineStore("configuration", () => {
     updateElement,
     setArgument,
     setFunction,
+    setDisplay,
     resizeElement,
     nameProblem,
     renameVariable,

@@ -13,10 +13,11 @@ withDefaults(
     options: readonly ListboxOption[];
     display: Display<"choice">;
     orientation?: "horizontal" | "vertical";
+    layout?: "fill" | "inline";
     label?: string;
     disabled?: boolean;
   }>(),
-  { orientation: "horizontal", label: undefined, disabled: false },
+  { orientation: "horizontal", layout: "inline", label: undefined, disabled: false },
 );
 
 const emit = defineEmits<{
@@ -36,7 +37,7 @@ const name = useId();
     v-if="display === 'dropdown'"
     v-bind="controlAttrs"
     class="sheet-choice sheet-choice--dropdown"
-    :class="rootClass"
+    :class="[`sheet-choice--${layout}`, rootClass]"
     :style="rootStyle"
     variant="sheet"
     :model-value="value"
@@ -91,9 +92,13 @@ const name = useId();
 }
 
 // ListboxSelect draws the focus ring itself: this root is its root, so a ring set here would compete with its rule.
+// Inline, the dropdown draws its own frame; filling an element, the element's border is its frame (`layout`).
 .sheet-choice--dropdown {
   --listbox-select-padding: 0 0.3em;
   --listbox-select-focus-ring-offset: 1px;
+}
+
+.sheet-choice--dropdown.sheet-choice--inline {
   @include sheet-control-frame;
 }
 

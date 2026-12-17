@@ -9,6 +9,10 @@ export const REFERENCE_TABS = ["color", "icon", "image"] as const;
 
 export const TABLE_TAB = "table";
 
+export const STYLE_TAB = "style";
+
+export const RESOURCE_REFERENCE_TABS = [...REFERENCE_TABS, TABLE_TAB, STYLE_TAB] as const;
+
 export type ReferenceTab = (typeof REFERENCE_TABS)[number];
 
 export interface ReferenceValue {

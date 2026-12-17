@@ -1,5 +1,5 @@
 import { visiblePageAreas } from "@/components/sheet/sheet-dom";
-import { elementDialogTabs, type ElementType, type SheetElement } from "@/model/elements";
+import { elementDialogTabs, type NewElement, type SheetElement } from "@/model/elements";
 import { useDesignStore, type PageCell } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
 import { useSheetStore } from "@/stores/sheet-store";
@@ -15,12 +15,12 @@ export function useAddElement() {
     }
   }
 
-  function addInView(type: ElementType) {
-    configure(design.addElementInAreas(type, visiblePageAreas(sheetStore.grid.columns, sheetStore.grid.rows)));
+  function addInView({ type, display }: NewElement) {
+    configure(design.addElementInAreas(type, visiblePageAreas(sheetStore.grid.columns, sheetStore.grid.rows), display));
   }
 
-  function addAt(type: ElementType, { pageId, position }: PageCell) {
-    configure(design.addElement(type, pageId, position));
+  function addAt({ type, display }: NewElement, { pageId, position }: PageCell) {
+    configure(design.addElement(type, pageId, position, display));
   }
 
   function addLabelFor(elementId: string) {

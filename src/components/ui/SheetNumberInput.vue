@@ -157,19 +157,15 @@ const style = computed(() => [rootStyle.value, props.barWidth === undefined ? {}
 // The number control of the sheet – used by number elements and inline numbers in textareas: the optional −/+ buttons
 // around the value, with the focus ring around all of it. As a dropdown, one frame surrounds the buttons and the value;
 // as a progress bar only the bar has a frame. A vertical bar has + above and − below it.
-// `layout` says where it lives: `fill` takes the size of its parent (a number element), `inline` sits in running text.
+// `layout` says where it lives: `fill` takes the size of its parent (a number element, whose border is the frame),
+// `inline` sits in running text and draws its own frame.
 .sheet-number-input {
-  @include sheet-control-frame;
   display: inline-flex;
   align-items: stretch;
 
   &:has(:focus-visible) {
     @include focus-ring(1px);
   }
-}
-
-.sheet-number-input--progress {
-  box-shadow: none;
 }
 
 .sheet-number-input--vertical {
@@ -207,6 +203,10 @@ const style = computed(() => [rootStyle.value, props.barWidth === undefined ? {}
 // text: it is `barWidth` em wide, as high as capital letters and sits on the baseline. Its −/+ buttons get their
 // baseline and their height of one line from an invisible character, like the value of a number gives them.
 .sheet-number-input--inline {
+  &:not(.sheet-number-input--progress) {
+    @include sheet-control-frame;
+  }
+
   :is(.sheet-number-input__select, .sheet-number-input__field) {
     align-self: baseline;
   }

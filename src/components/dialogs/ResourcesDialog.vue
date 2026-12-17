@@ -7,6 +7,7 @@ import FunctionsTab from "@/components/dialogs/resources/FunctionsTab.vue";
 import IconsTab from "@/components/dialogs/resources/IconsTab.vue";
 import ImagesTab from "@/components/dialogs/resources/ImagesTab.vue";
 import GroupsTab from "@/components/dialogs/resources/GroupsTab.vue";
+import StylesTab from "@/components/dialogs/resources/StylesTab.vue";
 import RenameResourceDialog from "@/components/dialogs/resources/RenameResourceDialog.vue";
 import { resourceTabInfo } from "@/components/dialogs/resources/resource-tabs";
 import TablesTab from "@/components/dialogs/resources/TablesTab.vue";
@@ -21,6 +22,7 @@ import { useDialogStore } from "@/stores/dialog-store";
 import { useFunctionStore } from "@/stores/function-store";
 import { useIconStore } from "@/stores/icon-store";
 import { useResourceRenameStore } from "@/stores/resource-rename-store";
+import { useStyleStore } from "@/stores/style-store";
 import { useTableStore } from "@/stores/table-store";
 
 const { t } = useI18n();
@@ -30,6 +32,7 @@ const icons = useIconStore();
 const functions = useFunctionStore();
 const renames = useResourceRenameStore();
 const tables = useTableStore();
+const styles = useStyleStore();
 
 const open = useDialogOpen("resources");
 const tab = ref<ResourceTab>("variables");
@@ -48,6 +51,7 @@ watch(
       colors.cancel();
       icons.cancel();
       tables.cancel();
+      styles.cancel();
       functions.cancel();
       renames.cancel();
       return;
@@ -79,6 +83,7 @@ watch(
     <IconsTab v-else-if="tab === 'icons'" :query="query" :highlight="highlight" />
     <ImagesTab v-else-if="tab === 'images'" :query="query" :highlight="highlight" />
     <ColorsTab v-else-if="tab === 'colors'" :query="query" :highlight="highlight" />
+    <StylesTab v-else-if="tab === 'styles'" :query="query" :highlight="highlight" />
     <TablesTab v-else-if="tab === 'tables'" :query="query" :highlight="highlight" />
     <GroupsTab v-else :query="query" :highlight="highlight" />
     <RenameResourceDialog />

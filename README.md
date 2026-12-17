@@ -35,17 +35,17 @@ Work happens in phases: one phase is finished before the next one starts. When a
 | 19    | Visibility conditions and groups: Visible when of elements and named groups, anonymous and named groups, Groups tab                 | [4.4](docs/spec.md#44-visibility-and-groups), [6.9.8](docs/spec.md#698-groups-tab)                                                                          |
 | 20    | Functions and buttons: Functions tab, Edit function dialog with code field, button element, Enabled when for every fillable control | [3.15](docs/spec.md#315-functions), [4.5](docs/spec.md#45-enabled-when), [6.9.9](docs/spec.md#699-functions-tab)                                            |
 | 21    | Number formatting (`decimals`, `sign`, `grouping`, `unit`), live-preview script editor (CodeMirror) for every script field          | [3.12](docs/spec.md#312-options-of-rendered-values-and-style), [3.16](docs/spec.md#316-script-editor-and-live-preview)                                      |
+| 22    | Element styling: border, radius, box background and padding, named styles (Styles tab), map merge, shape element with lines         | [3.12](docs/spec.md#312-options-of-rendered-values-and-style), [4.2](docs/spec.md#42-element-types), [6.9.10](docs/spec.md#6910-styles-tab)                 |
 
 ### Next
 
-| Phase | Scope                                                                                                                           | Todo                                             |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| 22    | Element styling (border, radius, box background, padding), named styles (Styles tab), shape element (rectangle, ellipse, lines) | [19](docs/todo.md#19-element-styling-and-shapes) |
-| 23    | Improved markdown: lists, bullet points, tables and separators in textareas                                                     | [21](docs/todo.md#21-improved-markdown)          |
-| 24    | Google Drive                                                                                                                    | [13](docs/todo.md#13-google-drive)               |
-| 25    | PWA                                                                                                                             | [14](docs/todo.md#14-pwa)                        |
-| 26    | More languages                                                                                                                  | [17](docs/todo.md#17-more-languages)             |
-| 27    | Printing and PDF export                                                                                                         | [15](docs/todo.md#15-printing-and-pdf-export)    |
+| Phase | Scope                                                                                                                      | Todo                                          |
+| ----- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| 23    | Improved markdown: lists, quotes, tables and separators in textareas and text elements, table resources rendered as tables | [21](docs/todo.md#21-improved-markdown)       |
+| 24    | Google Drive                                                                                                               | [13](docs/todo.md#13-google-drive)            |
+| 25    | PWA                                                                                                                        | [14](docs/todo.md#14-pwa)                     |
+| 26    | More languages                                                                                                             | [17](docs/todo.md#17-more-languages)          |
+| 27    | Printing and PDF export                                                                                                    | [15](docs/todo.md#15-printing-and-pdf-export) |
 
 ## Development
 

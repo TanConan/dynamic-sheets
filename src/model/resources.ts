@@ -2,7 +2,7 @@ import type { z } from "zod";
 
 import type { Sheet } from "@/model/sheet";
 
-export const RESOURCE_TABS = ["variables", "functions", "icons", "images", "colors", "tables", "groups"] as const;
+export const RESOURCE_TABS = ["variables", "functions", "icons", "images", "colors", "styles", "tables", "groups"] as const;
 
 export type ResourceTab = (typeof RESOURCE_TABS)[number];
 

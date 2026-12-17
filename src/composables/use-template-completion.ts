@@ -59,6 +59,7 @@ const kindIcons: Record<CompletionKind, Component> = {
   icon: IconShapes,
   image: IconImage,
   table: IconTable,
+  style: IconPaintbrush,
   tableColumn: IconTableColumns,
   display: IconLayoutTemplate,
   fit: IconScaling,

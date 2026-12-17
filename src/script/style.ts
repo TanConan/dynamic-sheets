@@ -8,10 +8,12 @@ export type StylePlace = "element" | "value";
 export const FONT_WEIGHTS = ["regular", "bold"] as const;
 export const FONT_STYLES = ["normal", "italic"] as const;
 export const TEXT_ALIGNS = ["start", "center", "end"] as const;
+export const BORDER_STYLES = ["solid", "dashed", "dotted", "double"] as const;
 
 export type FontWeight = (typeof FONT_WEIGHTS)[number];
 export type FontStyle = (typeof FONT_STYLES)[number];
 export type TextAlign = (typeof TEXT_ALIGNS)[number];
+export type BorderStyle = (typeof BORDER_STYLES)[number];
 
 export interface ValueStyle {
   color?: ReferenceValue;
@@ -20,11 +22,20 @@ export interface ValueStyle {
   fontWeight?: FontWeight;
   fontStyle?: FontStyle;
   textAlign?: TextAlign;
+  borderWidth?: number;
+  borderStyle?: BorderStyle;
+  borderColor?: ReferenceValue;
+  borderRadius?: number;
+  boxBackground?: ReferenceValue;
+  padding?: number;
+  arrowStart?: boolean;
+  arrowEnd?: boolean;
 }
 
 interface StyleProperty {
   type: ValueType;
   values?: readonly string[];
+  length?: true;
   places: readonly StylePlace[];
 }
 
@@ -35,6 +46,14 @@ export const STYLE_PROPERTIES: Readonly<Record<keyof ValueStyle, StyleProperty>>
   fontWeight: { type: "string", values: FONT_WEIGHTS, places: ["element", "value"] },
   fontStyle: { type: "string", values: FONT_STYLES, places: ["element", "value"] },
   textAlign: { type: "string", values: TEXT_ALIGNS, places: ["element"] },
+  borderWidth: { type: "number", length: true, places: ["element"] },
+  borderStyle: { type: "string", values: BORDER_STYLES, places: ["element"] },
+  borderColor: { type: "color", places: ["element"] },
+  borderRadius: { type: "number", length: true, places: ["element"] },
+  boxBackground: { type: "color", places: ["element"] },
+  padding: { type: "number", length: true, places: ["element"] },
+  arrowStart: { type: "boolean", places: ["element"] },
+  arrowEnd: { type: "boolean", places: ["element"] },
 };
 
 export type StylePropertyName = keyof ValueStyle;
@@ -86,6 +105,9 @@ function propertyError(name: string, value: Value, place: StylePlace, keySpan: S
   if (name === "fontSize" && (value as number) <= 0) {
     return scriptError("fontSizeNotPositive", {}, valueSpan);
   }
+  if (property.length === true && (value as number) < 0) {
+    return scriptError("negativeLength", { name }, valueSpan);
+  }
   return undefined;
 }
 
@@ -95,5 +117,8 @@ export interface EntrySpans {
 }
 
 export function entrySpans(expression: Expression): Map<string, EntrySpans> {
+  if (expression.kind === "binary" && expression.operator === "+") {
+    return new Map([...entrySpans(expression.left), ...entrySpans(expression.right)]);
+  }
   return expression.kind === "map" ? new Map(expression.entries.map((entry) => [entry.key, { key: entry.keySpan, value: entry.value.span }])) : new Map();
 }

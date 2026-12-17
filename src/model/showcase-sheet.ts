@@ -618,6 +618,281 @@ function addStylePage(sheet: Sheet) {
   );
 }
 
+const SHOWCASE_STYLES: Sheet["resources"]["styles"] = [
+  { key: "sc_framed", style: "{borderWidth: 1, borderColor: #color.blue, borderRadius: 4, padding: 3}" },
+  { key: "sc_heading", style: '{fontSize: 14, fontWeight: "bold", color: #color.blue}' },
+  { key: "sc_card", style: '#style.sc_framed + {boxBackground: #color.yellow, borderStyle: "dashed"}' },
+  { key: "sc_alert", style: "sc_box_hp < 5 ? {color: #color.red, borderWidth: 1.5, borderColor: #color.red} : {}" },
+  { key: "sc_broken", style: "{borderWidth: -1}" },
+  { key: "sc_loop", style: "#style.sc_loop + {padding: 1}" },
+];
+
+function addBoxStylePage(sheet: Sheet) {
+  const page = addPage(sheet, "Box style");
+  page.heading("Box style");
+  page.note(
+    "Every element has a box: borderWidth, borderStyle, borderColor, borderRadius (pt), boxBackground and padding (pt). The border is drawn over the edge of the box, only padding moves the content. Textareas and dropdowns start with a thin frame. Properties an element cannot use are ignored.",
+    3,
+  );
+
+  page.subheading("Borders");
+  page.row(
+    show("borderWidth: 1", "text", { w: 8, h: 2, content: "Solid", style: "{borderWidth: 1}" }),
+    show("dashed", "text", { w: 8, h: 2, content: "Dashed", style: '{borderWidth: 1, borderStyle: "dashed"}' }),
+    show("dotted", "text", { w: 8, h: 2, content: "Dotted", style: '{borderWidth: 1.5, borderStyle: "dotted"}' }),
+    show("double", "text", { w: 8, h: 2, content: "Double", style: '{borderWidth: 3, borderStyle: "double"}' }),
+  );
+  page.row(
+    show("borderColor and radius", "text", { w: 8, h: 2, content: "Rounded", style: "{borderWidth: 1, borderColor: #color.red, borderRadius: 6}" }),
+    show("boxBackground fills the box", "text", { w: 8, h: 2, content: "Filled", style: "{boxBackground: #color.yellow, borderRadius: 3}" }),
+    show("padding moves the content", "text", { w: 8, h: 3, content: "Padded text", style: "{borderWidth: 0.5, padding: 6}" }),
+    show("background stays a marker", "text", { w: 8, h: 2, content: "Marker", style: "{background: #color.yellow, borderWidth: 0.5}" }),
+  );
+  page.row(
+    show("The default frame", "textarea", { w: 8, h: 2 }, { value: "Notes" }),
+    show("No frame: borderWidth: 0", "textarea", { w: 8, h: 2, style: "{borderWidth: 0}" }, { value: "Notes" }),
+    show(
+      "A dropdown with a thick frame",
+      "number",
+      { w: 4, h: 2, name: "sc_box_number", style: "{borderWidth: 1.5, borderRadius: 8}" },
+      { width: 8, value: 3 },
+    ),
+    show("An image with a rounded border", "image", { w: 4, h: 4, source: "#image.img_crest", style: "{borderWidth: 1, borderRadius: 8}" }, { width: 8 }),
+  );
+  page.row(
+    show(
+      "A choice with a box background",
+      "choice",
+      { w: 8, h: 2, name: "sc_box_choice", options: sizeOptions(), style: "{boxBackground: #color.paper, borderColor: #color.green}" },
+      { value: "m" },
+    ),
+    show(
+      "Radio buttons in a frame",
+      "choice",
+      { w: 8, h: 3, name: "sc_box_radio", display: "radio", orientation: "horizontal", options: sizeOptions(), style: "{borderWidth: 0.5, padding: 2}" },
+      { value: "l" },
+    ),
+    show(
+      "A framed checkbox",
+      "checkbox",
+      { w: 2, h: 2, name: "sc_box_check", style: "{borderWidth: 0.5, borderRadius: 2, padding: 2}" },
+      { width: 8, value: true },
+    ),
+  );
+}
+
+function addNamedStylePage(sheet: Sheet) {
+  sheet.resources.styles.push(...SHOWCASE_STYLES.map((namedStyle) => ({ ...namedStyle })));
+  const page = addPage(sheet, "Named styles");
+  page.heading("Named styles");
+  page.note(
+    "The Styles tab holds reusable styles: #style.key is their map. + merges maps (the right side wins), so an element adds to a named style with #style.key + {…}. A named style may read variables, colors and other styles. The context menu of a selection sets a named style for all selected elements.",
+    3,
+  );
+  page.row(
+    show("#style.sc_framed", "text", { w: 8, h: 3, content: "Framed", style: "#style.sc_framed" }),
+    show("#style.sc_heading", "text", { w: 8, h: 2, content: "Heading", style: "#style.sc_heading" }),
+    show("Built on another style", "text", { w: 8, h: 3, content: "Card", style: "#style.sc_card" }),
+    show("Named style + changes", "text", { w: 8, h: 3, content: "Green card", style: "#style.sc_card + {boxBackground: #color.green, color: #color.paper}" }),
+  );
+  page.row(
+    show("sc_box_hp, used below", "number", { w: 4, h: 2, name: "sc_box_hp", max: "10", stepButtons: true }, { width: 8, value: 3 }),
+    show("A style that reads a variable", "text", { w: 12, h: 2, content: "HP ${sc_box_hp}", style: "#style.sc_alert" }),
+    show("A named style on an image", "image", { w: 3, h: 3, source: "#image.img_crest", style: "#style.sc_framed" }, { width: 8 }),
+  );
+
+  page.subheading("Errors");
+  page.row(
+    show("Unknown named style", "text", { w: 8, h: 2, content: "Styled", style: "#style.sc_missing" }),
+    show("A named style with errors", "text", { w: 8, h: 2, content: "Styled", style: "#style.sc_broken" }),
+    show("A style in a cycle", "text", { w: 8, h: 2, content: "Styled", style: "#style.sc_loop" }),
+    show("A negative length", "text", { w: 8, h: 2, content: "Styled", style: "{padding: -2}" }),
+  );
+  page.row(
+    show("An unknown border style", "text", { w: 8, h: 2, content: "Styled", style: '{borderWidth: 1, borderStyle: "wavy"}' }),
+    expression("Box properties are for elements", '${"x"; style: {borderWidth: 1}}', 18),
+  );
+}
+
+function addShapePage(sheet: Sheet) {
+  const page = addPage(sheet, "Shapes");
+  page.heading("Shapes");
+  page.note(
+    "Shapes are static drawings: a rectangle, an ellipse or a line through points (half cells). Their style sets the stroke (border properties) and the fill (boxBackground). In design mode they are picked on their drawn parts only; a selected line shows its points.",
+    3,
+  );
+
+  page.row(
+    show("Rectangle", "shape", { w: 8, h: 4 }),
+    show("Rounded and filled", "shape", { w: 8, h: 4, style: "{borderRadius: 8, boxBackground: #color.yellow, borderColor: #color.orange}" }),
+    show("Ellipse", "shape", { w: 4, h: 4, display: "ellipse" }, { width: 8 }),
+    show("A filled ellipse, no stroke", "shape", { w: 8, h: 4, display: "ellipse", style: "{borderWidth: 0, boxBackground: #color.teal}" }),
+  );
+  page.row(
+    show("Line", "shape", {
+      w: 8,
+      h: 1,
+      display: "line",
+      points: [
+        [0, 1],
+        [16, 1],
+      ],
+    }),
+    show("dashed, thicker", "shape", {
+      w: 8,
+      h: 1,
+      display: "line",
+      points: [
+        [0, 1],
+        [16, 1],
+      ],
+      style: '{borderWidth: 1.5, borderStyle: "dashed"}',
+    }),
+    show("dotted", "shape", {
+      w: 8,
+      h: 1,
+      display: "line",
+      points: [
+        [0, 1],
+        [16, 1],
+      ],
+      style: '{borderWidth: 2, borderStyle: "dotted"}',
+    }),
+    show("double", "shape", {
+      w: 8,
+      h: 1,
+      display: "line",
+      points: [
+        [0, 1],
+        [16, 1],
+      ],
+      style: '{borderWidth: 3, borderStyle: "double"}',
+    }),
+  );
+  page.row(
+    show("Arrowheads", "shape", {
+      w: 8,
+      h: 1,
+      display: "line",
+      points: [
+        [0, 1],
+        [16, 1],
+      ],
+      style: "{arrowEnd: true}",
+    }),
+    show("Both ends", "shape", {
+      w: 8,
+      h: 1,
+      display: "line",
+      points: [
+        [0, 1],
+        [16, 1],
+      ],
+      style: "{arrowStart: true, arrowEnd: true, borderWidth: 1}",
+    }),
+    show(
+      "Vertical",
+      "shape",
+      {
+        w: 1,
+        h: 4,
+        display: "line",
+        points: [
+          [1, 0],
+          [1, 8],
+        ],
+        style: "{borderColor: #color.red}",
+      },
+      { width: 8 },
+    ),
+    show("Diagonal", "shape", {
+      w: 8,
+      h: 4,
+      display: "line",
+      points: [
+        [0, 8],
+        [16, 0],
+      ],
+      style: "{arrowEnd: true}",
+    }),
+  );
+  page.row(
+    show("A polyline", "shape", {
+      w: 8,
+      h: 4,
+      display: "line",
+      points: [
+        [0, 8],
+        [4, 0],
+        [10, 6],
+        [16, 2],
+      ],
+      style: "{borderColor: #color.blue, borderWidth: 1}",
+    }),
+    show("Rounded corners", "shape", {
+      w: 8,
+      h: 4,
+      display: "line",
+      points: [
+        [0, 8],
+        [4, 0],
+        [10, 6],
+        [16, 2],
+      ],
+      style: "{borderWidth: 1, borderRadius: 6}",
+    }),
+    show("Closed and filled", "shape", {
+      w: 8,
+      h: 4,
+      display: "line",
+      closed: true,
+      points: [
+        [0, 8],
+        [8, 0],
+        [16, 8],
+      ],
+      style: "{boxBackground: #color.green}",
+    }),
+    show(
+      "A star",
+      "shape",
+      {
+        w: 4,
+        h: 4,
+        display: "line",
+        closed: true,
+        points: [
+          [4, 0],
+          [5, 3],
+          [8, 3],
+          [6, 5],
+          [7, 8],
+          [4, 6],
+          [1, 8],
+          [2, 5],
+          [0, 3],
+          [3, 3],
+        ],
+        style: "{boxBackground: #color.yellow, borderColor: #color.orange}",
+      },
+      { width: 8 },
+    ),
+  );
+  page.row(
+    group("A card: a rectangle behind text", 12, 4, (canvas, x, y) => {
+      const card = canvas.add("shape", x, y, {
+        w: 12,
+        h: 4,
+        style: "{borderRadius: 6, boxBackground: #color.paper, borderColor: #color.blue, borderWidth: 1}",
+      });
+      canvas.add("text", x + 1, y + 1, { w: 10, h: 2, z: 1, content: "Inside a card", style: style(12, "bold", "center") });
+      return card;
+    }),
+    show("sc_shape_on, used beside", "checkbox", { w: 1, h: 1, name: "sc_shape_on" }, { width: 8, value: true }),
+    show("Visible when sc_shape_on", "shape", { w: 8, h: 4, display: "ellipse", visibleWhen: "sc_shape_on", style: "{boxBackground: #color.pink}" }),
+  );
+}
+
 function markupOptions() {
   return [
     createOption("s", "Small"),
@@ -1314,6 +1589,9 @@ export function createShowcaseSheet(): Sheet {
   addChoicePage(sheet);
   addTextareaPage(sheet);
   addStylePage(sheet);
+  addBoxStylePage(sheet);
+  addNamedStylePage(sheet);
+  addShapePage(sheet);
   addMarkupPage(sheet);
   addOptionMapPage(sheet);
   addOptionLabelPage(sheet);

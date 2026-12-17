@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { failure, scriptError, success } from "@/script/errors";
 import { evaluateExpression, type Scope } from "@/script/evaluator";
 import { scopeOf } from "@/script/test-scope";
 import { parseExpression } from "@/script/parser";
@@ -148,6 +149,17 @@ describe("evaluateExpression", () => {
     expect(valueOf('"Sizes: " + {s: "Small", m: 1}')).toBe('Sizes: {s: "Small", m: 1}');
   });
 
+  it("merges two maps, the right side winning, by top-level key", () => {
+    expect(valueOf("{a: 1, b: {c: 1}} + {b: {d: 2}, e: 3}")).toEqual(
+      new Map<string, Value>([
+        ["a", 1],
+        ["b", new Map([["d", 2]])],
+        ["e", 3],
+      ]),
+    );
+    expect(valueOf("{} + {}")).toEqual(new Map());
+  });
+
   it.each([
     ["{a: 1}.b", { code: "unknownKey", params: { key: "b" }, span: { start: 7, end: 8 } }],
     ["{a: 1}[1]", { code: "typeMismatch", params: { operator: "[]", expected: "string", actual: "number" } }],
@@ -171,6 +183,21 @@ describe("resource references", () => {
     expect(valueOf("#color.red == #color.red")).toBe(true);
     expect(valueOf("#color.red != #color.blue")).toBe(true);
     expect(valueOf("true ? #color.red : #color.blue")).toEqual({ tab: "color", key: "red" });
+  });
+
+  it("evaluates named styles to their map and reports broken and unknown ones", () => {
+    const scope: Scope = {
+      ...scopeOf({}),
+      styleOf: (key) => (key === "card" ? success(new Map([["padding", 3]])) : key === "broken" ? failure(scriptError("divisionByZero", {})) : undefined),
+    };
+    expect(valueOf("#style.card + {borderWidth: 1}", scope)).toEqual(
+      new Map([
+        ["padding", 3],
+        ["borderWidth", 1],
+      ]),
+    );
+    expect(errorOf("#style.broken", scope)).toMatchObject({ code: "styleHasErrors", params: { key: "broken" }, span: { start: 0, end: 13 } });
+    expect(errorOf("#style.missing", scope)).toMatchObject({ code: "unknownResource", params: { tab: "style", key: "missing" } });
   });
 
   it("reports unknown tabs and keys at their position", () => {
@@ -273,7 +300,7 @@ describe("resource references", () => {
     });
 
     it("lists the table tab for unknown tabs", () => {
-      expect(errorOf("#tabel.x")).toMatchObject({ code: "unknownResourceTab", params: { tabs: "#color, #icon, #image, #table" } });
+      expect(errorOf("#tabel.x")).toMatchObject({ code: "unknownResourceTab", params: { tabs: "#color, #icon, #image, #table, #style" } });
     });
   });
 });

@@ -1,4 +1,4 @@
-import type { Value } from "@/script/values";
+import { STYLE_TAB, type Value } from "@/script/values";
 
 export interface Span {
   start: number;
@@ -102,14 +102,20 @@ export function optionEntryExpressions(entries: readonly OptionEntry[] = []): Ex
   return entries.flatMap((entry) => (entry.kind === "map" ? [entry.expression] : entry.value === undefined ? [] : [entry.value]));
 }
 
-export function collectIdentifiers(expression: Expression): string[] {
-  const identifiers = new Set<string>();
+export function styleDependency(key: string) {
+  return `#${STYLE_TAB}.${key}`;
+}
+
+export function collectDependencies(expression: Expression): string[] {
+  const dependencies = new Set<string>();
   walkExpression(expression, (node) => {
     if (node.kind === "identifier") {
-      identifiers.add(node.name);
+      dependencies.add(node.name);
+    } else if (node.kind === "reference" && node.tab === STYLE_TAB) {
+      dependencies.add(styleDependency(node.key));
     }
   });
-  return [...identifiers];
+  return [...dependencies];
 }
 
 export function walkExpression(expression: Expression, visit: (node: Expression) => void) {

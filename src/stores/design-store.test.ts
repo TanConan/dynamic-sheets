@@ -242,3 +242,116 @@ describe("design store", () => {
     expect(design.selectedIds).toEqual([shown.id]);
   });
 });
+
+describe("design store lines", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  function addLine() {
+    const sheet = useSheetStore();
+    const design = useDesignStore();
+    const pageId = sheet.pages[0]?.id ?? "";
+    const line = design.addElement("shape", pageId, { x: 2, y: 2 }, "line");
+    if (line?.type !== "shape") {
+      throw new Error("Line was not added");
+    }
+    return { sheet, design, pageId, line };
+  }
+
+  it("adds a shape of the chosen kind in its own size", () => {
+    const { line } = addLine();
+    expect(line).toMatchObject({
+      display: "line",
+      w: 8,
+      h: 1,
+      points: [
+        [0, 1],
+        [16, 1],
+      ],
+    });
+  });
+
+  it("fits the box to the default line when switching back to a line", () => {
+    const { sheet, line } = addLine();
+    sheet.setLinePoints(line.id, [
+      [4, 4],
+      [12, 14],
+      [20, 6],
+    ]);
+    expect(sheet.findElement(line.id)).toMatchObject({ x: 2, y: 2, w: 8, h: 5 });
+    sheet.setShapeDisplay(line.id, "rectangle");
+    sheet.setShapeDisplay(line.id, "line");
+    expect(sheet.findElement(line.id)).toMatchObject({
+      x: 2,
+      y: 4,
+      w: 8,
+      h: 1,
+      points: [
+        [0, 1],
+        [16, 1],
+      ],
+    });
+  });
+
+  it("previews a dragged point, fits the box and commits it as one step", () => {
+    const { sheet, design, pageId, line } = addLine();
+    design.startPointDrag(line.id, 1, false, pageId, { x: 10, y: 3 });
+    design.updateGesture({ x: 0, y: 0 }, { x: 6, y: 6.2 });
+    expect(design.lineOf(line).rect).toEqual({ x: 2, y: 2, w: 4, h: 4 });
+    expect(sheet.findElement(line.id)).toMatchObject({ w: 8, h: 1 });
+    design.finishGesture();
+    expect(sheet.findElement(line.id)).toMatchObject({
+      x: 2,
+      y: 2,
+      w: 4,
+      h: 4,
+      points: [
+        [0, 1],
+        [8, 8],
+      ],
+    });
+  });
+
+  it("inserts a dragged point between two others", () => {
+    const { sheet, design, pageId, line } = addLine();
+    design.startPointDrag(line.id, 1, true, pageId, { x: 6, y: 2.5 });
+    design.updateGesture({ x: 0, y: 0 }, { x: 6, y: 0 });
+    design.finishGesture();
+    expect(sheet.findElement(line.id)).toMatchObject({
+      y: 0,
+      h: 3,
+      points: [
+        [0, 5],
+        [8, 0],
+        [16, 5],
+      ],
+    });
+  });
+
+  it("moves a point by half a cell with the keyboard and never removes the last two points", () => {
+    const { sheet, design, line } = addLine();
+    design.moveLinePoint(line.id, 0, { x: 0, y: 1 });
+    expect(sheet.findElement(line.id)).toMatchObject({
+      points: [
+        [0, 2],
+        [16, 1],
+      ],
+    });
+    design.removeLinePoint(line.id, 0);
+    expect((sheet.findElement(line.id) as typeof line).points).toHaveLength(2);
+  });
+
+  it("scales the points of a resized line", () => {
+    const { sheet, line } = addLine();
+    sheet.resizeElement(line.id, { x: 2, y: 2, w: 4, h: 1 });
+    expect(sheet.findElement(line.id)).toMatchObject({
+      w: 4,
+      h: 1,
+      points: [
+        [0, 1],
+        [8, 1],
+      ],
+    });
+  });
+});

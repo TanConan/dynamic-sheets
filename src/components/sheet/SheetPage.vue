@@ -2,10 +2,11 @@
 import { computed, shallowRef, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
-import { elementIcons } from "@/components/sheet/element-icons";
+import { newElementIcon } from "@/components/sheet/element-icons";
 import ErrorBadge from "@/components/sheet/ErrorBadge.vue";
 import ProblemsPanel from "@/components/sheet/ProblemsPanel.vue";
 import type { SelectionCaption } from "@/components/sheet/selection-caption";
+import LinePointHandles from "@/components/sheet/LinePointHandles.vue";
 import SelectionFrame from "@/components/sheet/SelectionFrame.vue";
 import SheetElement from "@/components/sheet/SheetElement.vue";
 import IconButton from "@/components/ui/IconButton.vue";
@@ -67,7 +68,7 @@ function groupLabel(groupId: string) {
 
 function elementCaption(element: Element): SelectionCaption {
   return {
-    icon: elementIcons[element.type],
+    icon: newElementIcon(element.type === "shape" ? { type: element.type, display: element.display } : { type: element.type }),
     label: t(`elements.types.${element.type}`),
     ...(isNamedElement(element) && element.name !== "" ? { name: element.name } : {}),
     ...(element.group === null ? {} : { group: groupLabel(element.group) }),
@@ -96,6 +97,10 @@ const linkedElements = computed(() => {
   );
 });
 const resizable = computed(() => design.singleSelection !== undefined && design.gesture?.kind !== "move");
+const editedLine = computed(() => {
+  const single = design.singleSelection;
+  return resizable.value && single?.type === "shape" && single.display === "line" && shownElements.value.includes(single) ? single : undefined;
+});
 const spotlight = computed(() => (design.gesture?.pageId === props.page.id ? design.gesture.pointer : undefined));
 const lastSpotlight = shallowRef<Position>();
 watch(spotlight, (position) => {
@@ -144,9 +149,10 @@ const gridStyle = computed(() => ({
             v-for="element in selectedElements"
             :key="`selection-${element.id}`"
             :rect="design.rectOf(element)"
-            :resize-for="resizable ? element.id : undefined"
+            :resize-for="resizable && editedLine?.id !== element.id ? element.id : undefined"
             :caption="design.singleSelection?.id === element.id ? elementCaption(element) : undefined"
           />
+          <LinePointHandles v-if="editedLine" :key="`points-${editedLine.id}`" :element="editedLine" />
           <div
             v-for="groupId in badgedGroups"
             :key="`badge-${groupId}`"

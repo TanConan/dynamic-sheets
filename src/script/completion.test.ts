@@ -39,6 +39,7 @@ const resources: CompletionResources = {
       ],
     },
   ],
+  styles: [{ key: "heading" }, { key: "framed" }],
 };
 
 function at(sourceWithCaret: string, overrides: Partial<CompletionRequest> = {}) {
@@ -357,6 +358,7 @@ describe("complete", () => {
         { kind: "resourceTab", label: "icon", insert: "icon.", caret: 5, reopen: true },
         { kind: "resourceTab", label: "image", insert: "image.", caret: 6, reopen: true },
         { kind: "resourceTab", label: "table", insert: "table.", caret: 6, reopen: true },
+        { kind: "resourceTab", label: "style", insert: "style.", caret: 6, reopen: true },
       ],
     });
     expect(at("${#col|}", { typed: "l" })).toMatchObject({ from: 3, to: 6, items: [{ label: "color" }] });
@@ -375,6 +377,12 @@ describe("complete", () => {
       ],
     });
     expect(labels(at("${#color.bl|}", { typed: "l" }))).toEqual(["blue"]);
+    expect(at("${#style.|}", { typed: "." })).toMatchObject({
+      items: [
+        { kind: "style", label: "heading" },
+        { kind: "style", label: "framed" },
+      ],
+    });
     expect(at("${#other.|}", { typed: "." })).toBeUndefined();
     expect(at('${"#|"}', { typed: "#" })).toBeUndefined();
   });
@@ -417,8 +425,24 @@ describe("complete", () => {
 
   it("treats an element style field as a style map of the element", () => {
     const style = { mode: "expression", stylePlace: "element" } as const;
-    expect(labels(at("{|}", { ...style, typed: "{" }))).toEqual(["color", "background", "fontSize", "fontWeight", "fontStyle", "textAlign"]);
+    expect(labels(at("{|}", { ...style, typed: "{" }))).toEqual([
+      "color",
+      "background",
+      "fontSize",
+      "fontWeight",
+      "fontStyle",
+      "textAlign",
+      "borderWidth",
+      "borderStyle",
+      "borderColor",
+      "borderRadius",
+      "boxBackground",
+      "padding",
+      "arrowStart",
+      "arrowEnd",
+    ]);
     expect(labels(at("{textAlign: |}", { ...style, typed: " " }))).toEqual(['"start"', '"center"', '"end"']);
+    expect(labels(at("{borderStyle: |}", { ...style, typed: " " }))).toEqual(['"solid"', '"dashed"', '"dotted"', '"double"']);
     expect(labels(at("{a: {|}}", { ...style, typed: "{" }))).toBeUndefined();
   });
 });
@@ -448,7 +472,7 @@ describe("complete in function bodies", () => {
   });
 
   it("lists resources after # and nothing inside comments", () => {
-    expect(labels(inBody("@health = #|", { typed: "#" }))).toEqual(["color", "icon", "image", "table"]);
+    expect(labels(inBody("@health = #|", { typed: "#" }))).toEqual(["color", "icon", "image", "table", "style"]);
     expect(inBody("// @|", { typed: "@" })).toBeUndefined();
   });
 });

@@ -73,7 +73,8 @@
   outline-offset: $offset;
 }
 
-// The thin frame around controls on the sheet: number, dropdown and textarea elements and inline controls. It is an
+// The thin frame around inline controls on the sheet and around segmented controls (elements draw their border with
+// the box style instead). It is an
 // inset shadow, not a border, so it takes no space: a control is exactly as large as its content, and an inline control
 // stays exactly one line high (a thin border is rounded up to a whole pixel and would make the line taller). Children
 // with a background, like the chosen segment, are drawn above it.

@@ -6,7 +6,8 @@ import { DEFAULT_DISPLAYS, DISPLAYS, type DisplayKind } from "@/script/displays"
 import { DEFAULT_IMAGE_FIT, IMAGE_FITS } from "@/script/image-size";
 import { NO_SEGMENTS } from "@/script/number-range";
 import { withMapEntry } from "@/script/map-literal";
-import type { FontStyle, FontWeight, TextAlign } from "@/script/style";
+import type { BorderStyle, FontStyle, FontWeight, StylePropertyName, TextAlign } from "@/script/style";
+import { referenceValue, type ReferenceValue } from "@/script/values";
 
 const cellIndexSchema = z.int().nonnegative();
 const cellCountSchema = z.int().positive();
@@ -91,6 +92,17 @@ export const imageElementSchema = baseElementSchema.extend({
   fit: z.enum(IMAGE_FITS),
 });
 
+export const pointSchema = z.tuple([z.int().nonnegative(), z.int().nonnegative()]);
+
+export const shapeElementSchema = baseElementSchema
+  .extend({
+    type: z.literal("shape"),
+    display: z.enum(DISPLAYS.shape),
+    closed: z.boolean().default(false),
+    points: z.array(pointSchema).default([]),
+  })
+  .refine((shape) => shape.display !== "line" || shape.points.length >= 2, "A line needs at least two points");
+
 export const buttonElementSchema = baseElementSchema.extend({
   type: z.literal("button"),
   label: z.string(),
@@ -109,6 +121,7 @@ export const elementSchema = z.discriminatedUnion("type", [
   choiceElementSchema,
   imageElementSchema,
   buttonElementSchema,
+  shapeElementSchema,
 ]);
 
 export type Option = z.infer<typeof optionSchema>;
@@ -125,6 +138,9 @@ export type OptionKeyProblem = "required" | "duplicate";
 export type InputElement = ElementOfType<"number" | "checkbox" | "choice">;
 export type FillableElement = Extract<SheetElement, { enabledWhen: string }>;
 export type ButtonElement = ElementOfType<"button">;
+export type ShapeElement = ElementOfType<"shape">;
+export type ShapeDisplay = ShapeElement["display"];
+export type Point = z.infer<typeof pointSchema>;
 export type ElementField =
   | "name"
   | "content"
@@ -145,7 +161,7 @@ export type ElementField =
   | `option:${string}`
   | `argument:${string}`;
 
-export const ELEMENT_DIALOG_TABS = ["content", "variable", "button", "options", "image", "style", "layout"] as const;
+export const ELEMENT_DIALOG_TABS = ["content", "variable", "button", "options", "image", "shape", "style", "layout"] as const;
 
 export type ElementDialogTab = (typeof ELEMENT_DIALOG_TABS)[number];
 
@@ -154,14 +170,79 @@ export interface ElementStyleDefaults {
   fontWeight: FontWeight;
   fontStyle: FontStyle;
   textAlign: TextAlign;
+  borderWidth: number;
+  borderStyle: BorderStyle;
+  borderColor: ReferenceValue;
+  borderRadius: number;
+  padding: number;
+  arrowStart: boolean;
+  arrowEnd: boolean;
 }
 
-export const elementTypes = ["text", "label", "image", "textarea", "number", "checkbox", "choice", "button"] as const satisfies readonly ElementType[];
+export const elementTypes = ["text", "label", "image", "shape", "textarea", "number", "checkbox", "choice", "button"] as const satisfies readonly ElementType[];
+
+export interface NewElement {
+  type: ElementType;
+  display?: ShapeDisplay;
+}
 
 export const elementTypeGroups = [
-  { kind: "static", types: ["text", "label", "image"] },
-  { kind: "fillable", types: ["textarea", "number", "checkbox", "choice", "button"] },
-] as const satisfies readonly { kind: string; types: readonly ElementType[] }[];
+  {
+    kind: "static",
+    entries: [
+      { type: "text" },
+      { type: "label" },
+      { type: "image" },
+      { type: "shape", display: "rectangle" },
+      { type: "shape", display: "ellipse" },
+      { type: "shape", display: "line" },
+    ],
+  },
+  { kind: "fillable", entries: [{ type: "textarea" }, { type: "number" }, { type: "checkbox" }, { type: "choice" }, { type: "button" }] },
+] as const satisfies readonly { kind: string; entries: readonly NewElement[] }[];
+
+export const TEXT_STYLE_PROPERTIES = [
+  "fontSize",
+  "textAlign",
+  "fontWeight",
+  "fontStyle",
+  "color",
+  "background",
+] as const satisfies readonly StylePropertyName[];
+
+export const BOX_STYLE_PROPERTIES = [
+  "borderWidth",
+  "borderStyle",
+  "borderColor",
+  "borderRadius",
+  "boxBackground",
+  "padding",
+  "arrowStart",
+  "arrowEnd",
+] as const satisfies readonly StylePropertyName[];
+
+const ARROW_STYLE_PROPERTIES: readonly StylePropertyName[] = ["arrowStart", "arrowEnd"];
+
+export function appliedStyleProperties(element: SheetElement): ReadonlySet<StylePropertyName> {
+  const box = BOX_STYLE_PROPERTIES.filter((name) => !ARROW_STYLE_PROPERTIES.includes(name));
+  switch (element.type) {
+    case "shape":
+      return new Set([
+        ...box.filter((name) => name !== "padding" && (name !== "borderRadius" || element.display !== "ellipse")),
+        ...(element.display === "line" && !element.closed ? ARROW_STYLE_PROPERTIES : []),
+      ]);
+    case "image":
+      return new Set(box);
+    case "checkbox":
+      return new Set<StylePropertyName>(["color", "background", ...box]);
+    default:
+      return new Set([...TEXT_STYLE_PROPERTIES, ...box]);
+  }
+}
+
+export function hasDefaultFrame(element: SheetElement) {
+  return element.type === "textarea" || ((element.type === "number" || element.type === "choice") && element.display === "dropdown");
+}
 
 export const defaultElementSizes: Record<ElementType, { w: number; h: number }> = {
   text: { w: 8, h: 2 },
@@ -172,7 +253,18 @@ export const defaultElementSizes: Record<ElementType, { w: number; h: number }> 
   choice: { w: 8, h: 2 },
   image: { w: 10, h: 10 },
   button: { w: 6, h: 2 },
+  shape: { w: 8, h: 4 },
 };
+
+export const SHAPE_SIZES: Record<ShapeDisplay, { w: number; h: number }> = {
+  rectangle: { w: 8, h: 4 },
+  ellipse: { w: 4, h: 4 },
+  line: { w: 8, h: 1 },
+};
+
+export function newElementSize({ type, display }: NewElement) {
+  return type === "shape" && display !== undefined ? SHAPE_SIZES[display] : defaultElementSizes[type];
+}
 
 const defaultNameBases: Partial<Record<ElementType, string>> = {
   number: "number",
@@ -225,7 +317,10 @@ export function optionKeyProblem(options: readonly Option[], optionId: string, k
 
 export function elementDialogTabs(type: ElementType): ElementDialogTab[] {
   if (type === "image") {
-    return ["image", "layout"];
+    return ["image", "style", "layout"];
+  }
+  if (type === "shape") {
+    return ["shape", "style", "layout"];
   }
   if (type === "button") {
     return ["button", "style", "layout"];
@@ -278,8 +373,30 @@ export function styleSource(style: { [Name in keyof ElementStyleDefaults]?: Elem
   return Object.entries(style).reduce((source, [name, value]) => withMapEntry(source, name, value), "");
 }
 
-export function elementStyleDefaults(type: ElementType): ElementStyleDefaults {
-  return { fontSize: 10, fontWeight: "regular", fontStyle: "normal", textAlign: type === "number" ? "center" : "start" };
+const DEFAULT_BORDER_WIDTH = 0.5;
+const DEFAULT_FRAME_RADIUS = 3;
+
+export const BASE_STYLE_DEFAULTS: ElementStyleDefaults = {
+  fontSize: 10,
+  fontWeight: "regular",
+  fontStyle: "normal",
+  textAlign: "start",
+  borderWidth: 0,
+  borderStyle: "solid",
+  borderColor: referenceValue("color", "border"),
+  borderRadius: 0,
+  padding: 0,
+  arrowStart: false,
+  arrowEnd: false,
+};
+
+export function elementStyleDefaults(element: SheetElement): ElementStyleDefaults {
+  return {
+    ...BASE_STYLE_DEFAULTS,
+    ...(element.type === "number" ? { textAlign: "center" } : {}),
+    ...(hasDefaultFrame(element) || element.type === "shape" ? { borderWidth: DEFAULT_BORDER_WIDTH } : {}),
+    ...(hasDefaultFrame(element) ? { borderRadius: DEFAULT_FRAME_RADIUS } : {}),
+  };
 }
 
 export function defaultBackgroundKey(type: ElementType): ThemeColorKey | undefined {
@@ -328,6 +445,7 @@ export function createElement<Type extends ElementType>(
     choice: () => ({ ...base, type: "choice", name, options: [], display: DEFAULT_DISPLAYS.choice, orientation: "vertical", enabledWhen: "" }),
     image: () => ({ ...base, type: "image", source: "", fit: DEFAULT_IMAGE_FIT }),
     button: () => ({ ...base, type: "button", label: buttonLabel, function: "", arguments: {}, enabledWhen: "", confirmation: "" }),
+    shape: () => ({ ...base, type: "shape", display: DEFAULT_DISPLAYS.shape, closed: false, points: [] }),
   };
 
   return elements[type]() as ElementOfType<Type>;

@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { computed } from "vue";
 
 import {
+  appliedStyleProperties,
   argumentField,
   elementStyleDefaults,
   isFillableElement,
@@ -27,6 +28,7 @@ import {
   functionTarget,
   FUNCTION_TAB,
   parseFunctionBody,
+  parseNamedStyle,
   runFunction,
   sourceLiteral,
   evaluateStyle,
@@ -34,6 +36,7 @@ import {
   expressionOccurrences,
   failure,
   isReferenceColumnType,
+  isMapValue,
   isValidIdentifier,
   parseExpressionField,
   parseTemplate,
@@ -42,6 +45,7 @@ import {
   richTextOf,
   scriptError,
   scriptErrorKey,
+  STYLE_TAB,
   success,
   TABLE_TAB,
   templateDeclarations,
@@ -63,6 +67,7 @@ import {
   type Scope,
   type ScriptError,
   type Span,
+  type StylePropertyName,
   type Template,
   type Value,
   type ValueStyle,
@@ -130,13 +135,22 @@ export interface FunctionUse {
   expressionStart: number;
 }
 
-export type Use = ElementUse | TableCellUse | GroupUse | MemberUse | FunctionUse;
+export interface StyleUse {
+  kind: "style";
+  target: string;
+  style: string;
+  span: Span;
+  expression: string;
+  expressionStart: number;
+}
+
+export type Use = ElementUse | TableCellUse | GroupUse | MemberUse | FunctionUse | StyleUse;
 
 export type ButtonRun = { ok: true; values: Values } | ({ ok: false } & RunFailure);
 
 export const GROUP_TAB = "group";
 
-export type UnknownResourceTab = ReferenceTab | typeof TABLE_TAB;
+export type UnknownResourceTab = ReferenceTab | typeof TABLE_TAB | typeof STYLE_TAB;
 
 export interface VariableEntry {
   name: string;
@@ -151,7 +165,7 @@ export interface UnknownResourceEntry {
   uses: Use[];
 }
 
-export type ElementStyle = ElementStyleDefaults & { color?: ReferenceValue };
+export type ElementStyle = ElementStyleDefaults & Pick<ValueStyle, "color" | "background" | "boxBackground">;
 
 export interface ElementProblem {
   error: ScriptError;
@@ -223,7 +237,9 @@ export const useScriptStore = defineStore("script", () => {
 
   const tablesByKey = computed(() => new Map(sheetStore.tables.map((table) => [table.key, table])));
 
-  const evaluation = computed(() => evaluateVariables(definitions.value, { hasResource, tableOf }));
+  const parsedStyles = computed(() => new Map(sheetStore.styles.map((style) => [style.key, parseNamedStyle(style.style)])));
+
+  const evaluation = computed(() => evaluateVariables(definitions.value, { hasResource, tableOf }, parsedStyles.value));
 
   const parsedFunctions = computed(
     () =>
@@ -246,6 +262,7 @@ export const useScriptStore = defineStore("script", () => {
       isAssignable,
       hasResource,
       tableOf,
+      styleOf,
     }),
   );
 
@@ -302,6 +319,7 @@ export const useScriptStore = defineStore("script", () => {
         ...memberUses,
         ...sheetStore.tables.flatMap(tableCellUses),
         ...[...parsedFunctions.value.values()].flatMap(functionUsesIn),
+        ...sheetStore.styles.flatMap((style) => styleUsesIn(style.key, style.style, parsedStyles.value.get(style.key))),
       ],
       (use) => use.target,
     );
@@ -335,6 +353,7 @@ export const useScriptStore = defineStore("script", () => {
     icon: unknownResourcesOf("icon"),
     image: unknownResourcesOf("image"),
     table: unknownResourcesOf(TABLE_TAB),
+    style: unknownResourcesOf(STYLE_TAB),
   }));
 
   function unknownResourcesOf(tab: UnknownResourceTab) {
@@ -632,6 +651,7 @@ export const useScriptStore = defineStore("script", () => {
         isAssignable,
         hasResource,
         tableOf,
+        styleOf,
       }).get(draft.name) ?? []
     );
   }
@@ -641,6 +661,7 @@ export const useScriptStore = defineStore("script", () => {
     return evaluateVariables(
       parsed.flatMap((element) => definitionsOf(element, values)),
       { hasResource, tableOf },
+      parsedStyles.value,
     );
   }
 
@@ -674,6 +695,7 @@ export const useScriptStore = defineStore("script", () => {
       random,
       hasResource,
       tableOf,
+      styleOf: (key) => now().styleOf?.(key),
       read: (name) => now().variables.get(name)?.result,
       write: (name, value, span) => {
         writeValue(values, now(), name, value, span);
@@ -732,13 +754,52 @@ export const useScriptStore = defineStore("script", () => {
     return tablesByKey.value.get(key);
   }
 
+  function styleOf(key: string): Result<Value> | undefined {
+    return evaluation.value.styles.get(key);
+  }
+
+  function namedStyleOf(key: string): ValueStyle | undefined {
+    const result = styleOf(key);
+    return result?.ok && isMapValue(result.value) ? (Object.fromEntries(result.value) as ValueStyle) : undefined;
+  }
+
+  function styleErrorsOf(key: string): ScriptError[] {
+    const result = styleOf(key);
+    return result === undefined || result.ok ? [] : [result.error];
+  }
+
+  function styleOfSource(source: string): Result<ValueStyle> {
+    const parsed = parseNamedStyle(source);
+    return parsed.ok ? evaluateStyle(parsed.value, evaluation.value, "element") : parsed;
+  }
+
+  function evaluateStyleDraft(key: string | null, nextKey: string, source: string): Result<ValueStyle> {
+    const styles = new Map(parsedStyles.value);
+    if (key !== null) {
+      styles.delete(key);
+    }
+    styles.set(nextKey, parseNamedStyle(source));
+    const result = evaluateVariables(definitions.value, { hasResource, tableOf }, styles).styles.get(nextKey);
+    if (result === undefined || !result.ok) {
+      return result ?? failure(scriptError("unknownResource", { tab: STYLE_TAB, key: nextKey }));
+    }
+    return isMapValue(result.value)
+      ? success(Object.fromEntries(result.value) as ValueStyle)
+      : failure(scriptError("expectedType", { expected: "map", actual: typeOf(result.value) }));
+  }
+
   function isKnownResource(tab: UnknownResourceTab, key: string) {
-    return tab === TABLE_TAB ? tablesByKey.value.has(key) : hasResource(tab, key);
+    if (tab === TABLE_TAB) {
+      return tablesByKey.value.has(key);
+    }
+    return tab === STYLE_TAB ? parsedStyles.value.has(key) : hasResource(tab, key);
   }
 
   function elementStyleOf(element: SheetElement): ElementStyle {
     const style = stableElementStyles(element.id);
-    return { ...elementStyleDefaults(element.type), ...(style?.ok ? style.value : {}) };
+    const applied = appliedStyleProperties(element);
+    const written = style?.ok ? Object.entries(style.value).filter(([name]) => applied.has(name as StylePropertyName)) : [];
+    return { ...elementStyleDefaults(element), ...Object.fromEntries(written) };
   }
 
   function referencedKeys(tab: string, elementIds: readonly string[]): string[] {
@@ -911,6 +972,11 @@ export const useScriptStore = defineStore("script", () => {
     usesOf,
     hasResource,
     tableOf,
+    styleOf,
+    namedStyleOf,
+    styleErrorsOf,
+    styleOfSource,
+    evaluateStyleDraft,
     elementStyleOf,
     referencedKeys,
     referencedResources,
@@ -982,6 +1048,7 @@ function parseElementContent(element: SheetElement, values: Values): ParsedEleme
     case "choice":
       return { element, optionLabels: element.options.map((option) => parseTemplate(option.label, { allowDeclarations: false })) };
     case "checkbox":
+    case "shape":
       return { element };
     case "image":
       return element.source.trim() === "" ? { element } : { element, source: parseExpressionField(element.source) };
@@ -1007,6 +1074,7 @@ function definitionsOf({ element, content, numberFields: fields }: ParsedElement
     case "label":
     case "image":
     case "button":
+    case "shape":
       return [];
     case "textarea": {
       if (content === undefined) {
@@ -1086,6 +1154,19 @@ function functionUsesIn({ name, body }: ParsedFunction): FunctionUse[] {
     expression: body.source.slice(occurrence.expression.start, occurrence.expression.end),
     expressionStart: occurrence.expression.start,
   }));
+}
+
+function styleUsesIn(key: string, source: string, parsed: Result<Expression> | undefined): StyleUse[] {
+  return parsed?.ok && source.trim() !== ""
+    ? expressionOccurrences(parsed.value).map((occurrence) => ({
+        kind: "style",
+        target: occurrence.target,
+        style: key,
+        span: occurrence.span,
+        expression: source.slice(occurrence.expression.start, occurrence.expression.end),
+        expressionStart: occurrence.expression.start,
+      }))
+    : [];
 }
 
 function buttonUsesIn(

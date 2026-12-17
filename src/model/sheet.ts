@@ -7,6 +7,7 @@ import { sheetFunctionSchema } from "@/model/sheet-functions";
 import { groupProblems, sheetGroupSchema } from "@/model/sheet-groups";
 import { sheetIconSchema } from "@/model/sheet-icons";
 import { sheetImageSchema } from "@/model/sheet-images";
+import { sheetStyleSchema } from "@/model/sheet-styles";
 import { sheetTableSchema } from "@/model/sheet-tables";
 
 export const SHEET_FORMAT = "dynamic-sheet";
@@ -49,6 +50,7 @@ export const sheetSchema = z
       icons: z.array(sheetIconSchema).default([]),
       images: z.array(sheetImageSchema).default([]),
       tables: z.array(sheetTableSchema).default([]),
+      styles: z.array(sheetStyleSchema).default([]),
       groups: z.array(sheetGroupSchema).default([]),
       functions: z.array(sheetFunctionSchema).default([]),
     }),
@@ -78,6 +80,9 @@ export const sheetSchema = z
     }
     for (const key of duplicates(sheet.resources.tables.map((table) => table.key))) {
       context.addIssue({ code: "custom", message: `Duplicate table "${key}"`, path: ["resources", "tables"] });
+    }
+    for (const key of duplicates(sheet.resources.styles.map((style) => style.key))) {
+      context.addIssue({ code: "custom", message: `Duplicate style "${key}"`, path: ["resources", "styles"] });
     }
     for (const key of duplicates(sheet.resources.groups.map((group) => group.key))) {
       context.addIssue({ code: "custom", message: `Duplicate group "${key}"`, path: ["resources", "groups"] });
@@ -139,7 +144,7 @@ export function createSheet(firstPageName: string): Sheet {
       grid: { cellSize: 5 },
       pages: [createPage(firstPageName)],
     },
-    resources: { colors: defaultColors(), icons: [], images: [], tables: [], groups: [], functions: [] },
+    resources: { colors: defaultColors(), icons: [], images: [], tables: [], styles: [], groups: [], functions: [] },
     values: {},
   };
 }

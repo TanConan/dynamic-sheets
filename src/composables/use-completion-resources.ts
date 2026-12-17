@@ -21,5 +21,6 @@ export function useCompletionResources() {
       return { key: image.key, ...(url === undefined ? {} : { preview: { kind: "image", url } }) };
     }),
     tables: sheetStore.tables.map((table) => ({ key: table.key, columns: table.columns.map(({ key, label }) => ({ key, label })) })),
+    styles: sheetStore.styles.map((style) => ({ key: style.key })),
   }));
 }

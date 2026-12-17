@@ -4,8 +4,9 @@ import { colorValue, colorValueSchema, sheetColor, type ColorValue } from "@/mod
 import { functionContentOf, functionContentSchema, functionReferences, renameFunctionReferences, type FunctionContent } from "@/model/sheet-functions";
 import { iconContentSchema, type IconContent } from "@/model/sheet-icons";
 import { imageContentSchema, type ImageContent } from "@/model/sheet-images";
+import { renameStyleReferences, styleContentSchema, styleReferences, type StyleContent } from "@/model/sheet-styles";
 import { referencedResourceKeys, renameCellReferences, tableContentSchema, type TableContent } from "@/model/sheet-tables";
-import { TABLE_TAB } from "@/script";
+import { STYLE_TAB, TABLE_TAB } from "@/script";
 import { FUNCTION_TAB } from "@/script/function-references";
 
 export const colorKind: ResourceKind = {
@@ -79,7 +80,19 @@ export const functionKind: ResourceKind = {
   referencesOf: (content) => functionReferences(content as FunctionContent),
 };
 
-export const RESOURCE_KINDS: readonly ResourceKind[] = [...CELL_KINDS, tableKind, functionKind];
+export const styleKind: ResourceKind = {
+  tab: "styles",
+  referenceTab: STYLE_TAB,
+  schema: styleContentSchema,
+  resourcesOf: (sheet) => Object.fromEntries(sheet.resources.styles.map(({ key, style }) => [key, { style }])),
+  add: (sheet, key, content) => {
+    sheet.resources.styles.push({ key, style: (content as StyleContent).style });
+  },
+  renameReferences: (content, renames) => renameStyleReferences(content as StyleContent, renames),
+  referencesOf: (content) => styleReferences(content as StyleContent),
+};
+
+export const RESOURCE_KINDS: readonly ResourceKind[] = [...CELL_KINDS, tableKind, styleKind, functionKind];
 
 export function sheetFileIds(sheet: Sheet): string[] {
   return [...new Set(resourceFiles(sheetResources(sheet, RESOURCE_KINDS), RESOURCE_KINDS))];

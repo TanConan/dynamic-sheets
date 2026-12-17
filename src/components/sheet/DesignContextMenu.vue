@@ -9,10 +9,12 @@ import MenuSubmenu from "@/components/ui/MenuSubmenu.vue";
 import { commandKey, isApplePlatform, shiftKey } from "@/components/ui/shortcut-keys";
 import { useAddElement } from "@/composables/use-add-element";
 import { useElementClipboard } from "@/composables/use-element-clipboard";
-import { isNamedElement, type ElementType } from "@/model/elements";
+import { isNamedElement, type NewElement } from "@/model/elements";
 import { useDesignStore, type PageCell } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
 import { useGroupStore } from "@/stores/group-store";
+import { MIN_LINE_POINTS } from "@/model/shapes";
+import { parseStyleSource } from "@/script";
 import { useSheetStore } from "@/stores/sheet-store";
 import IconBringToFront from "~icons/lucide/bring-to-front";
 import IconClipboardPaste from "~icons/lucide/clipboard-paste";
@@ -22,6 +24,7 @@ import IconFileCog from "~icons/lucide/file-cog";
 import IconFolderMinus from "~icons/lucide/folder-minus";
 import IconFolderPlus from "~icons/lucide/folder-plus";
 import IconGroup from "~icons/lucide/group";
+import IconPaintbrush from "~icons/lucide/paintbrush";
 import IconPencil from "~icons/lucide/pencil";
 import IconPlus from "~icons/lucide/plus";
 import IconScissors from "~icons/lucide/scissors";
@@ -31,7 +34,7 @@ import IconTag from "~icons/lucide/tag";
 import IconTrash from "~icons/lucide/trash";
 import IconUngroup from "~icons/lucide/ungroup";
 
-export type DesignMenuTarget = { kind: "selection" } | { kind: "space"; cell?: PageCell };
+export type DesignMenuTarget = { kind: "selection" } | { kind: "space"; cell?: PageCell } | { kind: "point"; elementId: string; index: number };
 
 const props = defineProps<{
   target: DesignMenuTarget;
@@ -72,17 +75,44 @@ function editGroup() {
   }
 }
 
+const NO_STYLE = "";
+
+const selectedNamedStyle = computed(() => {
+  const bases = new Set(design.selectedElements.map((element) => (element.style.trim() === "" ? NO_STYLE : parseStyleSource(element.style)?.base)));
+  const [base] = bases;
+  return bases.size === 1 ? base : undefined;
+});
+
+function setNamedStyle(key: string) {
+  design.setSelectionNamedStyle(key === NO_STYLE ? undefined : key);
+}
+
 const clickedCell = computed(() => (props.target.kind === "space" ? props.target.cell : undefined));
+
+const removablePoint = computed(() => {
+  const { target } = props;
+  if (target.kind !== "point") {
+    return undefined;
+  }
+  const element = sheetStore.findElement(target.elementId);
+  return element?.type === "shape" && element.points.length > MIN_LINE_POINTS ? target : undefined;
+});
+
+function removePoint() {
+  if (removablePoint.value !== undefined) {
+    design.removeLinePoint(removablePoint.value.elementId, removablePoint.value.index);
+  }
+}
 
 function paste() {
   void clipboard.pasteFromClipboard(clickedCell.value === undefined ? undefined : { kind: "cell", ...clickedCell.value });
 }
 
-function addElement(type: ElementType) {
+function addElement(entry: NewElement) {
   if (clickedCell.value === undefined) {
-    addInView(type);
+    addInView(entry);
   } else {
-    addAt(type, clickedCell.value);
+    addAt(entry, clickedCell.value);
   }
 }
 </script>
@@ -112,6 +142,17 @@ function addElement(type: ElementType) {
     >
       {{ t("design.removeFromGroup") }}
     </MenuItem>
+    <MenuSubmenu v-if="sheetStore.styles.length > 0" :icon="IconPaintbrush" :label="t('design.namedStyle')">
+      <MenuItem
+        v-for="key in [NO_STYLE, ...sheetStore.styles.map((style) => style.key)]"
+        :key="key"
+        :checked="selectedNamedStyle === key"
+        @select="setNamedStyle(key)"
+      >
+        <span v-if="key === NO_STYLE">{{ t("design.noNamedStyle") }}</span>
+        <code v-else>{{ key }}</code>
+      </MenuItem>
+    </MenuSubmenu>
     <MenuSeparator />
     <MenuItem :icon="IconScissors" :shortcut="`${commandKey}X`" @select="clipboard.cutSelection">{{ t("design.cut") }}</MenuItem>
     <MenuItem :icon="IconCopy" :shortcut="`${commandKey}C`" @select="clipboard.copySelection">{{ t("design.copy") }}</MenuItem>
@@ -121,6 +162,11 @@ function addElement(type: ElementType) {
     <MenuItem :icon="IconSendToBack" @select="design.sendSelectionToBack">{{ t("design.sendToBack") }}</MenuItem>
     <MenuSeparator />
     <MenuItem :icon="IconTrash" :shortcut="deleteKey" danger @select="design.removeSelection">{{ t("design.delete") }}</MenuItem>
+  </template>
+  <template v-else-if="target.kind === 'point'">
+    <MenuItem :icon="IconTrash" :shortcut="deleteKey" :disabled="removablePoint === undefined" danger @select="removePoint">
+      {{ t("design.removePoint") }}
+    </MenuItem>
   </template>
   <template v-else>
     <MenuSubmenu :icon="IconPlus" :label="t('design.addElement')">

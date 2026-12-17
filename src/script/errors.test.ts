@@ -22,6 +22,8 @@ const errorCodes = {
   elementOnlyStyle: true,
   invalidStyleValue: true,
   fontSizeNotPositive: true,
+  negativeLength: true,
+  styleHasErrors: true,
   displayNotForType: true,
   invalidArgumentCount: true,
   tooFewArguments: true,

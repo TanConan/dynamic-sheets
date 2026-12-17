@@ -17,6 +17,8 @@ const props = defineProps<{
   hideLabel?: boolean;
   multiline?: boolean;
   stylePlace?: StylePlace;
+  autofocus?: boolean;
+  caret?: number;
 }>();
 
 const model = defineModel<string>({ required: true });
@@ -50,6 +52,8 @@ function controlAttrs(control: { id: string; "aria-describedby"?: string; "aria-
     "aria-describedby": [fieldMarkerDescriptionIds(markerId, marker.value), control["aria-describedby"]].filter(Boolean).join(" "),
     "aria-invalid": control["aria-invalid"] ? "true" : undefined,
     "aria-multiline": props.multiline ? "true" : "false",
+    "data-autofocus": props.autofocus || undefined,
+    "data-caret": props.autofocus && props.caret !== undefined ? String(props.caret) : undefined,
   };
 }
 </script>

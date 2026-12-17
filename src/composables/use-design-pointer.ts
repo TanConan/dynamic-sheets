@@ -77,6 +77,11 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
       startResize(event, handle);
       return;
     }
+    const pointHandle = event.target.closest<HTMLElement>("[data-line-point], [data-line-insert]");
+    if (pointHandle !== null) {
+      startPointDrag(event, pointHandle);
+      return;
+    }
 
     const node = elementNodeOf(event.target);
     const grid = node === null ? null : pageGridOf(node);
@@ -124,6 +129,20 @@ export function useDesignPointer(viewport: Readonly<ShallowRef<HTMLElement | nul
     }
     press = { kind: "resize", grid, start: clientPoint(event) };
     design.startResize(elementId, direction, pageId, pointerCell(grid, sheetStore.grid.columns, clientPoint(event)));
+    capture(event);
+  }
+
+  function startPointDrag(event: PointerEvent, handle: HTMLElement) {
+    const grid = pageGridOf(handle);
+    const elementId = handle.closest<HTMLElement>("[data-line-for]")?.dataset.lineFor;
+    const pageId = grid?.dataset.pageId;
+    const insert = handle.dataset.lineInsert !== undefined;
+    const index = Number(insert ? handle.dataset.lineInsert : handle.dataset.linePoint);
+    if (grid === null || elementId === undefined || pageId === undefined || Number.isNaN(index)) {
+      return;
+    }
+    press = { kind: "resize", grid, start: clientPoint(event) };
+    design.startPointDrag(elementId, index, insert, pageId, pointerCell(grid, sheetStore.grid.columns, clientPoint(event)));
     capture(event);
   }
 

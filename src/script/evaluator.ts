@@ -10,11 +10,12 @@ import {
   isReferenceTab,
   isReferenceValue,
   isStringValue,
-  REFERENCE_TABS,
+  RESOURCE_REFERENCE_TABS,
   referenceIn,
   referenceLiteral,
   referenceValue,
   sourceLiteral,
+  STYLE_TAB,
   TABLE_TAB,
   typeOf,
   valuesEqual,
@@ -29,6 +30,7 @@ export interface Scope {
   random?(): number;
   hasResource(tab: ReferenceTab, key: string): boolean;
   tableOf(key: string): LookupTable | undefined;
+  styleOf?(key: string): Result<Value> | undefined;
 }
 
 export function evaluateExpression(expression: Expression, scope: Scope): Result<Value> {
@@ -81,13 +83,24 @@ function evaluateAccess(expression: Extract<Expression, { kind: "access" }>, sco
 
 function resolveReference(expression: Extract<Expression, { kind: "reference" }>, scope: Scope): Value {
   const { tab, key } = expression;
+  if (tab === STYLE_TAB) {
+    return resolveStyle(key, expression.span, scope);
+  }
   if (!isReferenceTab(tab)) {
-    return raise("unknownResourceTab", { tab, tabs: [...REFERENCE_TABS, TABLE_TAB].map((known) => `#${known}`).join(", ") }, expression.tabSpan);
+    return raise("unknownResourceTab", { tab, tabs: RESOURCE_REFERENCE_TABS.map((known) => `#${known}`).join(", ") }, expression.tabSpan);
   }
   if (!scope.hasResource(tab, key)) {
     return raise("unknownResource", { tab, key }, expression.span);
   }
   return referenceValue(tab, key);
+}
+
+function resolveStyle(key: string, span: Span, scope: Scope): Value {
+  const style = scope.styleOf?.(key);
+  if (style === undefined) {
+    return raise("unknownResource", { tab: STYLE_TAB, key }, span);
+  }
+  return style.ok ? style.value : raise("styleHasErrors", { key }, span);
 }
 
 type LookupExpression = Extract<Expression, { kind: "lookup" }>;
@@ -190,6 +203,9 @@ function evaluateBinary(expression: BinaryExpression, scope: Scope): Value {
     case "!=":
       return !valuesEqual(left, right);
     case "+":
+      if (isMapValue(left) && isMapValue(right)) {
+        return new Map([...left, ...right]);
+      }
       if (concatenates(left) || concatenates(right)) {
         rejectImage(left, leftExpression.span);
         rejectImage(right, rightExpression.span);

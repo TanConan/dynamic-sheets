@@ -5,6 +5,7 @@ import { gridSize, rectsOverlap } from "@/model/layout";
 import { sheetSchema } from "@/model/sheet";
 import { createShowcaseSheet } from "@/model/showcase-sheet";
 import { DEFAULT_DISPLAYS, DISPLAYS, VALUE_DISPLAYS, type DisplayKind } from "@/script/displays";
+import { SUBJECT_DISPLAYS } from "@/script/options";
 
 describe("showcase sheet", () => {
   const sheet = createShowcaseSheet();
@@ -32,14 +33,14 @@ describe("showcase sheet", () => {
     expect(elementTypes.filter((type) => !shown.has(type))).toEqual([]);
   });
 
-  it("shows every display as an element and inline", () => {
+  it("shows every display as an element and inline where it has an inline variant", () => {
     for (const kind of Object.keys(DISPLAYS) as DisplayKind[]) {
       for (const display of DISPLAYS[kind]) {
         expect(
           elements.some((element) => element.type === kind && element.display === display),
           `${kind} element with display ${display}`,
         ).toBe(true);
-        if (display !== DEFAULT_DISPLAYS[kind]) {
+        if (display !== DEFAULT_DISPLAYS[kind] && kind in SUBJECT_DISPLAYS) {
           expect(
             textareaValues.some((value) => value.includes(`display: "${display}"`)),
             `inline ${kind} with display ${display}`,
@@ -73,6 +74,14 @@ describe("showcase sheet", () => {
     const conditioned = new Set<string>(elements.flatMap((element) => (isFillableElement(element) && element.enabledWhen !== "" ? [element.type] : [])));
     expect(fillable.filter((type) => !conditioned.has(type))).toEqual([]);
     expect(textareaValues.some((value) => value.includes("enabled: "))).toBe(true);
+  });
+
+  it("shows named styles, built on each other, with errors and unknown ones", () => {
+    const keys = new Set(sheet.resources.styles.map((namedStyle) => namedStyle.key));
+    const used = elements.flatMap((element) => [...element.style.matchAll(/#style\.(\w+)/g)].map((match) => match[1] ?? ""));
+    expect(sheet.resources.styles.some((namedStyle) => namedStyle.style.includes("#style."))).toBe(true);
+    expect(used.some((key) => !keys.has(key))).toBe(true);
+    expect([...keys].every((key) => used.includes(key) || sheet.resources.styles.some((other) => other.style.includes(`#style.${key}`)))).toBe(true);
   });
 
   it("shows functions and buttons that run them", () => {

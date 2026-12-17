@@ -291,11 +291,21 @@ describe("script store", () => {
     it("evaluates the element style over its defaults and reports its errors on the Style field", () => {
       const { sheet, script, add } = setup();
       const amount = add("number", { name: "amount", style: "{fontSize: 14, color: #color.red}" });
+      const frame = {
+        borderWidth: 0.5,
+        borderStyle: "solid",
+        borderColor: { tab: "color", key: "border" },
+        borderRadius: 3,
+        padding: 0,
+        arrowStart: false,
+        arrowEnd: false,
+      };
       expect(script.elementStyleOf(amount)).toEqual({
         fontSize: 14,
         fontWeight: "regular",
         fontStyle: "normal",
         textAlign: "center",
+        ...frame,
         color: { tab: "color", key: "red" },
       });
 
@@ -305,9 +315,38 @@ describe("script store", () => {
         fontWeight: "regular",
         fontStyle: "normal",
         textAlign: "center",
+        ...frame,
       });
       expect(script.fieldErrorsOf(amount.id).style).toMatchObject([{ code: "unknownResource" }]);
       expect(script.errorsOf(amount.id)).toMatchObject([{ code: "unknownResource" }]);
+    });
+
+    it("builds element styles on named styles and ignores what the element cannot use", () => {
+      const { sheet, script, add } = setup();
+      sheet.addStyle({ key: "framed", style: "{borderWidth: 1, padding: 2, color: #color.red}" });
+      const title = add("text", { style: "#style.framed + {padding: 4}" });
+      const image = add("image", { style: "#style.framed" });
+      expect(script.elementStyleOf(title)).toMatchObject({ borderWidth: 1, padding: 4, color: { key: "red" } });
+      expect(script.elementStyleOf(image)).toMatchObject({ borderWidth: 1, padding: 2 });
+      expect(script.elementStyleOf(image)).not.toHaveProperty("color");
+      expect(script.usesOf("#style.framed")).toMatchObject([
+        { elementId: title.id, field: "style" },
+        { elementId: image.id, field: "style" },
+      ]);
+      expect(script.usesOf("#color.red")).toMatchObject([{ kind: "style", style: "framed" }]);
+    });
+
+    it("reports broken and unknown named styles at their references", () => {
+      const { sheet, script, add } = setup();
+      sheet.addStyle({ key: "broken", style: "{borderWidth: -1}" });
+      sheet.addStyle({ key: "loop", style: "#style.loop + {padding: 1}" });
+      const title = add("text", { style: "#style.broken" });
+      const other = add("text", { style: "#style.missing" });
+      expect(script.styleErrorsOf("broken")).toMatchObject([{ code: "negativeLength" }]);
+      expect(script.styleErrorsOf("loop")).toMatchObject([{ code: "cycle" }]);
+      expect(script.fieldErrorsOf(title.id).style).toMatchObject([{ code: "styleHasErrors", params: { key: "broken" } }]);
+      expect(script.unknownResources.style).toMatchObject([{ key: "missing", uses: [{ elementId: other.id }] }]);
+      expect(script.namedStyleOf("broken")).toBeUndefined();
     });
 
     it("counts color uses in all fields and lists the unknown colors", () => {

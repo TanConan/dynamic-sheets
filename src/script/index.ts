@@ -1,5 +1,5 @@
 export {
-  collectIdentifiers,
+  collectDependencies,
   type BinaryOperator,
   type Declaration,
   fixedValueOf,
@@ -56,8 +56,12 @@ export {
   type TemplatePart,
 } from "@/script/template";
 export {
+  BORDER_STYLES,
   evaluateStyle,
+  STYLE_PROPERTIES,
+  styleOfValue,
   TEXT_ALIGNS,
+  type BorderStyle,
   type FontStyle,
   type FontWeight,
   type StylePlace,
@@ -65,6 +69,7 @@ export {
   type TextAlign,
   type ValueStyle,
 } from "@/script/style";
+export { parseNamedStyle, parseStyleSource, styleSourceText, withStyleBase, withStyleEntry, type StyleSource } from "@/script/style-source";
 export { expressionOccurrences, referenceTarget, tableColumnTarget, templateOccurrences, type ControlOptionPlace, type Occurrence } from "@/script/uses";
 export {
   formatValue,
@@ -72,9 +77,12 @@ export {
   joinParts,
   partsText,
   isReferenceTab,
+  isMapValue,
   isReferenceValue,
   isRichString,
+  RESOURCE_REFERENCE_TABS,
   REFERENCE_TABS,
+  STYLE_TAB,
   TABLE_TAB,
   referenceLiteral,
   referenceValue,
@@ -90,7 +98,15 @@ export {
   type Value,
   type ValueType,
 } from "@/script/values";
-export { evaluateVariables, type Evaluation, type ResourceScope, type Variable, type VariableDefinition, type VariableSource } from "@/script/variables";
+export {
+  evaluateVariables,
+  type Evaluation,
+  type NamedStyles,
+  type ResourceScope,
+  type Variable,
+  type VariableDefinition,
+  type VariableSource,
+} from "@/script/variables";
 export { bodyLines, lineNumberAt, parseFunctionBody, type ParsedBody } from "@/script/function-body";
 export { expressionMarks, functionBodyMarks, type CodeMark, type CodeMarkKind } from "@/script/code-marks";
 export {

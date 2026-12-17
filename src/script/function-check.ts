@@ -4,7 +4,7 @@ import { scriptError, type ScriptError } from "@/script/errors";
 import type { ParsedBody } from "@/script/function-body";
 import { stronglyConnectedComponents } from "@/script/graph";
 import { functionNameProblem } from "@/script/identifiers";
-import { isReferenceTab, REFERENCE_TABS, TABLE_TAB } from "@/script/values";
+import { isReferenceTab, RESOURCE_REFERENCE_TABS, STYLE_TAB, TABLE_TAB } from "@/script/values";
 import type { ResourceScope } from "@/script/variables";
 
 export interface FunctionParameter {
@@ -183,10 +183,12 @@ function checkExpression(expression: Expression, scopes: Scopes, context: Functi
         }
         break;
       case "reference":
-        if (!isReferenceTab(node.tab)) {
-          errors.push(
-            scriptError("unknownResourceTab", { tab: node.tab, tabs: [...REFERENCE_TABS, TABLE_TAB].map((tab) => `#${tab}`).join(", ") }, node.tabSpan),
-          );
+        if (node.tab === STYLE_TAB) {
+          if (context.styleOf?.(node.key) === undefined) {
+            errors.push(scriptError("unknownResource", { tab: node.tab, key: node.key }, node.span));
+          }
+        } else if (!isReferenceTab(node.tab)) {
+          errors.push(scriptError("unknownResourceTab", { tab: node.tab, tabs: RESOURCE_REFERENCE_TABS.map((tab) => `#${tab}`).join(", ") }, node.tabSpan));
         } else if (!context.hasResource(node.tab, node.key)) {
           errors.push(scriptError("unknownResource", { tab: node.tab, key: node.key }, node.span));
         }

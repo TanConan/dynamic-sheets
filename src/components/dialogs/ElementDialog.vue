@@ -13,6 +13,7 @@ import NumberFormatSettings from "@/components/dialogs/element/NumberFormatSetti
 import NumberRangeSettings from "@/components/dialogs/element/NumberRangeSettings.vue";
 import OrientedDisplaySettings from "@/components/dialogs/element/OrientedDisplaySettings.vue";
 import OptionsEditor from "@/components/dialogs/element/OptionsEditor.vue";
+import ShapeSettings from "@/components/dialogs/element/ShapeSettings.vue";
 import StyleSettings from "@/components/dialogs/element/StyleSettings.vue";
 import EditImageDialog from "@/components/dialogs/resources/EditImageDialog.vue";
 import TextContentSettings from "@/components/dialogs/element/TextContentSettings.vue";
@@ -32,6 +33,7 @@ import IconLayoutGrid from "~icons/lucide/layout-grid";
 import IconList from "~icons/lucide/list";
 import IconMousePointerClick from "~icons/lucide/mouse-pointer-click";
 import IconPalette from "~icons/lucide/palette";
+import IconShapes from "~icons/lucide/shapes";
 import IconTrash from "~icons/lucide/trash";
 import IconType from "~icons/lucide/type";
 import IconVariable from "~icons/lucide/variable";
@@ -39,6 +41,7 @@ import IconVariable from "~icons/lucide/variable";
 const TAB_ICONS = {
   content: IconType,
   image: IconImage,
+  shape: IconShapes,
   variable: IconVariable,
   button: IconMousePointerClick,
   options: IconList,
@@ -164,9 +167,11 @@ function remove() {
         <OptionsEditor :element="element" />
       </FieldGroup>
 
-      <FieldGroup v-else-if="tab === 'style'" :columns="2">
-        <StyleSettings :element="element" />
+      <FieldGroup v-else-if="tab === 'shape' && element.type === 'shape'">
+        <ShapeSettings :element="element" />
       </FieldGroup>
+
+      <StyleSettings v-else-if="tab === 'style'" :element="element" />
 
       <FieldGroup v-else-if="tab === 'layout'" :columns="2">
         <LayoutSettings :element="element" />

@@ -181,6 +181,7 @@ class Run {
       random: () => this.world.random(),
       hasResource: (tab, key) => this.world.hasResource(tab, key),
       tableOf: (key) => this.world.tableOf(key),
+      styleOf: (key) => this.world.styleOf?.(key),
     };
     const result = evaluateExpression(expression, scope);
     if (!result.ok) {

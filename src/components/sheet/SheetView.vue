@@ -41,6 +41,14 @@ watch(width, (available) => editor.setViewportWidth(available), { immediate: tru
 
 function openContextMenu(request: ContextMenuRequest) {
   const target = request.target instanceof Element ? request.target : null;
+  const pointHandle = target?.closest<HTMLElement>("[data-line-point]");
+  const lineId = pointHandle?.closest<HTMLElement>("[data-line-for]")?.dataset.lineFor;
+  if (pointHandle !== null && pointHandle !== undefined && lineId !== undefined) {
+    const rect = pointHandle.getBoundingClientRect();
+    menuTarget.value = { kind: "point", elementId: lineId, index: Number(pointHandle.dataset.linePoint) };
+    void contextMenu.value?.openAt(request.x === 0 && request.y === 0 ? { x: rect.left, y: rect.bottom } : { x: request.x, y: request.y });
+    return;
+  }
   const node = target === null ? null : elementNodeOf(target);
   const elementId = node?.dataset.elementId;
   let position = { x: request.x, y: request.y };

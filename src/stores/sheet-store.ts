@@ -13,9 +13,12 @@ import {
   isLabelable,
   isFillableElement,
   isNamedElement,
+  SHAPE_SIZES,
   type ElementOfType,
   type ElementPatch,
   type ElementType,
+  type Point,
+  type ShapeDisplay,
   topZ,
   type SheetElement,
 } from "@/model/elements";
@@ -29,7 +32,9 @@ import type { SheetFunction } from "@/model/sheet-functions";
 import { MIN_ANONYMOUS_GROUP_SIZE, type SheetGroup } from "@/model/sheet-groups";
 import type { SheetIcon } from "@/model/sheet-icons";
 import type { SheetImage } from "@/model/sheet-images";
+import type { SheetStyle } from "@/model/sheet-styles";
 import { renameCellReferences, type SheetTable } from "@/model/sheet-tables";
+import { clampPoint, fitLine, resizedLine, shapeDisplayPatch } from "@/model/shapes";
 import {
   declaredNames,
   FUNCTION_TAB,
@@ -38,6 +43,7 @@ import {
   renameInExpressionField,
   renameInTemplate,
   sourceLiteral,
+  STYLE_TAB,
   TABLE_TAB,
   type BodyRename,
   type Rename,
@@ -56,6 +62,7 @@ export const useSheetStore = defineStore("sheet", () => {
   const icons = computed(() => sheet.value.resources.icons);
   const images = computed(() => sheet.value.resources.images);
   const tables = computed(() => sheet.value.resources.tables);
+  const styles = computed(() => sheet.value.resources.styles);
   const groups = computed(() => sheet.value.resources.groups);
   const functions = computed(() => sheet.value.resources.functions);
   const elementNames = computed(() => elements.value.filter(isNamedElement).map((element) => element.name));
@@ -245,6 +252,36 @@ export const useSheetStore = defineStore("sheet", () => {
     }
   }
 
+  function findStyle(key: string) {
+    return styles.value.find((style) => style.key === key);
+  }
+
+  function addStyle(style: SheetStyle) {
+    styles.value.push({ key: style.key, style: style.style });
+  }
+
+  function updateStyle(key: string, next: SheetStyle) {
+    const index = styles.value.findIndex((style) => style.key === key);
+    if (index === -1) {
+      return;
+    }
+    styles.value.splice(index, 1, { key: next.key, style: next.style });
+    if (next.key !== key) {
+      renameReferences({ kind: "references", tab: STYLE_TAB, names: new Map([[key, next.key]]) });
+    }
+  }
+
+  function removeStyle(key: string) {
+    sheet.value.resources.styles = styles.value.filter((style) => style.key !== key);
+  }
+
+  function moveStyle(key: string, index: number) {
+    const style = findStyle(key);
+    if (style !== undefined) {
+      moveItem(styles.value, style, index);
+    }
+  }
+
   function findGroup(key: string) {
     return groups.value.find((group) => group.key === key);
   }
@@ -415,13 +452,16 @@ export const useSheetStore = defineStore("sheet", () => {
     }
   }
 
-  function addElement<Type extends ElementType>(pageId: string, type: Type, position: Position): ElementOfType<Type> | undefined {
+  function addElement<Type extends ElementType>(pageId: string, type: Type, position: Position, display?: ShapeDisplay): ElementOfType<Type> | undefined {
     const page = findPage(pageId);
     if (page === undefined) {
       return undefined;
     }
-    const element = createElement(type, position, elementNames.value, i18n.global.t("elements.defaultButtonLabel"));
-    page.elements.push({ ...element, ...clampRect(element, grid.value), z: topZ(page.elements) + 1 });
+    const created: SheetElement = createElement(type, position, elementNames.value, i18n.global.t("elements.defaultButtonLabel"));
+    const element =
+      created.type === "shape" && display !== undefined ? { ...created, ...clampRect({ ...created, ...SHAPE_SIZES[display] }, grid.value) } : created;
+    const placed = { ...element, ...clampRect(element, grid.value), z: topZ(page.elements) + 1 };
+    page.elements.push(placed.type === "shape" && display !== undefined ? { ...placed, ...shapeDisplayPatch(placed, display) } : placed);
     return page.elements.at(-1) as ElementOfType<Type>;
   }
 
@@ -505,6 +545,9 @@ export const useSheetStore = defineStore("sheet", () => {
       group.visibleWhen = renameInExpressionField(group.visibleWhen, rename);
     }
     if (elementIds === undefined) {
+      for (const style of styles.value) {
+        style.style = renameInExpressionField(style.style, rename);
+      }
       const bodyRename = functionBodyRename(rename);
       for (const sheetFunction of functions.value) {
         sheetFunction.body = renameInFunctionBody(sheetFunction.body, bodyRename);
@@ -670,9 +713,35 @@ export const useSheetStore = defineStore("sheet", () => {
 
   function resizeElement(elementId: string, rect: Rect) {
     const element = findElement(elementId);
-    if (element !== undefined) {
-      Object.assign(element, clampRect(rect, grid.value));
+    if (element === undefined) {
+      return;
     }
+    const clamped = clampRect(rect, grid.value);
+    if (element.type === "shape" && element.display === "line") {
+      const line = resizedLine(element, clamped);
+      Object.assign(element, line.rect, { points: line.points });
+    } else {
+      Object.assign(element, clamped);
+    }
+  }
+
+  function setShapeDisplay(elementId: string, display: ShapeDisplay) {
+    const element = findElement(elementId);
+    if (element?.type === "shape") {
+      Object.assign(element, shapeDisplayPatch(element, display));
+    }
+  }
+
+  function setLinePoints(elementId: string, absolute: readonly Point[]) {
+    const element = findElement(elementId);
+    if (element?.type !== "shape" || element.display !== "line") {
+      return;
+    }
+    const line = fitLine(
+      absolute.map((point) => clampPoint(point, grid.value)),
+      grid.value,
+    );
+    Object.assign(element, line.rect, { points: line.points });
   }
 
   function bringToFront(elementIds: readonly string[]) {
@@ -761,6 +830,12 @@ export const useSheetStore = defineStore("sheet", () => {
     updateTable,
     removeTable,
     moveTable,
+    styles,
+    findStyle,
+    addStyle,
+    updateStyle,
+    removeStyle,
+    moveStyle,
     findGroup,
     findGroupById,
     addGroup,
@@ -801,6 +876,8 @@ export const useSheetStore = defineStore("sheet", () => {
     removeElements,
     moveElements,
     resizeElement,
+    setShapeDisplay,
+    setLinePoints,
     bringToFront,
     sendToBack,
     setValue,

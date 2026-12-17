@@ -37,6 +37,8 @@ export interface ScriptErrorParams {
   elementOnlyStyle: { name: string };
   invalidStyleValue: { name: string; values: string };
   fontSizeNotPositive: NoParams;
+  negativeLength: { name: string };
+  styleHasErrors: { key: string };
   displayNotForType: { display: string; type: ValueType };
   invalidArgumentCount: { name: string; expected: number };
   tooFewArguments: { name: string; minimum: number };

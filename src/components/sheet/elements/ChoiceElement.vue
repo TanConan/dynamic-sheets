@@ -48,6 +48,7 @@ provideStaticTags();
     :options="options"
     :display="element.display"
     :orientation="element.orientation"
+    layout="fill"
     :label="fallbackName"
     :disabled="script.isDisabled(element.id)"
     :aria-labelledby="labelIds.length > 0 ? labelIds.join(' ') : undefined"

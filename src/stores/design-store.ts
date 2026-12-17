@@ -2,9 +2,11 @@ import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 
 import type { CopiedElements } from "@/model/clipboard";
-import { byZ, defaultElementSizes, type ElementType, topZ, type SheetElement } from "@/model/elements";
+import { byZ, newElementSize, type ElementType, type Point, type ShapeDisplay, type ShapeElement, topZ, type SheetElement } from "@/model/elements";
 import { clampDelta, findFreeSpot, rectContains, resizeRect, type Position, type Rect, type ResizeHandle } from "@/model/layout";
 import type { Page } from "@/model/sheet";
+import { styleSourceText } from "@/script";
+import { absolutePoints, clampPoint, fitLine, HALF_CELLS, insertedPoint, movedPoint, removedPoint, scaledPoints } from "@/model/shapes";
 import { useEditorStore } from "@/stores/editor-store";
 import { useHistoryStore } from "@/stores/history-store";
 import { useResourcePasteStore } from "@/stores/resource-paste-store";
@@ -13,7 +15,13 @@ import { useSheetStore } from "@/stores/sheet-store";
 
 export type Gesture =
   | { kind: "move"; pageId: string; fromPageId: string; elementIds: string[]; delta: Position; pointer: Position }
-  | { kind: "resize"; pageId: string; elementId: string; handle: ResizeHandle; delta: Position; pointer: Position };
+  | { kind: "resize"; pageId: string; elementId: string; handle: ResizeHandle; delta: Position; pointer: Position }
+  | { kind: "point"; pageId: string; elementId: string; index: number; insert: boolean; point: Point; delta: Position; pointer: Position };
+
+export interface LineGeometry {
+  rect: Rect;
+  points: Point[];
+}
 
 export interface PageArea {
   pageId: string;
@@ -223,6 +231,15 @@ export const useDesignStore = defineStore("design", () => {
     gesture.value = { kind: "resize", pageId, elementId, handle, delta: { x: 0, y: 0 }, pointer };
   }
 
+  function startPointDrag(elementId: string, index: number, insert: boolean, pageId: string, pointer: Position) {
+    select(elementId);
+    gesture.value = { kind: "point", pageId, elementId, index, insert, point: halfCellAt(pointer), delta: { x: 0, y: 0 }, pointer };
+  }
+
+  function halfCellAt(pointer: Position): Point {
+    return clampPoint([pointer.x * HALF_CELLS, pointer.y * HALF_CELLS], sheetStore.grid);
+  }
+
   function updateGesture(delta: Position, pointer: Position, pageId?: string) {
     const current = gesture.value;
     if (current === null) {
@@ -230,6 +247,9 @@ export const useDesignStore = defineStore("design", () => {
     }
     current.delta = delta;
     current.pointer = pointer;
+    if (current.kind === "point") {
+      current.point = halfCellAt(pointer);
+    }
     if (current.kind === "move" && pageId !== undefined) {
       current.pageId = pageId;
     }
@@ -247,6 +267,54 @@ export const useDesignStore = defineStore("design", () => {
         sheetStore.resizeElement(element.id, resizeRect(element, current.handle, current.delta, sheetStore.grid));
       }
       history.commit(`resize:${current.elementId}`);
+    } else if (current?.kind === "point") {
+      const element = sheetStore.findElement(current.elementId);
+      if (element?.type === "shape") {
+        sheetStore.setLinePoints(element.id, draggedPoints(element, current));
+        history.commit();
+      }
+    }
+  }
+
+  function draggedPoints(element: ShapeElement, drag: Extract<Gesture, { kind: "point" }>): Point[] {
+    const absolute = absolutePoints(element, element.points);
+    return drag.insert ? insertedPoint(absolute, drag.index, drag.point) : movedPoint(absolute, drag.index, drag.point);
+  }
+
+  function lineOf(element: ShapeElement): LineGeometry {
+    const current = gesture.value;
+    if (current?.kind === "point" && current.elementId === element.id) {
+      return fitLine(draggedPoints(element, current), sheetStore.grid);
+    }
+    const rect = rectOf(element);
+    return { rect, points: rect === element ? element.points : scaledPoints(element.points, element, rect) };
+  }
+
+  function setSelectionNamedStyle(key: string | undefined) {
+    for (const element of selectedElements.value) {
+      sheetStore.updateElement(element.id, { style: styleSourceText(key, "") });
+    }
+    history.commit();
+  }
+
+  function moveLinePoint(elementId: string, index: number, delta: Position) {
+    const element = sheetStore.findElement(elementId);
+    if (element?.type !== "shape") {
+      return;
+    }
+    const absolute = absolutePoints(element, element.points);
+    const point = absolute[index];
+    if (point !== undefined) {
+      sheetStore.setLinePoints(elementId, movedPoint(absolute, index, [point[0] + delta.x, point[1] + delta.y]));
+      history.commit(`point:${elementId}:${index}`);
+    }
+  }
+
+  function removeLinePoint(elementId: string, index: number) {
+    const element = sheetStore.findElement(elementId);
+    if (element?.type === "shape") {
+      sheetStore.setLinePoints(elementId, removedPoint(absolutePoints(element, element.points), index));
+      history.commit();
     }
   }
 
@@ -265,6 +333,9 @@ export const useDesignStore = defineStore("design", () => {
     }
     if (current?.kind === "resize" && current.elementId === element.id) {
       return resizeRect(element, current.handle, current.delta, sheetStore.grid);
+    }
+    if (current?.kind === "point" && current.elementId === element.id && element.type === "shape") {
+      return lineOf(element).rect;
     }
     return element;
   }
@@ -344,8 +415,8 @@ export const useDesignStore = defineStore("design", () => {
     history.commit();
   }
 
-  function addElement(type: ElementType, pageId: string, position: Position) {
-    const element = sheetStore.addElement(pageId, type, position);
+  function addElement(type: ElementType, pageId: string, position: Position, display?: ShapeDisplay) {
+    const element = sheetStore.addElement(pageId, type, position, display);
     if (element !== undefined) {
       select(element.id);
       history.commit();
@@ -353,18 +424,18 @@ export const useDesignStore = defineStore("design", () => {
     return element;
   }
 
-  function addElementInAreas(type: ElementType, areas: readonly PageArea[]) {
-    const size = defaultElementSizes[type];
+  function addElementInAreas(type: ElementType, areas: readonly PageArea[], display?: ShapeDisplay) {
+    const size = newElementSize({ type, display });
     for (const { pageId, area } of areas) {
       const occupied = sheetStore.findPage(pageId)?.elements ?? [];
       const position = findFreeSpot(size, occupied, area);
       if (position !== undefined) {
-        return addElement(type, pageId, position);
+        return addElement(type, pageId, position, display);
       }
     }
     const [fallback] = areas;
     const pageId = fallback?.pageId ?? sheetStore.pages[0]?.id;
-    return pageId === undefined ? undefined : addElement(type, pageId, fallback === undefined ? { x: 0, y: 0 } : fallback.area);
+    return pageId === undefined ? undefined : addElement(type, pageId, fallback === undefined ? { x: 0, y: 0 } : fallback.area, display);
   }
 
   function addLabelFor(elementId: string) {
@@ -412,6 +483,11 @@ export const useDesignStore = defineStore("design", () => {
     finishGesture,
     cancelGesture,
     rectOf,
+    lineOf,
+    startPointDrag,
+    setSelectionNamedStyle,
+    moveLinePoint,
+    removeLinePoint,
     elementsShownOn,
     layerOf,
     moveSelection,

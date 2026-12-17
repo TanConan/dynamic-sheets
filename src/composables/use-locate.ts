@@ -10,6 +10,7 @@ import { useFunctionStore } from "@/stores/function-store";
 import { useGroupStore } from "@/stores/group-store";
 import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
+import { useStyleStore } from "@/stores/style-store";
 
 export interface LocateTarget {
   elementId: string;
@@ -25,6 +26,7 @@ export function useLocate() {
   const script = useScriptStore();
   const groups = useGroupStore();
   const functions = useFunctionStore();
+  const styles = useStyleStore();
 
   function showInDesign(elementIds: readonly string[]) {
     editor.setMode("design");
@@ -94,5 +96,10 @@ export function useLocate() {
     functions.edit(name, caret);
   }
 
-  return { locate, locateGroup, locateFunction, showElements, showSheetName };
+  function locateStyle(key: string, caret?: number) {
+    dialogs.open({ kind: "resources", tab: "styles", highlight: [key] });
+    styles.edit(key, caret);
+  }
+
+  return { locate, locateGroup, locateFunction, locateStyle, showElements, showSheetName };
 }

@@ -64,7 +64,6 @@ const value = computed(() => {
 
 // Without a valid range there is nothing to choose from; the value is still shown (the error badge reports the range).
 .number-element__control--plain {
-  @include sheet-control-frame;
   display: flex;
   width: 100%;
   height: 100%;

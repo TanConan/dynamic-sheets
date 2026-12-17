@@ -5,7 +5,7 @@ import { useI18n } from "vue-i18n";
 import { displayIcons } from "@/components/sheet/element-icons";
 import ChoiceField from "@/components/ui/ChoiceField.vue";
 import type { ChoiceOption } from "@/components/ui/types";
-import type { DisplayElement, ElementPatch } from "@/model/elements";
+import type { DisplayElement } from "@/model/elements";
 import { DISPLAYS, type Display } from "@/script";
 import { useConfigurationStore } from "@/stores/configuration-store";
 
@@ -19,7 +19,7 @@ const configuration = useConfigurationStore();
 
 const display = computed({
   get: (): Display => props.element.display,
-  set: (value: Display) => configuration.updateElement(props.element.id, { display: value } as ElementPatch),
+  set: (value: Display) => configuration.setDisplay(props.element, value),
 });
 
 const options = computed((): ChoiceOption<Display>[] => {

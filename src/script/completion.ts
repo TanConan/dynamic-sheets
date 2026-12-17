@@ -4,13 +4,14 @@ import { controlKindOf, declarationChoiceKeys } from "@/script/controls";
 import { IMAGE_KEYWORD_OPTIONS, isImageKeywordOption } from "@/script/image-size";
 import { isSwitchOption, optionNames, SUBJECT_DISPLAYS, type OptionSubject } from "@/script/options";
 import { isValidIdentifier } from "@/script/identifiers";
-import { FONT_STYLES, FONT_WEIGHTS, isStylePropertyName, STYLE_PROPERTIES, stylePropertyNames, TEXT_ALIGNS, type StylePlace } from "@/script/style";
+import { isStylePropertyName, STYLE_PROPERTIES, stylePropertyNames, type StylePlace } from "@/script/style";
 import { parseTemplate, tagAt } from "@/script/template";
 import {
   isMapValue,
   isReferenceTab,
-  REFERENCE_TABS,
   referenceLiteral,
+  RESOURCE_REFERENCE_TABS,
+  STYLE_TAB,
   TABLE_TAB,
   typeOf,
   type ReferenceTab,
@@ -39,6 +40,7 @@ export type CompletionKind =
   | "resourceTab"
   | ReferenceTab
   | "table"
+  | "style"
   | "tableColumn"
   | "display"
   | "fit"
@@ -79,7 +81,10 @@ export interface CompletionTable {
   columns: readonly { key: string; label: string }[];
 }
 
-export type CompletionResources = Readonly<Record<ReferenceTab, readonly CompletionResource[]>> & { readonly tables?: readonly CompletionTable[] };
+export type CompletionResources = Readonly<Record<ReferenceTab, readonly CompletionResource[]>> & {
+  readonly tables?: readonly CompletionTable[];
+  readonly styles?: readonly CompletionResource[];
+};
 
 const NO_RESOURCES: CompletionResources = { color: [], icon: [], image: [] };
 
@@ -171,12 +176,9 @@ const ENTRY_INSERTS: Record<string, { insert: string; caret?: number; reopen?: b
   fontWeight: { insert: "fontWeight: ", reopen: true },
   fontStyle: { insert: "fontStyle: ", reopen: true },
   textAlign: { insert: "textAlign: ", reopen: true },
-};
-
-const STYLE_VALUES: Record<string, readonly string[]> = {
-  fontWeight: FONT_WEIGHTS,
-  fontStyle: FONT_STYLES,
-  textAlign: TEXT_ALIGNS,
+  borderStyle: { insert: "borderStyle: ", reopen: true },
+  borderColor: { insert: "borderColor: ", reopen: true },
+  boxBackground: { insert: "boxBackground: ", reopen: true },
 };
 
 const OPTION_ITEM_KINDS: Record<OptionSubject, CompletionKind> = {
@@ -365,7 +367,7 @@ function styleList(start: number, place: StylePlace, context: Context): EntryLis
       if (name !== undefined && isStylePropertyName(name) && STYLE_PROPERTIES[name].type === "color") {
         return { keys: { kind: "color", keys: [], before: OPTION_VALUE_BEFORE, outsideString: true, items: referenceItems("color", context, true) } };
       }
-      const values = name === undefined ? undefined : STYLE_VALUES[name];
+      const values = name !== undefined && isStylePropertyName(name) ? STYLE_PROPERTIES[name].values : undefined;
       return values === undefined ? {} : { keys: { kind: "styleValue", keys: values, before: OPTION_VALUE_BEFORE, outsideString: true } };
     },
   };
@@ -518,7 +520,15 @@ function completeReference(request: CompletionRequest, content: string, context:
   if (keyMatch !== null) {
     const [, tab = "", prefix = ""] = keyMatch;
     const triggered = explicit || (typed != null && (typed === "." || IDENTIFIER_CHAR.test(typed)));
-    const items = !triggered ? [] : tab === TABLE_TAB ? tableItems(context) : isReferenceTab(tab) ? referenceItems(tab, context, false) : [];
+    const items = !triggered
+      ? []
+      : tab === TABLE_TAB
+        ? tableItems(context)
+        : tab === STYLE_TAB
+          ? styleItems(context)
+          : isReferenceTab(tab)
+            ? referenceItems(tab, context, false)
+            : [];
     return { completion: result(caret - prefix.length, to, filterByPrefix(items, prefix, !explicit)) };
   }
   const tabMatch = REFERENCE_TAB_BEFORE.exec(content);
@@ -527,7 +537,7 @@ function completeReference(request: CompletionRequest, content: string, context:
   }
   const prefix = tabMatch[1] ?? "";
   const triggered = explicit || (typed != null && (typed === "#" || IDENTIFIER_CHAR.test(typed)));
-  const items = [...REFERENCE_TABS, TABLE_TAB].map((tab): CompletionItem => ({
+  const items = RESOURCE_REFERENCE_TABS.map((tab): CompletionItem => ({
     kind: "resourceTab",
     label: tab,
     insert: `${tab}.`,
@@ -542,6 +552,10 @@ function referenceItems(tab: ReferenceTab, context: Context, withTab: boolean): 
     const insert = withTab ? referenceLiteral({ tab, key: resource.key }) : resource.key;
     return { kind: tab, label: insert, insert, caret: insert.length, ...(resource.preview === undefined ? {} : { preview: resource.preview }) };
   });
+}
+
+function styleItems(context: Context): CompletionItem[] {
+  return (context.resources.styles ?? []).map((style): CompletionItem => ({ kind: "style", label: style.key, insert: style.key, caret: style.key.length }));
 }
 
 function tableItems(context: Context): CompletionItem[] {

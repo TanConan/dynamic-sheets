@@ -1,5 +1,5 @@
 import {
-  collectIdentifiers,
+  collectDependencies,
   optionEntryExpressions,
   type Declaration,
   type Expression,
@@ -151,10 +151,10 @@ export function templateDependencies(template: Template): string[] {
   const dependencies = new Set<string>();
   for (const part of template.parts) {
     if (part.kind === "expression") {
-      [part.expression, ...optionEntryExpressions(part.options)].flatMap(collectIdentifiers).forEach((name) => dependencies.add(name));
+      [part.expression, ...optionEntryExpressions(part.options)].flatMap(collectDependencies).forEach((name) => dependencies.add(name));
     } else if (part.kind === "declaration") {
       const { name, options } = part.declaration;
-      [...(name === undefined ? [] : [name]), ...optionEntryExpressions(options).flatMap(collectIdentifiers)].forEach((dependency) =>
+      [...(name === undefined ? [] : [name]), ...optionEntryExpressions(options).flatMap(collectDependencies)].forEach((dependency) =>
         dependencies.add(dependency),
       );
     }

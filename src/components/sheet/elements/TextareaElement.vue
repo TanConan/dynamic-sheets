@@ -158,7 +158,6 @@ function insertImages(sources: readonly ImageInsertSource[], offset: number | un
 .textarea-element__box {
   width: 100%;
   height: 100%;
-  @include sheet-control-frame;
 }
 
 // No vertical padding: the line height already leaves room above and below the text, like in text elements. With it,
@@ -174,8 +173,6 @@ function insertImages(sources: readonly ImageInsertSource[], offset: number | un
 // The editor scrolls itself; its padding lies inside it, so a tap there still places the cursor.
 .textarea-element__box--editing {
   --script-editor-padding: 0 1mm;
-
-  @include sheet-control-frame(var(--sheet-primary));
 
   // On touch screens the page is usually zoomed out; keep the text being edited readable (and stop iOS from auto zooming).
   @media (pointer: coarse) {

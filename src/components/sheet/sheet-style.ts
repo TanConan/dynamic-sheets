@@ -1,4 +1,6 @@
-import type { ValueStyle } from "@/script";
+import { PX_PER_PT } from "@/components/sheet/shape-geometry";
+import type { ElementStyleDefaults } from "@/model/elements";
+import type { ReferenceValue, ValueStyle } from "@/script";
 
 export function colorVariableName(key: string) {
   return `--sheet-color-${key}`;
@@ -38,5 +40,15 @@ export function styleProperties(style: ValueStyle): Record<string, string> {
     ...(style.fontWeight === undefined ? {} : { fontWeight: style.fontWeight === "bold" ? "bold" : "normal" }),
     ...(style.fontStyle === undefined ? {} : { fontStyle: style.fontStyle }),
     ...(style.textAlign === undefined ? {} : { textAlign: style.textAlign, "--text-align": style.textAlign }),
+  };
+}
+
+export type BoxStyle = Pick<ElementStyleDefaults, "borderRadius" | "padding"> & { boxBackground?: ReferenceValue };
+
+export function boxStyleProperties(style: BoxStyle, fillsBox: boolean): Record<string, string> {
+  return {
+    ...(style.borderRadius === 0 ? {} : { "--element-radius": `${style.borderRadius * PX_PER_PT}px` }),
+    ...(style.padding === 0 ? {} : { "--element-padding": `${style.padding * PX_PER_PT}px` }),
+    ...(style.boxBackground === undefined || !fillsBox ? {} : { "--element-fill": colorVariable(style.boxBackground.key) }),
   };
 }

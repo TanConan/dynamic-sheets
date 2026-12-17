@@ -2,6 +2,7 @@ export const DISPLAYS = {
   checkbox: ["square-checkmark", "square", "circle-checkmark", "circle"],
   choice: ["dropdown", "radio", "segment"],
   number: ["dropdown", "progress"],
+  shape: ["rectangle", "ellipse", "line"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type DisplayKind = keyof typeof DISPLAYS;
@@ -22,6 +23,7 @@ export const DEFAULT_DISPLAYS: { [Kind in DisplayKind]: Display<Kind> } = {
   checkbox: "square-checkmark",
   choice: "dropdown",
   number: "dropdown",
+  shape: "rectangle",
 };
 
 export function isDisplayOf<Kind extends DisplayKind>(kind: Kind, value: unknown): value is Display<Kind> {
