@@ -38,14 +38,14 @@ Work happens in phases: one phase is finished before the next one starts. When a
 
 ### Next
 
-| Phase | Scope                                   | Todo                                          |
-| ----- | --------------------------------------- | --------------------------------------------- |
-| 22    | Element styling (border, background, …) | [19](docs/todo.md#19-element-styling)         |
-| 23    | Boxes and dividers                      | [18](docs/todo.md#18-boxes-and-dividers)      |
-| 24    | Google Drive                            | [13](docs/todo.md#13-google-drive)            |
-| 25    | PWA                                     | [14](docs/todo.md#14-pwa)                     |
-| 26    | More languages                          | [17](docs/todo.md#17-more-languages)          |
-| 27    | Printing and PDF export                 | [15](docs/todo.md#15-printing-and-pdf-export) |
+| Phase | Scope                                                                                                                           | Todo                                             |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| 22    | Element styling (border, radius, box background, padding), named styles (Styles tab), shape element (rectangle, ellipse, lines) | [19](docs/todo.md#19-element-styling-and-shapes) |
+| 23    | Improved markdown: lists, bullet points, tables and separators in textareas                                                     | [21](docs/todo.md#21-improved-markdown)          |
+| 24    | Google Drive                                                                                                                    | [13](docs/todo.md#13-google-drive)               |
+| 25    | PWA                                                                                                                             | [14](docs/todo.md#14-pwa)                        |
+| 26    | More languages                                                                                                                  | [17](docs/todo.md#17-more-languages)             |
+| 27    | Printing and PDF export                                                                                                         | [15](docs/todo.md#15-printing-and-pdf-export)    |
 
 ## Development
 
