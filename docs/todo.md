@@ -42,81 +42,107 @@ Open: whether script error messages and the built-in names of standard colors ar
 
 Not scheduled yet. Warn when an element's text color and its box background (or the paper) are too close, in light and dark mode. Open: where the warning shows (a hint in the Style tab, or a problem with a new warning severity).
 
-## 21. Improved markdown
+## 21. Rich text with styles
 
-Textareas and text elements get **blocks** – lists, quotes, indented lines, tables and separators – written as Markdown-like line prefixes. Bold, italic, colors, marker and tags stay the `style` option written by the markup toolbar (spec 3.13): there is no inline Markdown (`**bold**` stays text). Table resources (spec 6.9.7) can be rendered as whole tables.
+Textareas and text elements get **headings, lists, quotes, callouts, separators and tables** without a syntax of their own. Everything that is not plain text is a rendered value with a `style`, as bold and italic are today (spec 3.12, 3.13). **Built-in named styles** (`bold`, `h1`, `bullet1`, …) are seeded like the theme colors, and the markup toolbar only sets and unsets them. There is no Markdown: `- `, `# ` and `**bold**` stay text.
 
-### Fields
+### Template strings
 
-- **Block fields:** the content of textareas and text elements, and tooltips (which render the blocks of their value, see below). Every other template field – labels, option labels, button labels and confirmations, the number unit – stays inline-only.
-- Blocks are detected on the **source lines** of the template, never on rendered text: a value whose text starts with `- ` does not become a list item. A line break inside `${…}`/`@{…}` does not start a new line.
-- **Every newline stays a line break** (no Markdown joining of lines), and a blank line is one empty line – no extra gaps between blocks, so everything stays on the grid.
+- **Every string literal is a template:** `${…}` and `@{…}` inside `"…"` are evaluated, at any depth and anywhere an expression is allowed: `${"A bullet with @{3;} daggers"; style: #style.bullet1}`, `tooltip: "Costs ${cost} gold"`, `options: {s: "${#icon.sword} Sword"}`. `\${` and `\@{` are a literal `${`/`@{`, as in templates; `\"` and `\\` stay. There is one string syntax – no `'…'`.
+- A string may span lines; a newline in it is a line break when rendered.
+- **Result:** a string without `${…}`/`@{…}` is a plain string, as today. With them it is a **string with markup**, the type a named textarea's value already has (spec 3.2): text, references and rendered values with their presentation. `+`, `==` and `plainTextRequired` work as for those strings.
+- **Controls and declarations** inside a string follow the rules of the field the source is in: controls work where controls are allowed (textarea contents, template cells of tables), declarations (`@{name = …}`) only in textarea contents; elsewhere `@{…}` is the error it is today. A control inside a string stays operable, because its value is written to its place in the source.
+- Uses, renames, completion, locate and the live preview work inside template strings.
+- No migration: an existing string containing a literal `${` changes its meaning (allowed before 1.0.0).
 
-### Lists
+### Style properties
 
-- **Bullets:** `- `, `* ` and `+ ` at a line start make a bullet item. The written marker chooses the glyph, on every level: `-` •, `*` ▪, `+` ◦.
-- **Ordered:** `1. ` counts with digits, `a. ` with lowercase letters, `A. ` with uppercase letters (… z, aa, ab, …). No roman numerals. The marker must be followed by a space.
-- **Counted automatically:** the first item's marker is the start (`5.` starts at 5, `c.` at c), the following items count up whatever is written. A list is a run of items of the same kind (digits, lowercase, uppercase) on the same indentation; nested lines, continuation lines and blank lines between them don't end it, any other line on that indentation does (a bullet, a plain line, a table, a separator).
-- **Nesting:** a level is 2 spaces of indentation (an odd space is rounded down, a pasted tab counts as one level). Any list kind may nest in any other.
-- **Continuation:** a line indented to an item's text level (without a prefix of its own) continues that item, hanging under its text.
-- **Indented lines:** a line indented with spaces that continues no item is an indented paragraph of that level (the same mechanism).
+New properties in `STYLE_PROPERTIES`:
 
-### Quotes
+| Property        | Value                                              | Notes                                                                                                                                                      |
+| --------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `underline`     | `true` or `false`                                  | a text property; separate from `strikethrough` so that `#style.underline + #style.strike` keeps both (the map merge is shallow)                            |
+| `strikethrough` | `true` or `false`                                  | a text property                                                                                                                                            |
+| `marker`        | a string or an icon                                | the marker of a list line. `"1"`, `"a"`, `"A"`, `"i"` and `"I"` are counters; any other string or an icon is drawn as written: `"•"`, `"–"`, `#icon.sword` |
+| `markerStart`   | a whole number ≥ 1                                 | where a counter starts (`#style.number1 + {markerStart: 5}`), default 1                                                                                    |
+| `indent`        | a whole number ≥ 0                                 | moves the line in by that many grid cells; a marker sits in the last of them                                                                               |
+| `borderSides`   | a map of the sides `top`, `end`, `bottom`, `start` | written with the map shorthand: `borderSides: {start, bottom}`. Without it every side is drawn. Elements use it too (a field with only a bottom line)      |
 
-- `> ` at a line start makes a quote: indented by one level with a thin vertical bar (0.5 pt, `border`) in that indentation.
-- After `> ` the line is parsed again: quotes may contain lists (`> - item`, `> 1. step`), nested quotes (`> > `, one bar per level), tables and separators. A quote is a container with a bar.
+### Three levels of one style
 
-### Separators
+The same properties style three levels; each level uses what it can and **ignores the rest silently** (as elements do since phase 22):
 
-- A line of only `---` (3 or more dashes, spaces around allowed) is a separator: a 0.5 pt line in `border` across the full width of the text box. It takes one line of height and is centered in it, so the text after it stays on the grid. Separators always span the full width, whatever the text alignment.
+| Level       | Is                                                                 | Uses                                                                                                                                                                                                                               |
+| ----------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Span**    | a rendered value without line properties                           | text properties (color, background, font size, weight, style, underline, strikethrough)                                                                                                                                            |
+| **Line**    | a rendered value whose style has a line property, in a block field | text properties for its whole text, `textAlign`, the box properties (border with its sides, radius, box background, horizontal padding – vertical padding is ignored so text stays on the grid), `marker`, `markerStart`, `indent` |
+| **Element** | the element's Style                                                | as today, plus `borderSides`                                                                                                                                                                                                       |
 
-### Tables
+- **Line properties** are `textAlign`, the box properties, `marker`, `markerStart` and `indent`. In a rendered value they are no longer an error (`elementOnlyStyle` is dropped): in a block field they make the value a line, in an inline-only field they are ignored. Tags ignore them.
+- **Block fields:** textarea contents, the content of text elements, tooltips and the template cells of tables. Every other template field – labels, option labels, button labels and confirmations, the number unit – is inline-only.
+- **A line value breaks around itself:** it always starts and ends a line – text before it on the same source line stays on the line above, text after it starts a new line. The line break written right after it belongs to it and never adds an empty line. Never an error.
+- **Nesting:** a line value inside a line value's string nests inside its box (a quote holding a list). A line value inside a span value breaks the span around itself.
+- **Lists:** a line with a `marker` is a list item: the marker in the last indent cell, the text starting at the indent and wrapping with a hanging indent (line breaks inside the item too). Wide markers (`12.`, `aa.`) may reach to the left of their cell.
+- **Counting:** consecutive line values with the same counter marker and indent count up (1, 2, 3 / a, b, c / i, ii, iii), from `markerStart`. Lines with a greater indent in between do not interrupt the run; any other line at the same or a lower indent – an empty line too – restarts it. A counter is drawn with a period (`1.`, `a.`).
+- **Separator:** an empty line value with a bottom border: `${""; style: #style.separator}`. The rule lies on the grid line under the empty line and spans the full width.
+- `textAlign` on a line aligns its text; markers stay at the start.
+- **Outside the sheet** (dialog fields, tooltips, the Variables tab) an indent cell keeps its relation to the font: the sheet's cell size relative to the 10 pt default font (about 1.4 em with 5 mm cells).
+- Lines are drawn with semantic elements where the structure is known (`ul`/`ol`/`li` for runs of list items); every other line is a block of its own, since a style says how a line looks, not what it is.
 
-- **Syntax:** consecutive lines starting with `|` form a table; a trailing `|` is optional. A row of `|---|` cells right after the first row makes that row the **header** (bold); `:--`, `:-:` and `--:` set a column's alignment (start, center, end). Without that row the table has no header. A `|---|` row anywhere else is an ordinary row.
-- **Uneven rows:** the table has as many columns as its widest row; shorter rows get empty cells (with their lines). An alignment row with fewer entries leaves the remaining columns at their default alignment. No error.
-- **Cells** hold any inline content: text, `${…}` and `@{…}`, inline controls included (operable in fill mode as everywhere). A `|` inside `${…}`/`@{…}` (`a || b`) never splits cells; `\|` is a literal bar in text. A cell is one source line; long content wraps.
-- **Width:** columns are as wide as their content; the table is as wide as its columns, but never wider than the text box – then cells wrap (like an HTML table with `width: auto; max-width: 100%`).
-- **Look:** a full grid – 0.5 pt lines in `border` around every cell and around the table. The lines are fixed (no new style properties; the element's `borderColor` does not apply). The element's text style (color, font size, bold, …) applies to the text in the cells as usual.
-- **Grid:** cells have horizontal padding only. A row is as high as its tallest cell's lines, so every row is a whole number of text lines and text after the table stays on the grid. The cell lines are drawn over the row edges (like the inset control frame) and never add height; text in a cell sits exactly like text outside it.
+### Built-in styles
 
-### Indentation and alignment
+Seeded into every sheet with fixed keys, like the theme colors: listed first in the Styles tab with a "Built-in" mark, their expressions editable, but they cannot be renamed or removed. Edit style has **Reset to default** for them. A sheet that lacks one gets it with its default when it is loaded.
 
-- **One grid cell per level:** every level – a list marker, a quote bar, 2 spaces of indentation – takes one grid cell (5 mm by default). The text of a top-level list item starts one cell in, with its marker in that cell; a nested item's marker sits where its parent's text starts. So list text lines up with the grid horizontally too. Wide markers (`12.`, `aa.`) may extend to the left of their cell.
-- **Outside the sheet** (the content field in the element dialog, tooltips, the Variables tab) a level keeps the same relation: the sheet's cell size relative to the 10 pt default font (about 1.4 em with 5 mm cells), so these places look like the sheet.
-- **`textAlign`** (center, end) aligns the text inside list items, quotes and table cells without an explicit `:` alignment; markers stay at the start of their item. A table narrower than the box is placed by it (centered with `center`).
+| Key                             | Default                                                              |
+| ------------------------------- | -------------------------------------------------------------------- |
+| `bold`                          | `{fontWeight: "bold"}`                                               |
+| `italic`                        | `{fontStyle: "italic"}`                                              |
+| `underline`                     | `{underline: true}`                                                  |
+| `strike`                        | `{strikethrough: true}`                                              |
+| `small`                         | `{fontSize: 8}`                                                      |
+| `h1`, `h2`, `h3`                | `{fontSize: 16, fontWeight: "bold"}`, 13 pt, 11 pt                   |
+| `bullet1`, `bullet2`, `bullet3` | `{marker: "•", indent: 1}`, `"◦"` with indent 2, `"▪"` with indent 3 |
+| `number1`, `number2`, `number3` | `{marker: "1", indent: 1}`, `"a"` with indent 2, `"i"` with indent 3 |
+| `quote`                         | `{borderSides: {start}, borderWidth: 1, padding: 6}`                 |
+| `callout`                       | `{boxBackground: #color.border, borderRadius: 3, padding: 4}`        |
+| `separator`                     | `{borderSides: {bottom}, borderWidth: 0.5}`                          |
 
-### Escaping
+Headings grow their lines to the next half grid line, as every font size does.
 
-- A backslash before a block prefix at a line start makes it text: `\- `, `\3. `, `\a. `, `\> `, `\---`, `\|` render without the backslash. Inside a table row `\|` is a literal bar. A backslash anywhere else stays a backslash, as today (besides `\${` and `\@{`).
+### Markup toolbar
 
-### Named textarea values
+The toolbar (spec 3.13) becomes the editor for these styles. It writes **references**: `${"text"; style: #style.bold}`, combined with `+` – references first, a literal map with colors last: `#style.bold + #style.italic + {color: #color.red}`.
 
-- A named textarea's value (a string with markup, spec 3.2) **keeps its blocks** (lists, quotes, tables, separators). `${notes}` alone on its line in a block field renders them as blocks, indented to that line's level. Within running text (a table cell counts as running text) and in inline-only fields every block line becomes one line of text with its glyph (`• Dagger`, `1. Draw`) and a table row its cells separated by spaces. Tooltips render the blocks.
-- `==` compares the block structure too. Plain text (accessible names, completion details) uses the flattened lines. The Variables tab shows the value rendered, with its blocks.
-
-### Table resources as values
-
-- `#table.key` without a lookup becomes a value of the new type **`table`** (today `tableNeedsLookup`): like `#image.key` it can be stored in variables, chosen with conditions (`wild ? #table.beast : #table.human`), kept in maps and compared by key, but never joined with `+` (like images). Lookups stay as they are; `#table.key.column` without `[…]` stays `tableNeedsLookup`.
-- **Rendered,** a table value is the whole table, as a block: `${#table.key}` (or a variable holding a table) alone on its line in a block field, indented to the line's level (e.g. under a list item), and as the whole value of a tooltip (never wider than it, like an image). With other text on the line, or in an inline-only field, it is an evaluation error (`tableNotInline`) and renders as its source. A named textarea keeps it as a block in its value.
-- **Look:** like a Markdown table, with the same full grid. The header row shows each column's label (or its key when it has none), bold. Number columns align to the end, the others to the start. Cells render like values: numbers formatted (app locale), Yes/No as disabled checkboxes, colors as swatches, icons as silhouettes, images inline; empty cells stay blank. No options (column choice, hiding the header) in this phase.
-- `#table.key` alone is a use of the table (no column), renamed with it and copied along with copied elements like lookups. Completion offers `#table.key` without a lookup too.
+- **Line group:** **Line style** ▾ (Normal, Heading 1–3, Quote, Callout), **Bullet list**, **Numbered list**, **Indent**, **Outdent**. They act on whole lines (every line the selection touches). Bullet and Numbered toggle (the other kind switches); Indent and Outdent switch a list item between the levels of its kind (`bullet1` ↔ `bullet2` ↔ `bullet3`) and are disabled elsewhere.
+- **Text group:** **Bold**, **Italic**, **Underline**, **Strike** (toggles; Ctrl/Cmd+B, I, U), **Text color**, **Marker**, **Tag**, as today.
+- **Styles** ▾: every named style with its preview, the built-ins and the sheet's own; a style with line properties acts on whole lines like the line group, others on the selection. A style is active when it is referenced.
+- **Insert** ▾: **Table** (opens Add table and inserts `${#table.key}` on its own line on Add) and **Separator**.
+- **Source** (toggle, Ctrl/Cmd+/): shows the code of the whole field, as the live preview does today, for editing by hand. **Clear markup** as today.
+- **Wrapping:** a selection becomes **one template string**, code included: `HP ${hp}` made bold is `${"HP ${hp}"; style: #style.bold}` (no more per-part wrapping). A button is active when the value around the selection references its style.
+- **Visibility:** in block fields the toolbar is shown the whole time the field is edited, also for a bare caret on a plain line; hidden only while the completion list is open. Inline-only fields keep today's behavior and only the text group.
+- **Layout:** one row on wider screens; on phones two rows – the line group, then the text group.
 
 ### Editor
 
-- **Live preview** (spec 3.16): block prefixes are rendered unless touched, like expressions – `- `, `1. `, `> `, `---` show as their glyph, number, bar or rule; a line the cursor or selection touches shows its prefix as source. A Markdown table renders as a table while the cursor is outside it and shows all its source lines while it is inside. Indentation and line heights stay identical, so nothing jumps. A tap on a rendered table puts the cursor into the source of the tapped cell.
-- **Enter** in a list item starts the next item with the same marker kind (next number or letter, same indentation); Enter in an empty item removes its marker and ends the list. The same for quotes (`> `).
-- **Tab / Shift+Tab** in a list item, quote or indented line indent and outdent by one level (2 spaces). Elsewhere Tab keeps moving the focus, as today.
-- **Tables:** Tab / Shift+Tab move to the next / previous cell. Enter at the end of a filled row adds an empty row with the same number of cells; Enter in an empty row (all cells empty) removes it and leaves a plain line after the table; Enter inside a cell just breaks the line (which ends the row there). The table source is never reformatted (no auto-aligned pipes – the source is shown in the proportional sheet font, so padding would not line up anyway).
-- **Markup toolbar** (spec 3.13), in block fields only, after the markup buttons and separated from them: **Bullet list** and **Numbered list** (toggle `- ` / `1. ` on the selected lines; pressing again removes it, the other one switches the kind), **Indent** and **Outdent** (for touch screens without Tab), **Quote** (toggles `> `) and an **Insert** menu with **Table** (a 2 × 2 skeleton with a header) and **Separator** (`---` on its own line).
-- In block fields the toolbar also appears for a bare caret in a list item, quote, indented line or table row, so the block buttons work with one tap; on plain lines it stays hidden as today.
+- **Wrappers stay hidden:** while the caret is in the text of a template string, its wrapper (`${"` and `"; style: …}`) is not shown – the marker, the bar and the styled text are drawn, and typing goes into the string (a typed `"` is escaped, a typed `${` is code). The Source toggle shows everything. A value's options are only edited in Source mode (or in its source while touched, as today, for values that are no template strings).
+- **Backspace** at the start of a line value removes its line style (and unwraps the text when nothing else is left).
+- **Enter** in a line value starts the next one with the same style and moves the rest of the text into it; Enter in an empty one removes it and ends the list. **Shift+Enter** is a line break inside the value (a newline in its string). **Tab / Shift+Tab** in a list item indent and outdent it; elsewhere Tab keeps moving the focus.
+- In fill mode, a tap on rich text that is no control starts the textarea editor with the caret at the tapped place, as today (`sourceOffsetAt`). Design mode renders like fill mode.
 
-### Fill mode and design mode
+### Tables
 
-- Inline controls in lists, quotes and tables work as everywhere. A tap on block content that is no control starts the textarea editor with the caret at the tapped place (`sourceOffsetAt`, markers included).
-- Design mode renders blocks like fill mode.
-- Blocks are drawn with the semantic elements (`ul`/`ol`/`li`, `blockquote`, `hr`, `table` with `th`/`td`).
+- `#table.key` without a lookup becomes a value of the new type **`table`** (today `tableNeedsLookup`): like an image it can be stored in variables, chosen with conditions and compared by key, but never joined with `+`. `#table.key.column` without `[…]` stays `tableNeedsLookup`.
+- **Rendered**, a table is a block: in a block field it breaks around itself like a line value (indented when it sits in a line value with `indent`); in an inline-only field it is `tableNotInline` and renders as its source. A named textarea keeps it in its value.
+- **Look:** a full grid of 0.5 pt lines in `border` around every cell and around the table, drawn over the row edges so they never add height. The header row shows each column's label (or key), bold. Number columns align to the end, the others to the start. Cells render like values (numbers formatted, yes/no as disabled checkboxes, colors as swatches, icons, images). Columns are as wide as their content, the table never wider than the text box (then cells wrap). A row is a whole number of text lines.
+- **Template column type:** next to Text (plain), a column type **Template**: its cells are block fields – `${…}`, `@{…}`, line values and controls. Controls in template cells work in fill mode; a change rewrites the cell in the table resource as one undo step. The same table rendered twice shows the same values. The Edit table grid edits template cells as text (with the escapes the grid needs, none for templates).
+- `#table.key` alone is a use of the table, renamed with it and copied along with copied elements. Completion offers it.
+
+### Named textarea values
+
+- A named textarea's value keeps its line values. `${notes}` in a block field renders its lines; in an inline-only field the line properties are ignored. Plain text (accessible names, completion details) writes a list item with its marker (`• Dagger`, `1. Draw`).
 
 ### Postponed
 
-- Headings and checklists (`- [ ]` with inline checkboxes).
+- Checklists (an item with a checkbox).
 - Options for rendered table resources (choosing columns, hiding the header).
+- Relative font sizes.

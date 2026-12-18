@@ -39,13 +39,13 @@ Work happens in phases: one phase is finished before the next one starts. When a
 
 ### Next
 
-| Phase | Scope                                                                                                                      | Todo                                          |
-| ----- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| 23    | Improved markdown: lists, quotes, tables and separators in textareas and text elements, table resources rendered as tables | [21](docs/todo.md#21-improved-markdown)       |
-| 24    | Google Drive                                                                                                               | [13](docs/todo.md#13-google-drive)            |
-| 25    | PWA                                                                                                                        | [14](docs/todo.md#14-pwa)                     |
-| 26    | More languages                                                                                                             | [17](docs/todo.md#17-more-languages)          |
-| 27    | Printing and PDF export                                                                                                    | [15](docs/todo.md#15-printing-and-pdf-export) |
+| Phase | Scope                                                                                                                                | Todo                                          |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| 23    | Rich text with styles: template strings, line styles (headings, lists, quotes, separators), built-in styles, toolbar, tables in text | [21](docs/todo.md#21-rich-text-with-styles)   |
+| 24    | Google Drive                                                                                                                         | [13](docs/todo.md#13-google-drive)            |
+| 25    | PWA                                                                                                                                  | [14](docs/todo.md#14-pwa)                     |
+| 26    | More languages                                                                                                                       | [17](docs/todo.md#17-more-languages)          |
+| 27    | Printing and PDF export                                                                                                              | [15](docs/todo.md#15-printing-and-pdf-export) |
 
 ## Development
 
