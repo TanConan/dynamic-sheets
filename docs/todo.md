@@ -4,18 +4,6 @@ Planned features that are not part of the app yet. [spec.md](spec.md) describes 
 
 Each section lists what is **decided** and what is still **open**.
 
-## 13. Google Drive
-
-- A third storage provider next to browser and disk (spec 8.2), with the same interface (open, save, save as). The Open dialog gets a **Drive** filter.
-- The user sees the usual "Sign in with Google / allow Dynamic Sheets to access …" consent.
-- Auth via the Google Identity Services token client (script from Google, not an npm package); REST calls via plain `fetch` against Drive API v3.
-- Scope `drive.file`: the app only sees files it created or the user explicitly opened with it. Non-sensitive scope, no Google verification process.
-- The **Google Picker** is used to open files and to choose the target folder on save – the user decides where files go.
-- No backend means no refresh token: after ~1 h a new token is requested, usually silently.
-- A `google-auth` store holds the token and the sign-in state.
-- A Google Cloud project with an OAuth client ID is required; the setup steps are documented when this is built.
-- **Links:** `?drive=<fileId>` opens a shared sheet directly.
-
 ## 14. PWA
 
 Installable and usable offline via `vite-plugin-pwa` (new dependency).

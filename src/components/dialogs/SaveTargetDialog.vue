@@ -18,6 +18,9 @@ const sheetTitle = useSheetTitle();
 const targets = computed(() => [
   { value: "browser" as SaveTarget, icon: LOCATION_ICONS.browser, label: t("saveDialog.browser"), hint: t("saveDialog.browserHint") },
   ...(persistence.canUseFiles ? [{ value: "disk" as SaveTarget, icon: LOCATION_ICONS.disk, label: t("saveDialog.file"), hint: t("saveDialog.fileHint") }] : []),
+  ...(persistence.canUseDrive
+    ? [{ value: "drive" as SaveTarget, icon: LOCATION_ICONS.drive, label: t("saveDialog.drive"), hint: t("saveDialog.driveHint") }]
+    : []),
 ]);
 </script>
 

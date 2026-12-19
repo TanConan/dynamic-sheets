@@ -2,11 +2,12 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 import { z } from "zod";
 
-import { sheetLocationSchema, type SheetLocation } from "@/persistence/locations";
+import { sheetLocationSchema, type FileLocationKind, type SheetLocation } from "@/persistence/locations";
 
 export const MAX_RECENT_FILES = 20;
 
 const recentFileSchema = z.object({
+  kind: z.enum(["disk", "drive"]).default("disk"),
   id: z.string(),
   name: z.string(),
   fileName: z.string(),
@@ -14,6 +15,10 @@ const recentFileSchema = z.object({
 });
 
 export type RecentFile = z.infer<typeof recentFileSchema>;
+
+function isFile(file: RecentFile, kind: FileLocationKind, id: string) {
+  return file.kind === kind && file.id === id;
+}
 
 export const useRecentStore = defineStore(
   "recent",
@@ -25,16 +30,18 @@ export const useRecentStore = defineStore(
       current.value = location;
     }
 
-    function findFile(id: string) {
-      return files.value.find((file) => file.id === id);
+    function findFile(kind: FileLocationKind, id: string) {
+      return files.value.find((file) => isFile(file, kind, id));
     }
 
     function rememberFile(file: RecentFile) {
-      files.value = [file, ...files.value.filter((candidate) => candidate.id !== file.id)].toSorted((a, b) => b.usedAt - a.usedAt).slice(0, MAX_RECENT_FILES);
+      files.value = [file, ...files.value.filter((candidate) => !isFile(candidate, file.kind, file.id))]
+        .toSorted((a, b) => b.usedAt - a.usedAt)
+        .slice(0, MAX_RECENT_FILES);
     }
 
-    function forgetFile(id: string) {
-      files.value = files.value.filter((file) => file.id !== id);
+    function forgetFile(kind: FileLocationKind, id: string) {
+      files.value = files.value.filter((file) => !isFile(file, kind, id));
     }
 
     function sanitize() {

@@ -38,13 +38,27 @@ export async function hasFilePermission(handle: FileSystemFileHandle, ask: boole
 }
 
 export async function readFileText(handle: FileSystemFileHandle) {
-  return (await handle.getFile()).text();
+  const file = await handle.getFile();
+  return { text: await file.text(), version: versionOf(file) };
+}
+
+export async function fileVersion(handle: FileSystemFileHandle) {
+  return versionOf(await handle.getFile());
 }
 
 export async function writeFileText(handle: FileSystemFileHandle, text: string) {
   const writable = await handle.createWritable();
   await writable.write(text);
   await writable.close();
+  return fileVersion(handle);
+}
+
+export function isMissingFileError(error: unknown) {
+  return error instanceof DOMException && error.name === "NotFoundError";
+}
+
+function versionOf(file: File) {
+  return String(file.lastModified);
 }
 
 const FILE_INPUT_ACCEPT = {

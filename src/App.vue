@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import ButtonConfirmationDialog from "@/components/dialogs/ButtonConfirmationDialog.vue";
+import FileConflictDialog from "@/components/dialogs/FileConflictDialog.vue";
 import ElementDialog from "@/components/dialogs/ElementDialog.vue";
 import EditGroupDialog from "@/components/dialogs/resources/EditGroupDialog.vue";
 import EditImageDialog from "@/components/dialogs/resources/EditImageDialog.vue";
@@ -22,6 +23,7 @@ import { useReleaseFocusOnEmptyTap } from "@/composables/use-release-focus-on-em
 import { useUnsavedChangesGuard } from "@/composables/use-unsaved-changes-guard";
 import { devSheetFor } from "@/model/dev-sheets";
 import { useEditorStore } from "@/stores/editor-store";
+import { useGoogleAuthStore } from "@/stores/google-auth-store";
 import { usePersistenceStore } from "@/stores/persistence-store";
 
 const persistence = usePersistenceStore();
@@ -33,6 +35,8 @@ useFileShortcuts();
 useUnsavedChangesGuard();
 
 const markupField = provideMarkupToolbarHost();
+
+useGoogleAuthStore().preload();
 
 const devSheet = import.meta.env.DEV ? devSheetFor(location.search) : undefined;
 
@@ -58,6 +62,7 @@ if (devSheet !== undefined) {
     <OpenSheetDialog />
     <SaveTargetDialog />
     <LeaveSheetDialog />
+    <FileConflictDialog />
     <ButtonConfirmationDialog />
     <ToastStack />
     <MarkupToolbar :field="markupField" />

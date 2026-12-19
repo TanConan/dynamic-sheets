@@ -284,7 +284,12 @@
       "dark": "Dark"
     },
     "saving": "Saving",
-    "autosaveHint": "Once the sheet has a save location, every change is saved automatically. Also in the file menu."
+    "autosaveHint": "Once the sheet has a save location, every change is saved automatically. Also in the file menu.",
+    "googleDrive": "Google Drive",
+    "driveConnected": "Connected as {email}",
+    "driveNotConnected": "Not connected. Sign in to save sheets to Google Drive and open them from there.",
+    "driveSignIn": "Sign in with Google",
+    "driveSignOut": "Sign out"
   },
   "sheetSettings": {
     "pageSize": "Page size",
@@ -1014,19 +1019,23 @@
   },
   "saveLocation": {
     "browser": "Saved in this browser",
-    "disk": "Saved as a file"
+    "disk": "Saved as a file",
+    "drive": "Saved in Google Drive"
   },
   "openDialog": {
     "title": "Open sheet",
     "openFile": "Open file…",
+    "openFromDrive": "Open from Drive…",
     "recent": "Recent",
     "filter": "Show",
     "all": "All",
     "browser": "Browser",
     "disk": "Disk",
+    "drive": "Drive",
     "empty": "No saved sheets yet.",
     "inBrowser": "In this browser",
     "onDevice": "File on this device",
+    "onDrive": "Google Drive",
     "current": "Open",
     "delete": "Delete {name}",
     "remove": "Remove {name} from the list",
@@ -1040,7 +1049,9 @@
     "browser": "In this browser",
     "browserHint": "Stays on this device, in this browser.",
     "file": "As a file",
-    "fileHint": "A .sheet.json file in a folder of your choice."
+    "fileHint": "A .sheet.json file in a folder of your choice.",
+    "drive": "In Google Drive",
+    "driveHint": "A .sheet.json file in a Drive folder of your choice."
   },
   "leaveSheetDialog": {
     "draft": {
@@ -1061,12 +1072,44 @@
   },
   "reopen": {
     "title": "Open “{name}” again?",
-    "message": "This sheet is a file on your device. Your browser asks for your permission before it opens the file again.",
-    "open": "Open file",
+    "disk": {
+      "message": "This sheet is a file on your device. Your browser asks for your permission before it opens the file again.",
+      "open": "Open file"
+    },
+    "drive": {
+      "message": "This sheet is saved in Google Drive. Sign in with Google to open it again.",
+      "open": "Open from Drive"
+    },
     "other": "Other sheet…",
     "newSheet": "New sheet"
   },
   "button": {
     "runError": "{function}, line {line}: {message}"
+  },
+  "drive": {
+    "openTitle": "Open a sheet from Google Drive",
+    "saveTitle": "Choose a folder for the sheet",
+    "createFailed": "The file could not be created in Google Drive"
+  },
+  "savedFile": {
+    "restored": "Unsaved changes to “{name}” were restored",
+    "loadedLatest": {
+      "disk": "Loaded the latest version of the file",
+      "drive": "Loaded the latest version from Google Drive"
+    }
+  },
+  "fileConflictDialog": {
+    "disk": {
+      "title": "Changed on this device",
+      "message": "“{name}” was changed since it was opened here – in another tab or by another program. What should happen with the changes made here?",
+      "load": "Use the file's version"
+    },
+    "drive": {
+      "title": "Changed in Google Drive",
+      "message": "“{name}” was changed in Google Drive since it was opened here – on another device, in another tab or by someone else. What should happen with the changes made here?",
+      "load": "Use the Drive version"
+    },
+    "overwrite": "Overwrite",
+    "copy": "Save mine as a copy"
   }
 }

@@ -29,7 +29,8 @@ const filter = ref<LocationFilter>("all");
 const filterOptions = computed<ChoiceOption<LocationFilter>[]>(() => [
   { value: "all", label: t("openDialog.all"), icon: IconList },
   { value: "browser", label: t("openDialog.browser"), icon: LOCATION_ICONS.browser },
-  { value: "disk", label: t("openDialog.disk"), icon: LOCATION_ICONS.disk },
+  ...(persistence.canUseFiles ? [{ value: "disk" as const, label: t("openDialog.disk"), icon: LOCATION_ICONS.disk }] : []),
+  ...(persistence.canUseDrive ? [{ value: "drive" as const, label: t("openDialog.drive"), icon: LOCATION_ICONS.drive }] : []),
 ]);
 const shownSheets = computed(() =>
   filter.value === "all" ? persistence.openable : persistence.openable.filter((sheet) => sheet.location.kind === filter.value),
@@ -47,6 +48,17 @@ const sheetTitle = useSheetTitle();
 
 function nameOf(sheet: OpenableSheet) {
   return sheetTitle(sheet.name);
+}
+
+function detailOf(sheet: OpenableSheet) {
+  switch (sheet.location.kind) {
+    case "browser":
+      return t("openDialog.inBrowser");
+    case "disk":
+      return sheet.fileName || t("openDialog.onDevice");
+    case "drive":
+      return sheet.fileName || t("openDialog.onDrive");
+  }
 }
 
 function isCurrent(sheet: OpenableSheet) {
@@ -72,12 +84,17 @@ function confirmDelete() {
 <template>
   <AppDialog v-model:open="open" :title="t('openDialog.title')">
     <div class="open-sheet-dialog">
-      <AppButton class="open-sheet-dialog__open-file" :icon="IconFolderOpen" @click="persistence.openFile">{{ t("openDialog.openFile") }}</AppButton>
+      <span class="open-sheet-dialog__sources">
+        <AppButton :icon="IconFolderOpen" @click="persistence.openFile">{{ t("openDialog.openFile") }}</AppButton>
+        <AppButton v-if="persistence.canUseDrive" :icon="LOCATION_ICONS.drive" @click="persistence.openFromDrive">{{
+          t("openDialog.openFromDrive")
+        }}</AppButton>
+      </span>
 
       <section class="open-sheet-dialog__recent" :aria-label="t('openDialog.recent')">
         <header class="open-sheet-dialog__header">
           <h3 class="open-sheet-dialog__heading">{{ t("openDialog.recent") }}</h3>
-          <SegmentedControl v-if="persistence.canUseFiles" v-model="filter" :label="t('openDialog.filter')" :options="filterOptions" />
+          <SegmentedControl v-if="filterOptions.length > 2" v-model="filter" :label="t('openDialog.filter')" :options="filterOptions" />
         </header>
         <p v-if="shownSheets.length === 0" class="open-sheet-dialog__empty">{{ t("openDialog.empty") }}</p>
         <ul v-else class="open-sheet-dialog__list">
@@ -87,7 +104,7 @@ function confirmDelete() {
               <span class="open-sheet-dialog__text">
                 <span class="open-sheet-dialog__name">{{ nameOf(sheet) }}</span>
                 <span class="open-sheet-dialog__detail">
-                  {{ sheet.location.kind === "browser" ? t("openDialog.inBrowser") : sheet.fileName || t("openDialog.onDevice") }}
+                  {{ detailOf(sheet) }}
                   · {{ dateFormat.format(sheet.usedAt) }}
                 </span>
               </span>
@@ -122,8 +139,10 @@ function confirmDelete() {
   @include flex(column, flex-start, stretch, var(--space-lg));
 }
 
-.open-sheet-dialog__open-file {
-  align-self: flex-start;
+// The ways to open a sheet that is not in the list yet: a file and (when configured) Google Drive.
+.open-sheet-dialog__sources {
+  @include flex(row, flex-start, center, var(--space-sm));
+  flex-wrap: wrap;
 }
 
 .open-sheet-dialog__header {

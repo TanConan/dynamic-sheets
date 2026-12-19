@@ -115,7 +115,11 @@ export const useSheetStore = defineStore("sheet", () => {
   }
 
   function restore(saved: string) {
-    Object.assign(sheet.value, JSON.parse(saved) as Sheet);
+    replace(JSON.parse(saved) as Sheet);
+  }
+
+  function replace(next: Sheet) {
+    Object.assign(sheet.value, next);
   }
 
   function rename(name: string) {
@@ -836,6 +840,7 @@ export const useSheetStore = defineStore("sheet", () => {
     reset,
     snapshot,
     restore,
+    replace,
     rename,
     setPageSize,
     setCellSize,

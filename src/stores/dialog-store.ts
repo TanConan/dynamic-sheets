@@ -23,7 +23,8 @@ export type DialogRequest =
   | { kind: "button-confirmation"; elementId: string }
   | { kind: "open" }
   | { kind: "save-target" }
-  | { kind: "leave-sheet" };
+  | { kind: "leave-sheet" }
+  | { kind: "file-conflict" };
 
 export type DialogKind = DialogRequest["kind"];
 

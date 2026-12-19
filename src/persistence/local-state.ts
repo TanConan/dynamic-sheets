@@ -1,15 +1,27 @@
 import { createStore, del, get, set } from "idb-keyval";
+import { z } from "zod";
+
+import { sheetLocationSchema } from "@/persistence/locations";
 
 const store = createStore("dynamic-sheets-state", "state");
 const DRAFT_KEY = "draft";
 const HANDLE_PREFIX = "file-handle:";
 
-export function readDraft() {
-  return get<string>(DRAFT_KEY, store);
+const draftSchema = z.object({
+  text: z.string(),
+  location: sheetLocationSchema.nullable(),
+  version: z.string().optional(),
+});
+
+export type Draft = z.infer<typeof draftSchema>;
+
+export async function readDraft(): Promise<Draft | undefined> {
+  const parsed = draftSchema.safeParse(await get(DRAFT_KEY, store));
+  return parsed.success ? parsed.data : undefined;
 }
 
-export function writeDraft(text: string) {
-  return set(DRAFT_KEY, text, store);
+export function writeDraft(draft: Draft) {
+  return set(DRAFT_KEY, draft, store);
 }
 
 export function clearDraft() {

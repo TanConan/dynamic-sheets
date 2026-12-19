@@ -13,6 +13,9 @@ export function useUnsavedChangesGuard() {
   useEventListener(document, "visibilitychange", () => {
     if (document.visibilityState === "hidden") {
       void persistence.flush();
+    } else {
+      void persistence.refreshFromDrive();
     }
   });
+  useEventListener(window, "online", () => persistence.retrySaving());
 }
