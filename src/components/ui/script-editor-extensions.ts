@@ -31,9 +31,11 @@ export interface EditorPreviewContent extends EditorRange {
   escapes: readonly number[];
 }
 
+export type EditorLineMarker = { kind: "text"; text: string } | { kind: "icon"; image: string };
+
 export interface EditorBlockLine {
   indent: number;
-  marker?: string;
+  marker?: EditorLineMarker;
 }
 
 export interface EditorPreview {
@@ -246,12 +248,19 @@ function blockLineDecorations(state: EditorState): Range<Decoration>[] {
       lines.set(lineStart, preview.line);
     }
   }
-  return [...lines].map(([lineStart, line]) =>
-    Decoration.line({
-      class: "cm-block-line",
-      attributes: { style: `--block-indent: ${line.indent}`, ...(line.marker === undefined ? {} : { "data-marker": line.marker }) },
-    }).range(lineStart),
-  );
+  return [...lines].map(([lineStart, line]) => Decoration.line({ class: "cm-block-line", attributes: lineAttributes(line) }).range(lineStart));
+}
+
+function lineAttributes({ indent, marker }: EditorBlockLine): Record<string, string> {
+  const style = `--block-indent: ${indent}`;
+  switch (marker?.kind) {
+    case undefined:
+      return { style };
+    case "text":
+      return { style, "data-marker": marker.text };
+    case "icon":
+      return { style: `${style}; --block-marker-icon: ${marker.image}`, "data-marker-icon": "" };
+  }
 }
 
 const atomicContentParts = EditorView.atomicRanges.of((view) =>

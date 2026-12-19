@@ -15,6 +15,7 @@ import { useRenderedColor } from "@/composables/use-rendered-color";
 import { useTemplateCompletion } from "@/composables/use-template-completion";
 import { expressionMarks, functionBodyMarks, wrapperRanges, type ScriptError, type StylePlace } from "@/script";
 import type { BodyCompletionContext, CompletionMode } from "@/script/completion";
+import { useIconStore } from "@/stores/icon-store";
 import { useScriptStore } from "@/stores/script-store";
 
 const props = withDefaults(
@@ -51,6 +52,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const script = useScriptStore();
+const icons = useIconStore();
 const { colorVariables } = useRenderedColor();
 const editor = useTemplateRef("editor");
 const shownSegments = new Map<string, PresentedSegment>();
@@ -67,6 +69,7 @@ const preview = computed(() => {
     script.renderSource(source, { allowDeclarations: props.allowDeclarations, declaresVariables: props.declaresVariables }, props.blocks),
     wrapperRanges(source, { allowDeclarations: props.allowDeclarations }),
     props.blocks,
+    icons.imageOf,
   );
   for (const [key, segment] of rendered.segments) {
     shownSegments.set(key, segment);

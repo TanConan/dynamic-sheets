@@ -1,7 +1,7 @@
 import { flowNodesOfRendered, isEmptySegment, presentedSegment, type FlowMeta, type PresentedSegment } from "@/components/sheet/rendered-parts";
 import { styleProperties } from "@/components/sheet/sheet-style";
-import type { EditorBlockLine, EditorMark, EditorPreview, EditorPreviewContent } from "@/components/ui/script-editor-extensions";
-import { layoutFlow, type FlowItem, type RenderedPart, type ValueStyle, type WrapperRange } from "@/script";
+import type { EditorBlockLine, EditorLineMarker, EditorMark, EditorPreview, EditorPreviewContent } from "@/components/ui/script-editor-extensions";
+import { layoutFlow, type FlowItem, type ListMarker, type RenderedPart, type ValueStyle, type WrapperRange } from "@/script";
 
 export interface TemplatePreview {
   marks: EditorMark[];
@@ -9,12 +9,17 @@ export interface TemplatePreview {
   segments: ReadonlyMap<string, PresentedSegment>;
 }
 
-export function templatePreview(parts: readonly RenderedPart[], wrappers: readonly WrapperRange[], blocks: boolean): TemplatePreview {
+export function templatePreview(
+  parts: readonly RenderedPart[],
+  wrappers: readonly WrapperRange[],
+  blocks: boolean,
+  iconImage: (key: string) => string | undefined,
+): TemplatePreview {
   const marks: EditorMark[] = [];
   const previews: EditorPreview[] = [];
   const segments = new Map<string, PresentedSegment>();
   const wrappersByStart = new Map(wrappers.map((wrapper) => [wrapper.from, wrapper]));
-  const lines = blocks ? blockLines(parts) : new Map<number, EditorBlockLine>();
+  const lines = blocks ? blockLines(parts, iconImage) : new Map<number, EditorBlockLine>();
   for (const part of parts) {
     const { start: from, end: to } = part.span;
     if (part.kind === "text") {
@@ -53,7 +58,11 @@ function cssText(properties: Record<string, string>) {
     .join("; ");
 }
 
-function blockLines(parts: readonly RenderedPart[]): Map<number, EditorBlockLine> {
+function lineMarker(marker: ListMarker, iconImage: (key: string) => string | undefined): EditorLineMarker {
+  return marker.kind === "text" ? marker : { kind: "icon", image: iconImage(marker.key) ?? "none" };
+}
+
+function blockLines(parts: readonly RenderedPart[], iconImage: (key: string) => string | undefined): Map<number, EditorBlockLine> {
   const flow = layoutFlow(flowNodesOfRendered(parts, () => ({ text: "", title: "" })));
   const lines = new Map<number, EditorBlockLine>();
   const add = (meta: FlowMeta, line: EditorBlockLine) => {
@@ -66,7 +75,7 @@ function blockLines(parts: readonly RenderedPart[]): Map<number, EditorBlockLine
       add(item.meta, { indent: item.style.indent ?? 0 });
     } else if (item.kind === "list") {
       for (const listItem of item.items) {
-        add(listItem.meta, { indent: Math.max(1, listItem.style.indent ?? 0), marker: listItem.marker.kind === "text" ? listItem.marker.text : "•" });
+        add(listItem.meta, { indent: Math.max(1, listItem.style.indent ?? 0), marker: lineMarker(listItem.marker, iconImage) });
       }
     }
   }

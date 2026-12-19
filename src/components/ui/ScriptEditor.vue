@@ -293,6 +293,21 @@ defineExpose({ target, focus, offsetAt });
     pointer-events: none;
   }
 
+  // An icon marker hangs at the same place, drawn like an icon in running text (a mask in the text color, 1em, centered
+  // on the height of capital letters). It sits in the line's flow so it can take that alignment; its margins cancel
+  // its width, so the text does not move.
+  :deep(.cm-block-line[data-marker-icon]::before) {
+    display: inline-block;
+    width: 1em;
+    aspect-ratio: 1;
+    margin-inline: -1.45em 0.45em;
+    background: currentColor;
+    content: "";
+    mask: var(--block-marker-icon) center / contain no-repeat;
+    vertical-align: calc((1cap - 1em) / 2);
+    pointer-events: none;
+  }
+
   :deep(.cm-mark-code) {
     border-radius: 0.15em;
     background: color-mix(in oklch, var(--script-editor-accent, var(--color-primary)) 12%, transparent);
