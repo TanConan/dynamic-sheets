@@ -64,6 +64,13 @@ describe("values", () => {
     expect(formatValue({ parts: ["Done: ", checkbox] })).toBe("Done: true");
   });
 
+  it("writes list items with their markers and blocks on lines of their own in plain text", () => {
+    const item = (text: string, marker: string) => presentedPart({ content: [text], style: { block: true, marker, indent: 1 } });
+    expect(formatValue({ parts: ["Gear", item("Dagger", "•"), "\n", item("Rope", "•")] })).toBe("Gear\n• Dagger\n• Rope");
+    expect(formatValue({ parts: [item("Draw", "1"), "\n", item("Play", "1"), "\n\nDone"] })).toBe("1. Draw\n2. Play\n\nDone");
+    expect(formatValue({ parts: ["See ", referenceValue("table", "spells"), " below"] })).toBe("See \n#table.spells\n below");
+  });
+
   it("compares maps structurally", () => {
     expect(valuesEqual(sizes, new Map<string, Value>([...sizes].toReversed()))).toBe(true);
     expect(valuesEqual(new Map([["a", 1]]), new Map([["a", 2]]))).toBe(false);

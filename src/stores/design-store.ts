@@ -5,7 +5,7 @@ import type { CopiedElements } from "@/model/clipboard";
 import { byZ, newElementSize, type ElementType, type Point, type ShapeDisplay, type ShapeElement, topZ, type SheetElement } from "@/model/elements";
 import { clampDelta, findFreeSpot, rectContains, resizeRect, type Position, type Rect, type ResizeHandle } from "@/model/layout";
 import type { Page } from "@/model/sheet";
-import { styleSourceText } from "@/script";
+import { parseStyleSource, withStyleReference } from "@/script";
 import { absolutePoints, clampPoint, fitLine, HALF_CELLS, insertedPoint, movedPoint, removedPoint, scaledPoints } from "@/model/shapes";
 import { useEditorStore } from "@/stores/editor-store";
 import { useHistoryStore } from "@/stores/history-store";
@@ -290,9 +290,14 @@ export const useDesignStore = defineStore("design", () => {
     return { rect, points: rect === element ? element.points : scaledPoints(element.points, element, rect) };
   }
 
-  function setSelectionNamedStyle(key: string | undefined) {
+  function selectionHasNamedStyle(key: string) {
+    return selectedElements.value.length > 0 && selectedElements.value.every((element) => parseStyleSource(element.style)?.references.includes(key) === true);
+  }
+
+  function toggleSelectionNamedStyle(key: string) {
+    const included = !selectionHasNamedStyle(key);
     for (const element of selectedElements.value) {
-      sheetStore.updateElement(element.id, { style: styleSourceText(key, "") });
+      sheetStore.updateElement(element.id, { style: withStyleReference(element.style, key, included) });
     }
     history.commit();
   }
@@ -485,7 +490,8 @@ export const useDesignStore = defineStore("design", () => {
     rectOf,
     lineOf,
     startPointDrag,
-    setSelectionNamedStyle,
+    selectionHasNamedStyle,
+    toggleSelectionNamedStyle,
     moveLinePoint,
     removeLinePoint,
     elementsShownOn,

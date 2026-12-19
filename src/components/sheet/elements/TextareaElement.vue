@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { computed, nextTick, useTemplateRef, watch } from "vue";
 
+import { provideControlActions } from "@/components/sheet/control-actions";
 import RenderedText from "@/components/sheet/RenderedText.vue";
 import ScriptInput from "@/components/sheet/ScriptInput.vue";
 import { controlId } from "@/components/sheet/sheet-ids";
@@ -24,6 +25,13 @@ const script = useScriptStore();
 const sheetStore = useSheetStore();
 
 const { labelIds, fallbackName } = useElementLabels(() => props.element);
+
+provideControlActions({
+  change: (span, value) => editor.replaceInValue(props.element.id, span, value),
+  preview: (span, value) => editor.previewInValue(props.element.id, span, value),
+  cancel: () => editor.discardPreview(),
+  disabled: () => isDisabled.value,
+});
 
 const input = useTemplateRef("input");
 const display = useTemplateRef("display");
@@ -112,6 +120,7 @@ function insertImages(sources: readonly ImageInsertSource[], offset: number | un
       mode="template"
       allow-declarations
       multiline
+      blocks
       on-sheet
       :control-attrs="controlAttrs"
       @blur="finishUnlessWindowLostFocus"
@@ -135,17 +144,9 @@ function insertImages(sources: readonly ImageInsertSource[], offset: number | un
       @click="startEditingOnTextTap"
       @keydown.enter.space.self.prevent="startEditing()"
     >
-      <span class="textarea-element__text">
-        <RenderedText
-          :parts="script.contentOf(element.id)"
-          :source="source"
-          :design="editor.mode === 'design'"
-          :disabled="isDisabled"
-          @control-change="(span, value) => editor.replaceInValue(element.id, span, value)"
-          @control-preview="(span, value) => editor.previewInValue(element.id, span, value)"
-          @control-cancel="editor.discardPreview"
-        />
-      </span>
+      <div class="textarea-element__text">
+        <RenderedText :parts="script.contentOf(element.id)" :source="source" :design="editor.mode === 'design'" blocks />
+      </div>
     </div>
   </div>
 </template>
@@ -183,9 +184,5 @@ function insertImages(sources: readonly ImageInsertSource[], offset: number | un
 // Locked by Enabled when: the text stays fully readable, only the cursor shows that it cannot be edited.
 .textarea-element__box--disabled {
   cursor: default;
-}
-
-.textarea-element__text {
-  display: block;
 }
 </style>

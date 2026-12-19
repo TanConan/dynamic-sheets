@@ -1,4 +1,4 @@
-import { PX_PER_PT } from "@/components/sheet/shape-geometry";
+import { cornerRadii, PX_PER_PT } from "@/components/sheet/shape-geometry";
 import type { ElementStyleDefaults } from "@/model/elements";
 import type { ReferenceValue, ValueStyle } from "@/script";
 
@@ -40,14 +40,26 @@ export function styleProperties(style: ValueStyle): Record<string, string> {
     ...(style.fontWeight === undefined ? {} : { fontWeight: style.fontWeight === "bold" ? "bold" : "normal" }),
     ...(style.fontStyle === undefined ? {} : { fontStyle: style.fontStyle }),
     ...(style.textAlign === undefined ? {} : { textAlign: style.textAlign, "--text-align": style.textAlign }),
+    ...(style.underline === undefined && style.strikethrough === undefined ? {} : { textDecorationLine: textDecorationLine(style) }),
   };
 }
 
-export type BoxStyle = Pick<ElementStyleDefaults, "borderRadius" | "padding"> & { boxBackground?: ReferenceValue };
+function textDecorationLine({ underline, strikethrough }: ValueStyle) {
+  const lines = [...(underline === true ? ["underline"] : []), ...(strikethrough === true ? ["line-through"] : [])];
+  return lines.length === 0 ? "none" : lines.join(" ");
+}
+
+export function cornerRadiusValue(radius: number, sides: ValueStyle["borderSides"]) {
+  return cornerRadii(radius * PX_PER_PT, sides)
+    .map((corner) => `${corner}px`)
+    .join(" ");
+}
+
+export type BoxStyle = Pick<ElementStyleDefaults, "borderRadius" | "borderSides" | "padding"> & { boxBackground?: ReferenceValue };
 
 export function boxStyleProperties(style: BoxStyle, fillsBox: boolean): Record<string, string> {
   return {
-    ...(style.borderRadius === 0 ? {} : { "--element-radius": `${style.borderRadius * PX_PER_PT}px` }),
+    ...(style.borderRadius === 0 ? {} : { "--element-radius": cornerRadiusValue(style.borderRadius, style.borderSides) }),
     ...(style.padding === 0 ? {} : { "--element-padding": `${style.padding * PX_PER_PT}px` }),
     ...(style.boxBackground === undefined || !fillsBox ? {} : { "--element-fill": colorVariable(style.boxBackground.key) }),
   };

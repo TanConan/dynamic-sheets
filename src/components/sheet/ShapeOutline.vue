@@ -5,6 +5,7 @@ import {
   arrowAt,
   ellipsePath,
   polylinePath,
+  rectFillPath,
   rectPath,
   strokeLayers,
   type Arrow,
@@ -13,7 +14,7 @@ import {
   type Vector,
 } from "@/components/sheet/shape-geometry";
 import type { ShapeDisplay } from "@/model/elements";
-import type { BorderStyle } from "@/script";
+import { BORDER_SIDES, type BorderSide, type BorderStyle } from "@/script";
 
 const props = withDefaults(
   defineProps<{
@@ -24,6 +25,7 @@ const props = withDefaults(
     strokeStyle: BorderStyle;
     strokeColor: string;
     radius?: number;
+    sides?: readonly BorderSide[];
     fill?: string;
     points?: readonly Vector[];
     closed?: boolean;
@@ -31,7 +33,7 @@ const props = withDefaults(
     arrowEnd?: boolean;
     interactive?: boolean;
   }>(),
-  { radius: 0, fill: undefined, points: () => [], closed: false, arrowStart: false, arrowEnd: false, interactive: false },
+  { radius: 0, sides: () => BORDER_SIDES, fill: undefined, points: () => [], closed: false, arrowStart: false, arrowEnd: false, interactive: false },
 );
 
 const maskId = useId();
@@ -79,7 +81,7 @@ const lineGap = computed(() => (isLine.value && props.strokeStyle === "double" ?
 function pathFor(inset: number) {
   switch (props.kind) {
     case "rectangle":
-      return rectPath(size.value, inset, props.radius);
+      return rectPath(size.value, inset, props.radius, props.sides);
     case "ellipse":
       return ellipsePath(size.value, inset);
     case "line":
@@ -91,7 +93,10 @@ const fillPath = computed(() => {
   if (props.fill === undefined || (isLine.value && !props.closed)) {
     return undefined;
   }
-  return isLine.value ? polylinePath(props.points, true, props.radius) : pathFor(0);
+  if (isLine.value) {
+    return polylinePath(props.points, true, props.radius);
+  }
+  return props.kind === "rectangle" ? rectFillPath(size.value, props.radius, props.sides) : pathFor(0);
 });
 
 const hitPath = computed(() => (isLine.value ? polylinePath(props.points, props.closed, props.radius) : pathFor(props.strokeWidth / 2)));

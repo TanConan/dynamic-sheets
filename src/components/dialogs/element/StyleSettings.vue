@@ -12,6 +12,8 @@ import { appliedStyleProperties, defaultBackgroundKey, defaultColorKey, elementS
 import { parseStyleSource, referenceValue } from "@/script";
 import { useScriptStore } from "@/stores/script-store";
 
+const GROUPS = ["named", "text", "box", "block"] as const;
+
 const props = defineProps<{
   element: SheetElement;
 }>();
@@ -25,12 +27,12 @@ const style = useElementProperty(() => props.element, "style");
 const defaults = computed((): StyleDefaults => {
   const colorKey = defaultColorKey(props.element.type);
   const backgroundKey = defaultBackgroundKey(props.element.type);
-  const base = parseStyleSource(props.element.style)?.base;
+  const references = parseStyleSource(props.element.style)?.references ?? [];
   return {
     ...elementStyleDefaults(props.element),
     ...(colorKey === undefined ? {} : { color: referenceValue("color", colorKey) }),
     ...(backgroundKey === undefined ? {} : { background: referenceValue("color", backgroundKey) }),
-    ...(base === undefined ? {} : script.namedStyleOf(base)),
+    ...script.namedStylesOf(references),
   };
 });
 
@@ -39,7 +41,7 @@ const properties = computed(() => appliedStyleProperties(props.element));
 
 <template>
   <div class="style-settings">
-    <StyleFields v-model:source="style" :defaults="defaults" :properties="properties" />
+    <StyleFields v-model:source="style" :defaults="defaults" :properties="properties" :groups="GROUPS" />
     <FieldGroup>
       <ScriptField
         v-model="style"

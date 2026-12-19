@@ -2,8 +2,12 @@ import { z } from "zod";
 
 import { parseCsv } from "@/model/csv";
 import { copyName, keyFromName, keyProblem, type KeyProblem } from "@/model/names";
+import { occurrenceReferences, type ResourceReference } from "@/model/resources";
 import { isValidIdentifier } from "@/script/identifiers";
+import { renameInTemplate, type Rename } from "@/script/rename";
 import { COLUMN_TYPES, isReferenceColumnType, TABLE_MATCHINGS, type ColumnType, type TableCell } from "@/script/tables";
+import { parseTemplateCell, TEMPLATE_CELL_OPTIONS } from "@/script/template";
+import { templateOccurrences } from "@/script/uses";
 
 export const NEW_TABLE_KEY = "table";
 export const NEW_COLUMN_KEY = "column";
@@ -70,6 +74,7 @@ export function cellFits(type: ColumnType, cell: TableCell): boolean {
     case "number":
       return typeof cell === "number" && Number.isFinite(cell);
     case "text":
+    case "template":
       return typeof cell === "string";
     case "boolean":
       return typeof cell === "boolean";
@@ -83,6 +88,7 @@ export function defaultCell(type: ColumnType): TableCell {
     case "number":
       return 0;
     case "text":
+    case "template":
       return "";
     case "boolean":
       return false;
@@ -118,6 +124,7 @@ export function parseCell(text: string | null, type: ColumnType, isKnown: (key: 
       return number === undefined ? { ok: false, problem: "notANumber" } : { ok: true, cell: number };
     }
     case "text":
+    case "template":
       return { ok: true, cell: text };
     case "boolean": {
       const boolean = parseBoolean(text);
@@ -189,26 +196,38 @@ export function newTable(tables: readonly SheetTable[], requestedKey?: string): 
   };
 }
 
-export function referencedResourceKeys(table: Pick<SheetTable, "columns" | "rows">): { tab: string; key: string }[] {
+export function tableReferences(table: Pick<SheetTable, "columns" | "rows">): ResourceReference[] {
   return table.columns.flatMap((column, index) =>
-    isReferenceColumnType(column.type)
-      ? table.rows.flatMap((row) => {
-          const cell = row[index];
-          return typeof cell === "string" ? [{ tab: column.type, key: cell }] : [];
-        })
-      : [],
+    table.rows.flatMap((row): ResourceReference[] => {
+      const cell = row[index];
+      if (typeof cell !== "string") {
+        return [];
+      }
+      if (column.type === "template") {
+        return occurrenceReferences(templateOccurrences(parseTemplateCell(cell)));
+      }
+      return isReferenceColumnType(column.type) ? [{ referenceTab: column.type, key: cell }] : [];
+    }),
   );
 }
 
-export function renameCellReferences<Table extends Pick<SheetTable, "columns" | "rows">>(table: Table, tab: string, names: ReadonlyMap<string, string>): Table {
-  const renamedColumns = new Set(table.columns.flatMap((column, index) => (column.type === tab ? [index] : [])));
-  if (renamedColumns.size === 0) {
+export function renameInTable<Table extends Pick<SheetTable, "columns" | "rows">>(table: Table, rename: Rename): Table {
+  const renamers = table.columns.map((column) => cellRenamer(column.type, rename));
+  if (renamers.every((renamer) => renamer === undefined)) {
     return table;
   }
-  return {
-    ...table,
-    rows: table.rows.map((row) => row.map((cell, index) => (renamedColumns.has(index) && typeof cell === "string" ? (names.get(cell) ?? cell) : cell))),
-  };
+  const rows = table.rows.map((row) => row.map((cell, index) => (typeof cell === "string" ? (renamers[index]?.(cell) ?? cell) : cell)));
+  return rows.some((row, rowIndex) => row.some((cell, index) => cell !== table.rows[rowIndex]?.[index])) ? { ...table, rows } : table;
+}
+
+function cellRenamer(type: ColumnType, rename: Rename): ((cell: string) => string) | undefined {
+  if (type === "template") {
+    return (cell) => renameInTemplate(cell, TEMPLATE_CELL_OPTIONS, rename);
+  }
+  if (rename.kind === "references" && type === rename.tab) {
+    return (cell) => rename.names.get(cell) ?? cell;
+  }
+  return undefined;
 }
 
 export interface ImportedColumns {

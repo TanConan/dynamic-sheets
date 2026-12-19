@@ -1,4 +1,4 @@
-import type { BorderStyle } from "@/script";
+import { BORDER_SIDES, type BorderSide, type BorderStyle } from "@/script";
 
 export const PX_PER_MM = 96 / 25.4;
 export const PX_PER_PT = 96 / 72;
@@ -46,25 +46,93 @@ export function strokeLayers(width: number, style: BorderStyle): StrokeLayer[] {
   }
 }
 
-export function rectPath({ width, height }: Size, inset: number, radius: number): string {
+const SIDE_DIRECTIONS: readonly Vector[] = [
+  { x: 1, y: 0 },
+  { x: 0, y: 1 },
+  { x: -1, y: 0 },
+  { x: 0, y: -1 },
+];
+const SIDE_END_CORNERS: readonly Vector[] = [
+  { x: 1, y: 0 },
+  { x: 1, y: 1 },
+  { x: 0, y: 1 },
+  { x: 0, y: 0 },
+];
+
+export type CornerRadii = readonly [topStart: number, topEnd: number, bottomEnd: number, bottomStart: number];
+
+export function cornerRadii(radius: number, sides: readonly BorderSide[] = BORDER_SIDES): CornerRadii {
+  const rounded = (first: BorderSide, second: BorderSide) => (sides.includes(first) && sides.includes(second) ? radius : 0);
+  return [rounded("top", "start"), rounded("top", "end"), rounded("bottom", "end"), rounded("bottom", "start")];
+}
+
+export function rectPath(size: Size, inset: number, radius: number, sides: readonly BorderSide[] = BORDER_SIDES): string {
+  const drawn = BORDER_SIDES.map((side) => sides.includes(side));
+  return drawn.every(Boolean) ? closedRectPath(size, inset, cornerRadii(radius)) : openRectPath(size, inset, radius, drawn);
+}
+
+export function rectFillPath(size: Size, radius: number, sides: readonly BorderSide[] = BORDER_SIDES): string {
+  return closedRectPath(size, 0, cornerRadii(radius, sides));
+}
+
+function rectFrame({ width, height }: Size, inset: number) {
   const w = Math.max(0, width - 2 * inset);
   const h = Math.max(0, height - 2 * inset);
-  const r = Math.min(Math.max(0, radius - inset), w / 2, h / 2);
-  if (r === 0) {
-    return `M${inset},${inset}h${w}v${h}h${-w}z`;
+  const cornerAt = (side: number): Vector => {
+    const corner = SIDE_END_CORNERS[side] ?? { x: 0, y: 0 };
+    return { x: inset + corner.x * w, y: inset + corner.y * h };
+  };
+  const fit = (radius: number) => Math.min(Math.max(0, radius - inset), w / 2, h / 2);
+  return { cornerAt, fit };
+}
+
+function closedRectPath(size: Size, inset: number, radii: CornerRadii): string {
+  const { cornerAt, fit } = rectFrame(size, inset);
+  const endRadius = (side: number) => fit([radii[1], radii[2], radii[3], radii[0]][side] ?? 0);
+  const startCorner = cornerAt(3);
+  const firstRadius = endRadius(3);
+  const parts = [`M${startCorner.x + firstRadius},${startCorner.y}`];
+  for (let side = 0; side < 4; side++) {
+    parts.push(cornerSegment(cornerAt(side), side, (side + 1) % 4, endRadius(side)));
   }
-  return [
-    `M${inset + r},${inset}`,
-    `h${w - 2 * r}`,
-    `a${r},${r} 0 0 1 ${r},${r}`,
-    `v${h - 2 * r}`,
-    `a${r},${r} 0 0 1 ${-r},${r}`,
-    `h${-(w - 2 * r)}`,
-    `a${r},${r} 0 0 1 ${-r},${-r}`,
-    `v${-(h - 2 * r)}`,
-    `a${r},${r} 0 0 1 ${r},${-r}`,
-    "z",
-  ].join("");
+  return [...parts, "z"].join("");
+}
+
+function openRectPath(size: Size, inset: number, radius: number, drawn: readonly boolean[]): string {
+  const { cornerAt, fit } = rectFrame(size, inset);
+  const r = fit(radius);
+  const runs: string[] = [];
+  for (let first = 0; first < 4; first++) {
+    if (!drawn[first] || drawn[(first + 3) % 4]) {
+      continue;
+    }
+    const start = along(cornerAt((first + 3) % 4), first, -inset);
+    const parts = [`M${start.x},${start.y}`];
+    for (let side = first; drawn[side]; side = (side + 1) % 4) {
+      const next = (side + 1) % 4;
+      parts.push(drawn[next] ? cornerSegment(cornerAt(side), side, next, r) : lineTo(along(cornerAt(side), side, inset)));
+    }
+    runs.push(parts.join(""));
+  }
+  return runs.join("");
+}
+
+function cornerSegment(corner: Vector, side: number, next: number, radius: number) {
+  if (radius <= 0) {
+    return lineTo(corner);
+  }
+  const direction = SIDE_DIRECTIONS[side] ?? { x: 0, y: 0 };
+  const turn = SIDE_DIRECTIONS[next] ?? { x: 0, y: 0 };
+  return `${lineTo(along(corner, side, -radius))}a${radius},${radius} 0 0 1 ${(direction.x + turn.x) * radius},${(direction.y + turn.y) * radius}`;
+}
+
+function along(point: Vector, side: number, distance: number): Vector {
+  const direction = SIDE_DIRECTIONS[side] ?? { x: 0, y: 0 };
+  return { x: point.x + direction.x * distance, y: point.y + direction.y * distance };
+}
+
+function lineTo({ x, y }: Vector) {
+  return `L${x},${y}`;
 }
 
 export function ellipsePath({ width, height }: Size, inset: number): string {

@@ -297,8 +297,14 @@ describe("script store", () => {
         borderColor: { tab: "color", key: "border" },
         borderRadius: 3,
         padding: 0,
+        borderSides: ["top", "end", "bottom", "start"],
         arrowStart: false,
         arrowEnd: false,
+        underline: false,
+        strikethrough: false,
+        block: false,
+        markerStart: 1,
+        indent: 0,
       };
       expect(script.elementStyleOf(amount)).toEqual({
         fontSize: 14,

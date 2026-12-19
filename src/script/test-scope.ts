@@ -53,7 +53,7 @@ export function scopeOf(values: Record<string, Value>, broken: readonly string[]
       const value = values[name];
       return value === undefined ? undefined : success(value);
     },
-    hasResource: (tab, key) => ({ color: TEST_COLORS, icon: TEST_ICONS, image: TEST_IMAGES })[tab].includes(key),
+    hasResource: (tab, key) => ({ color: TEST_COLORS, icon: TEST_ICONS, image: TEST_IMAGES, table: Object.keys(TEST_TABLES) })[tab].includes(key),
     tableOf: (key) => TEST_TABLES[key],
   };
 }

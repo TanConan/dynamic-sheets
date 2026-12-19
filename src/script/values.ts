@@ -1,17 +1,18 @@
 import type { InlineControl } from "@/script/controls";
 import type { ImageSize } from "@/script/image-size";
 import { isValidIdentifier } from "@/script/identifiers";
+import { flowText, isBlockStyle, layoutFlow, type FlowNode } from "@/script/flow";
 import { formatNumber, numberParts } from "@/script/number-format";
 import { sameData } from "@/script/same-data";
 import type { ValueStyle } from "@/script/style";
 
-export const REFERENCE_TABS = ["color", "icon", "image"] as const;
-
 export const TABLE_TAB = "table";
+
+export const REFERENCE_TABS = ["color", "icon", "image", TABLE_TAB] as const;
 
 export const STYLE_TAB = "style";
 
-export const RESOURCE_REFERENCE_TABS = [...REFERENCE_TABS, TABLE_TAB, STYLE_TAB] as const;
+export const RESOURCE_REFERENCE_TABS = [...REFERENCE_TABS, STYLE_TAB] as const;
 
 export type ReferenceTab = (typeof REFERENCE_TABS)[number];
 
@@ -83,12 +84,24 @@ export function isImageReference(part: StringPart | Value): part is ReferenceVal
   return typeof part === "object" && "tab" in part && part.tab === "image";
 }
 
-export function containsImage(value: Value): boolean {
-  return isImageReference(value) || (isRichString(value) && value.parts.some(partContainsImage));
+export function isTableReference(part: StringPart | Value): part is ReferenceValue {
+  return typeof part === "object" && "tab" in part && part.tab === TABLE_TAB;
 }
 
-function partContainsImage(part: StringPart): boolean {
-  return isImageReference(part) || (isPresentedPart(part) && part.content.some(partContainsImage));
+export function containsImage(value: Value): boolean {
+  return containsPart(value, isImageReference);
+}
+
+export function containsTable(value: Value): boolean {
+  return containsPart(value, isTableReference);
+}
+
+function containsPart(value: Value, matches: (part: StringPart | Value) => boolean): boolean {
+  return matches(value) || (isRichString(value) && value.parts.some((part) => partContains(part, matches)));
+}
+
+function partContains(part: StringPart, matches: (part: StringPart | Value) => boolean): boolean {
+  return matches(part) || (isPresentedPart(part) && part.content.some((inner) => partContains(inner, matches)));
 }
 
 export function hasMarkup(value: Value) {
@@ -169,7 +182,33 @@ export function formatValue(value: Value): string {
 }
 
 export function partsText(parts: readonly StringPart[], referenceText: (reference: ReferenceValue) => string = referenceLiteral): string {
-  return parts.map((part) => (typeof part === "string" ? part : isPresentedPart(part) ? presentedText(part, referenceText) : referenceText(part))).join("");
+  if (!parts.some(hasBlock)) {
+    return parts.map((part) => (typeof part === "string" ? part : isPresentedPart(part) ? presentedText(part, referenceText) : referenceText(part))).join("");
+  }
+  return flowText(
+    layoutFlow(textNodes(parts, referenceText)),
+    (text) => text,
+    (key) => referenceText(referenceValue("icon", key)),
+  );
+}
+
+function hasBlock(part: StringPart): boolean {
+  return typeof part !== "string" && (isPresentedPart(part) ? isBlockStyle(part.style) || part.content.some(hasBlock) : part.tab === TABLE_TAB);
+}
+
+function textNodes(parts: readonly StringPart[], referenceText: (reference: ReferenceValue) => string): FlowNode<string>[] {
+  return parts.map((part): FlowNode<string> => {
+    if (typeof part === "string") {
+      return { kind: "text", text: part };
+    }
+    if (!isPresentedPart(part)) {
+      return { kind: "leaf", meta: referenceText(part), ...(part.tab === TABLE_TAB ? { block: true as const } : {}) };
+    }
+    if (part.control !== undefined) {
+      return { kind: "leaf", meta: presentedText(part, referenceText) };
+    }
+    return { kind: "span", meta: "", ...(part.style === undefined ? {} : { style: part.style }), children: textNodes(part.content, referenceText) };
+  });
 }
 
 function presentedText({ content, control }: PresentedPart, referenceText?: (reference: ReferenceValue) => string): string {
@@ -185,7 +224,7 @@ function presentedText({ content, control }: PresentedPart, referenceText?: (ref
 
 export function sourceLiteral(value: Value): string {
   if (isMapValue(value)) {
-    return mapLiteral(value, sourceLiteral);
+    return mapLiteral(value, sourceLiteral, true);
   }
   if (isReferenceValue(value)) {
     return referenceLiteral(value);
@@ -202,8 +241,10 @@ export function valuesEqual(a: Value, b: Value): boolean {
   return sameData(a, b);
 }
 
-function mapLiteral(map: MapValue, formatEntry: (value: Value) => string) {
-  const entries = [...map].map(([key, value]) => `${isValidIdentifier(key) ? key : stringLiteral(key)}: ${formatEntry(value)}`);
+function mapLiteral(map: MapValue, formatEntry: (value: Value) => string, shorthand = false) {
+  const entries = [...map].map(([key, value]) =>
+    shorthand && value === key && isValidIdentifier(key) ? key : `${isValidIdentifier(key) ? key : stringLiteral(key)}: ${formatEntry(value)}`,
+  );
   return `{${entries.join(", ")}}`;
 }
 

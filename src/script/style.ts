@@ -9,11 +9,13 @@ export const FONT_WEIGHTS = ["regular", "bold"] as const;
 export const FONT_STYLES = ["normal", "italic"] as const;
 export const TEXT_ALIGNS = ["start", "center", "end"] as const;
 export const BORDER_STYLES = ["solid", "dashed", "dotted", "double"] as const;
+export const BORDER_SIDES = ["top", "end", "bottom", "start"] as const;
 
 export type FontWeight = (typeof FONT_WEIGHTS)[number];
 export type FontStyle = (typeof FONT_STYLES)[number];
 export type TextAlign = (typeof TEXT_ALIGNS)[number];
 export type BorderStyle = (typeof BORDER_STYLES)[number];
+export type BorderSide = (typeof BORDER_SIDES)[number];
 
 export interface ValueStyle {
   color?: ReferenceValue;
@@ -21,10 +23,17 @@ export interface ValueStyle {
   fontSize?: number;
   fontWeight?: FontWeight;
   fontStyle?: FontStyle;
+  underline?: boolean;
+  strikethrough?: boolean;
   textAlign?: TextAlign;
+  block?: boolean;
+  marker?: Value;
+  markerStart?: number;
+  indent?: number;
   borderWidth?: number;
   borderStyle?: BorderStyle;
   borderColor?: ReferenceValue;
+  borderSides?: readonly BorderSide[];
   borderRadius?: number;
   boxBackground?: ReferenceValue;
   padding?: number;
@@ -33,71 +42,80 @@ export interface ValueStyle {
 }
 
 interface StyleProperty {
-  type: ValueType;
+  types: readonly ValueType[];
   values?: readonly string[];
   length?: true;
-  places: readonly StylePlace[];
+  whole?: { minimum: number };
 }
 
 export const STYLE_PROPERTIES: Readonly<Record<keyof ValueStyle, StyleProperty>> = {
-  color: { type: "color", places: ["element", "value"] },
-  background: { type: "color", places: ["element", "value"] },
-  fontSize: { type: "number", places: ["element", "value"] },
-  fontWeight: { type: "string", values: FONT_WEIGHTS, places: ["element", "value"] },
-  fontStyle: { type: "string", values: FONT_STYLES, places: ["element", "value"] },
-  textAlign: { type: "string", values: TEXT_ALIGNS, places: ["element"] },
-  borderWidth: { type: "number", length: true, places: ["element"] },
-  borderStyle: { type: "string", values: BORDER_STYLES, places: ["element"] },
-  borderColor: { type: "color", places: ["element"] },
-  borderRadius: { type: "number", length: true, places: ["element"] },
-  boxBackground: { type: "color", places: ["element"] },
-  padding: { type: "number", length: true, places: ["element"] },
-  arrowStart: { type: "boolean", places: ["element"] },
-  arrowEnd: { type: "boolean", places: ["element"] },
+  color: { types: ["color"] },
+  background: { types: ["color"] },
+  fontSize: { types: ["number"] },
+  fontWeight: { types: ["string"], values: FONT_WEIGHTS },
+  fontStyle: { types: ["string"], values: FONT_STYLES },
+  underline: { types: ["boolean"] },
+  strikethrough: { types: ["boolean"] },
+  textAlign: { types: ["string"], values: TEXT_ALIGNS },
+  block: { types: ["boolean"] },
+  marker: { types: ["string", "icon"] },
+  markerStart: { types: ["number"], whole: { minimum: 1 } },
+  indent: { types: ["number"], whole: { minimum: 0 } },
+  borderWidth: { types: ["number"], length: true },
+  borderStyle: { types: ["string"], values: BORDER_STYLES },
+  borderColor: { types: ["color"] },
+  borderSides: { types: ["map"] },
+  borderRadius: { types: ["number"], length: true },
+  boxBackground: { types: ["color"] },
+  padding: { types: ["number"], length: true },
+  arrowStart: { types: ["boolean"] },
+  arrowEnd: { types: ["boolean"] },
 };
 
 export type StylePropertyName = keyof ValueStyle;
 
-export function stylePropertyNames(place: StylePlace): StylePropertyName[] {
-  return (Object.keys(STYLE_PROPERTIES) as StylePropertyName[]).filter((name) => STYLE_PROPERTIES[name].places.includes(place));
-}
+export const STYLE_PROPERTY_NAMES = Object.keys(STYLE_PROPERTIES) as StylePropertyName[];
 
 export function isStylePropertyName(name: string): name is StylePropertyName {
   return Object.hasOwn(STYLE_PROPERTIES, name);
 }
 
-export function evaluateStyle(expression: Expression, scope: Scope, place: StylePlace): Result<ValueStyle> {
+export function evaluateStyle(expression: Expression, scope: Scope): Result<ValueStyle> {
   const result = evaluateExpression(expression, scope);
-  return result.ok ? styleOfValue(result.value, place, expression.span, entrySpans(expression)) : result;
+  return result.ok ? styleOfValue(result.value, expression.span, entrySpans(expression)) : result;
 }
 
-export function styleOfValue(value: Value, place: StylePlace, span: Span, spans: ReadonlyMap<string, EntrySpans> = new Map()): Result<ValueStyle> {
+export function styleOfValue(value: Value, span: Span, spans: ReadonlyMap<string, EntrySpans> = new Map()): Result<ValueStyle> {
   if (!isMapValue(value)) {
     return failure(scriptError("expectedType", { expected: "map", actual: typeOf(value) }, span));
   }
   const style: ValueStyle = {};
   for (const [name, entry] of value) {
     const entrySpan = spans.get(name);
-    const error = propertyError(name, entry, place, entrySpan?.key ?? span, entrySpan?.value ?? span);
+    const error = propertyError(name, entry, entrySpan?.key ?? span, entrySpan?.value ?? span);
     if (error !== undefined) {
       return failure(error);
     }
-    Object.assign(style, { [name]: entry });
+    Object.assign(style, { [name]: name === "borderSides" && isMapValue(entry) ? BORDER_SIDES.filter((side) => entry.has(side)) : entry });
   }
   return success(style);
 }
 
-function propertyError(name: string, value: Value, place: StylePlace, keySpan: Span, valueSpan: Span): ScriptError | undefined {
-  const names = stylePropertyNames(place);
+function propertyError(name: string, value: Value, keySpan: Span, valueSpan: Span): ScriptError | undefined {
   if (!isStylePropertyName(name)) {
-    return scriptError("unknownStyleProperty", { name, properties: names.join(", ") }, keySpan);
+    return scriptError("unknownStyleProperty", { name, properties: STYLE_PROPERTY_NAMES.join(", ") }, keySpan);
   }
   const property = STYLE_PROPERTIES[name];
-  if (!property.places.includes(place)) {
-    return scriptError("elementOnlyStyle", { name }, keySpan);
+  const [expected = "string"] = property.types;
+  if (!property.types.includes(typeOf(value))) {
+    return scriptError("expectedType", { expected, actual: typeOf(value) }, valueSpan);
   }
-  if (typeOf(value) !== property.type) {
-    return scriptError("expectedType", { expected: property.type, actual: typeOf(value) }, valueSpan);
+  if (name === "borderSides" && isMapValue(value)) {
+    const unknown = [...value.keys()].find((side) => !(BORDER_SIDES as readonly string[]).includes(side));
+    return unknown === undefined ? undefined : scriptError("invalidStyleValue", { name, values: BORDER_SIDES.join(", ") }, valueSpan);
+  }
+  if (property.whole !== undefined && (!Number.isInteger(value) || (value as number) < property.whole.minimum)) {
+    return scriptError("invalidWholeNumber", { name, minimum: property.whole.minimum }, valueSpan);
   }
   if (property.values !== undefined && !property.values.includes(value as string)) {
     return scriptError("invalidStyleValue", { name, values: property.values.map((allowed) => sourceLiteral(allowed)).join(", ") }, valueSpan);

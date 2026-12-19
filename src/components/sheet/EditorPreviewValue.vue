@@ -2,6 +2,7 @@
 import { computed } from "vue";
 
 import PresentedValue from "@/components/sheet/PresentedValue.vue";
+import RenderedValue from "@/components/sheet/RenderedValue.vue";
 import type { PresentedSegment } from "@/components/sheet/rendered-parts";
 import { provideStaticTags } from "@/components/sheet/tag-tooltips";
 import { DEFAULT_IMAGE_FIT, DEFAULT_IMAGE_VERTICAL_ALIGN, type ImageSize } from "@/script/image-size";
@@ -25,12 +26,7 @@ const imageSize = computed((): ImageSize | undefined =>
 </script>
 
 <template>
-  <PresentedValue
-    :content="segment.content"
-    :style-value="segment.style"
-    :control="segment.control"
-    :tag="segment.tag"
-    :tooltip="segment.tooltip"
-    :image-size="imageSize"
-  />
+  <PresentedValue :style-value="segment.style" :control="segment.control" :tag="segment.tag" :tooltip="segment.tooltip">
+    <RenderedValue :parts="segment.content" :image-size="imageSize" />
+  </PresentedValue>
 </template>

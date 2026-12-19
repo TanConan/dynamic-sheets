@@ -119,10 +119,10 @@ export function styleIn(set: OptionSet, scope: Scope): Result<ValueStyle> | unde
 
 function optionStyle(option: SetOption, scope: Scope): Result<ValueStyle> {
   if (option.kind === "written") {
-    return option.option.value === undefined ? success({}) : evaluateStyle(option.option.value, scope, "value");
+    return option.option.value === undefined ? success({}) : evaluateStyle(option.option.value, scope);
   }
   const spans = option.valueExpression === undefined ? undefined : entrySpans(option.valueExpression);
-  return styleOfValue(option.value, "value", optionValueSpan(option), spans);
+  return styleOfValue(option.value, optionValueSpan(option), spans);
 }
 
 function collect(options: readonly SetOption[]): OptionSet {

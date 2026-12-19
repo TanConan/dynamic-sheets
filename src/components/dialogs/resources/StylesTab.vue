@@ -10,6 +10,7 @@ import ReorderHandle from "@/components/ui/ReorderHandle.vue";
 import { useExpandedKeys } from "@/composables/use-expanded-keys";
 import { useHighlight } from "@/composables/use-highlight";
 import { fuzzySearch } from "@/model/fuzzy-search";
+import { builtInStyles, customStyles } from "@/model/sheet-styles";
 import { useResourceRenameStore } from "@/stores/resource-rename-store";
 import { useScriptStore } from "@/stores/script-store";
 import { useSheetStore } from "@/stores/sheet-store";
@@ -29,7 +30,9 @@ const renames = useResourceRenameStore();
 const root = useTemplateRef("root");
 const { isExpanded, setExpanded } = useExpandedKeys();
 
-const matches = computed(() => fuzzySearch(sheetStore.styles, props.query, (style) => style.key));
+const custom = computed(() => customStyles(sheetStore.styles));
+const builtInMatches = computed(() => fuzzySearch(builtInStyles(sheetStore.styles), props.query, (style) => style.key));
+const customMatches = computed(() => fuzzySearch(custom.value, props.query, (style) => style.key));
 const unknownMatches = computed(() => fuzzySearch(script.unknownResources.style, props.query, (entry) => entry.key));
 const searching = computed(() => props.query.trim() !== "");
 
@@ -38,13 +41,26 @@ useHighlight(root, () => props.highlight);
 
 <template>
   <div ref="root" class="styles-tab">
-    <p v-if="searching && matches.length + unknownMatches.length === 0" class="styles-tab__hint">
+    <p v-if="searching && builtInMatches.length + customMatches.length + unknownMatches.length === 0" class="styles-tab__hint">
       {{ t("stylesTab.noMatches", { query: query.trim() }) }}
     </p>
-    <p v-else-if="sheetStore.styles.length === 0" class="styles-tab__hint">{{ t("stylesTab.hint", { example: "#style.key" }) }}</p>
-    <ol v-if="matches.length > 0" class="styles-tab__list">
+    <ul v-if="builtInMatches.length > 0" class="styles-tab__list" :aria-label="t('stylesTab.builtInStyles')">
       <StyleRow
-        v-for="({ item: sheetStyle, highlights }, index) in matches"
+        v-for="{ item: sheetStyle, highlights } in builtInMatches"
+        :key="sheetStyle.key"
+        :sheet-style="sheetStyle"
+        :highlights="highlights"
+        :uses="styles.usesOf(sheetStyle.key)"
+        :errors="script.styleErrorsOf(sheetStyle.key)"
+        :expanded="isExpanded(sheetStyle.key)"
+        :data-highlight-key="sheetStyle.key"
+        @update:expanded="setExpanded(sheetStyle.key, $event)"
+        @open="styles.edit(sheetStyle.key)"
+      />
+    </ul>
+    <ol v-if="customMatches.length > 0" class="styles-tab__list" :aria-label="t('stylesTab.otherStyles')">
+      <StyleRow
+        v-for="({ item: sheetStyle, highlights }, index) in customMatches"
         :key="sheetStyle.key"
         :sheet-style="sheetStyle"
         :highlights="highlights"
@@ -57,7 +73,7 @@ useHighlight(root, () => props.highlight);
         @open="styles.edit(sheetStyle.key)"
       >
         <template v-if="!searching" #actions>
-          <ReorderHandle :index="index" :count="sheetStore.styles.length" :label="sheetStyle.key" @move="styles.move(sheetStyle.key, $event)" />
+          <ReorderHandle :index="index" :count="custom.length" :label="sheetStyle.key" @move="styles.move(sheetStyle.key, $event)" />
         </template>
       </StyleRow>
     </ol>
@@ -74,8 +90,8 @@ useHighlight(root, () => props.highlight);
 </template>
 
 <style lang="scss" scoped>
-// The sheet's named styles in their own order with "Add style", then the unknown styles. While a search term is set,
-// the best matches come first and the styles cannot be reordered.
+// The built-in styles first (pinned, in their fixed order), then the sheet's own styles in their order with "Add style",
+// then the unknown styles. While a search term is set, the best matches come first and the styles cannot be reordered.
 .styles-tab {
   @include flex(column, flex-start, stretch, var(--space-lg));
 }

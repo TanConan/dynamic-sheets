@@ -12,6 +12,7 @@ export interface ScriptErrorParams {
   invalidDeclaration: NoParams;
   anonymousControlNeedsSemicolon: NoParams;
   declarationNotAllowed: NoParams;
+  declarationNotFixed: { name: string };
   unknownVariable: { name: string };
   unknownLocal: { name: string };
   invalidStatement: NoParams;
@@ -34,7 +35,7 @@ export interface ScriptErrorParams {
   referenceAsText: { reference: string };
   markupAsKey: NoParams;
   unknownStyleProperty: { name: string; properties: string };
-  elementOnlyStyle: { name: string };
+  invalidWholeNumber: { name: string; minimum: number };
   invalidStyleValue: { name: string; values: string };
   fontSizeNotPositive: NoParams;
   negativeLength: { name: string };
@@ -69,6 +70,8 @@ export interface ScriptErrorParams {
   invalidVerticalAlign: { alignments: string };
   optionNotForType: { name: string; type: ValueType };
   imageNotJoinable: NoParams;
+  tableNotJoinable: NoParams;
+  tableNotInline: NoParams;
   divisionByZero: NoParams;
   invalidNumber: NoParams;
   invalidName: { name: string };

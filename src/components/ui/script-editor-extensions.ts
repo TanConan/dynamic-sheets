@@ -1,4 +1,15 @@
-import { EditorSelection, EditorState, Prec, StateEffect, StateField, type Extension, type SelectionRange, type Transaction } from "@codemirror/state";
+import {
+  EditorSelection,
+  EditorState,
+  Prec,
+  RangeSet,
+  StateEffect,
+  StateField,
+  type Extension,
+  type Range,
+  type SelectionRange,
+  type Transaction,
+} from "@codemirror/state";
 import { Decoration, EditorView, keymap, WidgetType, type DecorationSet } from "@codemirror/view";
 
 import { closingBrace, indentLines, lineBreak, type TextReplacement } from "@/script/code-editing";
@@ -9,11 +20,29 @@ export interface EditorMark {
   mark: string;
 }
 
+export interface EditorRange {
+  from: number;
+  to: number;
+}
+
+export interface EditorPreviewContent extends EditorRange {
+  style?: string;
+  code: readonly EditorRange[];
+  escapes: readonly number[];
+}
+
+export interface EditorBlockLine {
+  indent: number;
+  marker?: string;
+}
+
 export interface EditorPreview {
   from: number;
   to: number;
   key: string;
   empty: boolean;
+  content?: EditorPreviewContent;
+  line?: EditorBlockLine;
 }
 
 export interface SourceItems<Item> {
@@ -28,6 +57,7 @@ export interface PreviewMount {
 
 export const setMarks = StateEffect.define<readonly EditorMark[]>();
 export const setPreviews = StateEffect.define<readonly EditorPreview[]>();
+export const setSourceMode = StateEffect.define<boolean>();
 const setFocused = StateEffect.define<boolean>();
 
 const marksField = StateField.define<DecorationSet>({
@@ -63,11 +93,30 @@ const focusedField = StateField.define<boolean>({
   update: (focused, transaction) => transaction.effects.reduce((current, effect) => (effect.is(setFocused) ? effect.value : current), focused),
 });
 
+const sourceModeField = StateField.define<boolean>({
+  create: () => false,
+  update: (sourceMode, transaction) => transaction.effects.reduce((current, effect) => (effect.is(setSourceMode) ? effect.value : current), sourceMode),
+});
+
 function mapPreviews(previews: readonly EditorPreview[], transaction: Transaction) {
-  return previews.flatMap((preview) => {
+  return previews.flatMap((preview): EditorPreview[] => {
     const from = transaction.changes.mapPos(preview.from, 1);
     const to = transaction.changes.mapPos(preview.to, -1);
-    return from < to ? [{ ...preview, from, to }] : [];
+    if (from >= to) {
+      return [];
+    }
+    const { content, ...rest } = preview;
+    if (content === undefined) {
+      return [{ ...rest, from, to }];
+    }
+    const map = (range: EditorRange) => ({ from: transaction.changes.mapPos(range.from, -1), to: transaction.changes.mapPos(range.to, 1) });
+    const mapped: EditorPreviewContent = {
+      ...content,
+      ...map(content),
+      code: content.code.map(map),
+      escapes: content.escapes.map((position) => transaction.changes.mapPos(position, 1)),
+    };
+    return [{ ...rest, from, to, content: mapped }];
   });
 }
 
@@ -129,23 +178,137 @@ function isInsideRange(preview: Pick<EditorPreview, "from" | "to">, range: Pick<
 
 const selectedPreview = Decoration.mark({ class: "cm-preview-selected", inclusive: true });
 
-function shownPreviews(state: EditorState) {
-  const focused = state.field(focusedField);
-  return state.field(previewsField).filter((preview) => !focused || !state.selection.ranges.some((range) => touchesRange(preview, range)));
+function isEditingContent(preview: EditorPreview, state: EditorState): preview is EditorPreview & { content: EditorPreviewContent } {
+  const { content } = preview;
+  return content !== undefined && state.field(focusedField) && state.selection.ranges.some((range) => touchesRange(content, range));
 }
 
+function shownPreviews(state: EditorState) {
+  if (state.field(sourceModeField)) {
+    return [];
+  }
+  const focused = state.field(focusedField);
+  return state
+    .field(previewsField)
+    .filter((preview) =>
+      preview.content === undefined ? !focused || !state.selection.ranges.some((range) => touchesRange(preview, range)) : !isEditingContent(preview, state),
+    );
+}
+
+function editedContents(state: EditorState) {
+  return state.field(sourceModeField) ? [] : state.field(previewsField).filter((preview) => isEditingContent(preview, state));
+}
+
+function hiddenRanges(preview: EditorPreview & { content: EditorPreviewContent }): EditorRange[] {
+  const { content } = preview;
+  return [
+    { from: preview.from, to: content.from },
+    ...content.escapes.map((position) => ({ from: position, to: position + 1 })),
+    { from: content.to, to: preview.to },
+  ].filter((range) => range.from < range.to);
+}
+
+const hiddenSource = Decoration.replace({});
+const codeMark = Decoration.mark({ class: "cm-mark-code" });
+
 function previewDecorations(previewMount: PreviewMount) {
-  return EditorView.decorations.compute([previewsField, focusedField, "selection"], (state) =>
-    Decoration.set(
-      shownPreviews(state).map((preview) => Decoration.replace({ widget: new PreviewWidget(preview, previewMount) }).range(preview.from, preview.to)),
-      true,
-    ),
+  return EditorView.decorations.compute([previewsField, focusedField, sourceModeField, "selection"], (state) => {
+    const widgets = shownPreviews(state).map((preview) =>
+      Decoration.replace({ widget: new PreviewWidget(preview, previewMount) }).range(preview.from, preview.to),
+    );
+    const contents = editedContents(state).flatMap((preview): Range<Decoration>[] => {
+      const { content } = preview;
+      return [
+        ...hiddenRanges(preview).map((range) => hiddenSource.range(range.from, range.to)),
+        ...(content.from < content.to
+          ? [
+              Decoration.mark({ class: "cm-preview-content", attributes: content.style === undefined ? {} : { style: content.style } }).range(
+                content.from,
+                content.to,
+              ),
+            ]
+          : []),
+        ...content.code.filter((range) => range.from < range.to).map((range) => codeMark.range(range.from, range.to)),
+      ];
+    });
+    return Decoration.set([...widgets, ...contents, ...blockLineDecorations(state)], true);
+  });
+}
+
+function blockLineDecorations(state: EditorState): Range<Decoration>[] {
+  if (state.field(sourceModeField)) {
+    return [];
+  }
+  const lines = new Map<number, EditorBlockLine>();
+  for (const preview of state.field(previewsField)) {
+    const lineStart = state.doc.lineAt(preview.from).from;
+    if (preview.line !== undefined && !lines.has(lineStart)) {
+      lines.set(lineStart, preview.line);
+    }
+  }
+  return [...lines].map(([lineStart, line]) =>
+    Decoration.line({
+      class: "cm-block-line",
+      attributes: { style: `--block-indent: ${line.indent}`, ...(line.marker === undefined ? {} : { "data-marker": line.marker }) },
+    }).range(lineStart),
   );
 }
 
+const atomicContentParts = EditorView.atomicRanges.of((view) =>
+  RangeSet.of(
+    editedContents(view.state).flatMap((preview) => hiddenRanges(preview).map((range) => hiddenSource.range(range.from, range.to))),
+    true,
+  ),
+);
+
+function snappedIntoContent(previews: readonly EditorPreview[], head: number, previousHead: number) {
+  for (const { from, to, content } of previews) {
+    if (content === undefined) {
+      continue;
+    }
+    const forward = head >= previousHead;
+    if ((from < head && head < content.from) || (head === to && previousHead === from)) {
+      return forward ? content.from : from;
+    }
+    if ((content.to < head && head < to) || (head === from && previousHead === to)) {
+      return forward ? to : content.to;
+    }
+  }
+  return undefined;
+}
+
+const caretIntoContent = EditorState.transactionFilter.of((transaction) => {
+  const { selection } = transaction;
+  if (selection === undefined || transaction.docChanged || transaction.startState.field(sourceModeField)) {
+    return transaction;
+  }
+  const { main } = selection;
+  const previous = transaction.startState.selection.main;
+  if (!main.empty) {
+    return transaction;
+  }
+  const head = snappedIntoContent(transaction.startState.field(previewsField), main.head, previous.head);
+  return head === undefined || head === main.head ? transaction : [transaction, { selection: EditorSelection.cursor(head), sequential: true }];
+});
+
+const escapedQuotes = EditorView.inputHandler.of((view, from, to, text) => {
+  if (!/["\\]/.test(text)) {
+    return false;
+  }
+  const inContent = editedContents(view.state).some(
+    ({ content }) => content.from <= from && to <= content.to && !content.code.some((range) => range.from < from && from < range.to),
+  );
+  if (!inContent) {
+    return false;
+  }
+  const insert = text.replace(/["\\]/g, (char) => `\\${char}`);
+  view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: "input.type" });
+  return true;
+});
+
 function selectedPreviewDecorations() {
   return Prec.low(
-    EditorView.decorations.compute([previewsField, focusedField, "selection"], (state) => {
+    EditorView.decorations.compute([previewsField, focusedField, sourceModeField, "selection"], (state) => {
       const selected = state.field(focusedField)
         ? shownPreviews(state).filter((preview) => state.selection.ranges.some((range) => isInsideRange(preview, range)))
         : [];
@@ -195,9 +358,13 @@ export function livePreview(previewMount: PreviewMount): Extension {
     marksField,
     previewsField,
     focusedField,
+    sourceModeField,
     EditorView.focusChangeEffect.of((_state, focusing) => setFocused.of(focusing)),
     previewDecorations(previewMount),
     selectedPreviewDecorations(),
+    atomicContentParts,
+    caretIntoContent,
+    escapedQuotes,
     wholePreviewSelection,
   ];
 }

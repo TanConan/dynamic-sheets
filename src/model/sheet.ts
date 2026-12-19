@@ -2,12 +2,12 @@ import { z } from "zod";
 
 import { isBuiltInIconKey } from "@/model/built-in-icons";
 import { elementSchema, type SheetElement } from "@/model/elements";
-import { defaultColors, sheetColorSchema, THEME_COLOR_KEYS } from "@/model/sheet-colors";
+import { defaultColors, sheetColorSchema, withThemeColors } from "@/model/sheet-colors";
 import { sheetFunctionSchema } from "@/model/sheet-functions";
 import { groupProblems, sheetGroupSchema } from "@/model/sheet-groups";
 import { sheetIconSchema } from "@/model/sheet-icons";
 import { sheetImageSchema } from "@/model/sheet-images";
-import { sheetStyleSchema } from "@/model/sheet-styles";
+import { defaultStyles, sheetStyleSchema, withBuiltInStyles } from "@/model/sheet-styles";
 import { sheetTableSchema } from "@/model/sheet-tables";
 
 export const SHEET_FORMAT = "dynamic-sheet";
@@ -46,11 +46,11 @@ export const sheetSchema = z
       pages: z.array(pageSchema).min(1),
     }),
     resources: z.object({
-      colors: z.array(sheetColorSchema),
+      colors: z.array(sheetColorSchema).transform(withThemeColors),
       icons: z.array(sheetIconSchema).default([]),
       images: z.array(sheetImageSchema).default([]),
       tables: z.array(sheetTableSchema).default([]),
-      styles: z.array(sheetStyleSchema).default([]),
+      styles: z.array(sheetStyleSchema).default([]).transform(withBuiltInStyles),
       groups: z.array(sheetGroupSchema).default([]),
       functions: z.array(sheetFunctionSchema).default([]),
     }),
@@ -64,9 +64,6 @@ export const sheetSchema = z
     const colorKeys = sheet.resources.colors.map((color) => color.key);
     for (const key of duplicates(colorKeys)) {
       context.addIssue({ code: "custom", message: `Duplicate color "${key}"`, path: ["resources", "colors"] });
-    }
-    for (const key of THEME_COLOR_KEYS.filter((themeKey) => !colorKeys.includes(themeKey))) {
-      context.addIssue({ code: "custom", message: `Missing theme color "${key}"`, path: ["resources", "colors"] });
     }
     const iconKeys = sheet.resources.icons.map((icon) => icon.key);
     for (const key of duplicates(iconKeys)) {
@@ -144,7 +141,7 @@ export function createSheet(firstPageName: string): Sheet {
       grid: { cellSize: 5 },
       pages: [createPage(firstPageName)],
     },
-    resources: { colors: defaultColors(), icons: [], images: [], tables: [], styles: [], groups: [], functions: [] },
+    resources: { colors: defaultColors(), icons: [], images: [], tables: [], styles: defaultStyles(), groups: [], functions: [] },
     values: {},
   };
 }

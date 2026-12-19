@@ -5,7 +5,7 @@ import type { Result } from "@/script/errors";
 import { STYLE_TAB, type Value } from "@/script/values";
 
 export interface StyleSource {
-  base: string | undefined;
+  references: readonly string[];
   entries: MapLiteral;
   entriesSource: string;
 }
@@ -16,41 +16,55 @@ type StyleReference = Extract<Expression, { kind: "reference" }>;
 
 export function parseStyleSource(source: string): StyleSource | undefined {
   if (source.trim() === "") {
-    return { base: undefined, entries: new Map(), entriesSource: "" };
+    return { references: [], entries: new Map(), entriesSource: "" };
   }
   const parsed = parseExpressionField(source);
   if (!parsed.ok) {
     return undefined;
   }
-  const expression = parsed.value;
-  if (isStyleReference(expression)) {
-    return { base: expression.key, entries: new Map(), entriesSource: "" };
+  const operands = operandsOf(parsed.value);
+  const last = operands.at(-1);
+  const map = last?.kind === "map" ? last : undefined;
+  const referenced = map === undefined ? operands : operands.slice(0, -1);
+  if (!referenced.every(isStyleReference)) {
+    return undefined;
   }
-  if (expression.kind === "map") {
-    return { base: undefined, entries: entriesOf(expression), entriesSource: sliceOf(source, expression.span) };
-  }
-  if (expression.kind === "binary" && expression.operator === "+" && isStyleReference(expression.left) && expression.right.kind === "map") {
-    return { base: expression.left.key, entries: entriesOf(expression.right), entriesSource: sliceOf(source, expression.right.span) };
-  }
-  return undefined;
+  return {
+    references: referenced.map((reference) => reference.key),
+    entries: map === undefined ? new Map() : entriesOf(map),
+    entriesSource: map === undefined ? "" : sliceOf(source, map.span),
+  };
 }
 
 export function parseNamedStyle(source: string): Result<Expression> {
   return parseExpressionField(source.trim() === "" ? EMPTY_STYLE : source);
 }
 
-export function styleSourceText(base: string | undefined, entriesSource: string): string {
-  return [base === undefined ? "" : `#${STYLE_TAB}.${base}`, entriesSource].filter((part) => part !== "").join(" + ");
+export function styleSourceText(references: readonly string[], entriesSource: string): string {
+  return [...references.map((key) => `#${STYLE_TAB}.${key}`), entriesSource].filter((part) => part !== "").join(" + ");
 }
 
 export function withStyleEntry(source: string, name: string, value: Value | undefined): string {
   const parsed = parseStyleSource(source);
-  return parsed === undefined ? source : styleSourceText(parsed.base, withMapEntry(parsed.entriesSource, name, value));
+  return parsed === undefined ? source : styleSourceText(parsed.references, withMapEntry(parsed.entriesSource, name, value));
 }
 
-export function withStyleBase(source: string, base: string | undefined): string {
+export function withStyleReference(source: string, key: string, included: boolean): string {
   const parsed = parseStyleSource(source);
-  return parsed === undefined ? source : styleSourceText(base, parsed.entries.size === 0 ? "" : parsed.entriesSource);
+  if (parsed === undefined) {
+    return source;
+  }
+  const others = parsed.references.filter((reference) => reference !== key);
+  return styleSourceText(included ? [...others, key] : others, parsed.entries.size === 0 ? "" : parsed.entriesSource);
+}
+
+export function withStyleReferences(source: string, references: readonly string[]): string {
+  const parsed = parseStyleSource(source);
+  return parsed === undefined ? source : styleSourceText(references, parsed.entries.size === 0 ? "" : parsed.entriesSource);
+}
+
+function operandsOf(expression: Expression): Expression[] {
+  return expression.kind === "binary" && expression.operator === "+" ? [...operandsOf(expression.left), ...operandsOf(expression.right)] : [expression];
 }
 
 function isStyleReference(expression: Expression): expression is StyleReference {

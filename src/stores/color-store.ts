@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 
-import { colorKeyProblem, isThemeColorKey, NEW_COLOR_LIGHT, newColorKey } from "@/model/sheet-colors";
+import { colorKeyProblem, isThemeColorKey, NEW_COLOR_LIGHT, newColorKey, themeColorDefault } from "@/model/sheet-colors";
 import { useEditedResource } from "@/stores/edited-resource";
 import { useHistoryStore } from "@/stores/history-store";
 import { useSheetStore } from "@/stores/sheet-store";
@@ -52,6 +52,24 @@ export const useColorStore = defineStore("color", () => {
     dark.value = undefined;
   }
 
+  const isDefault = computed(() => {
+    const current = editedKey.value;
+    if (current === null || !isThemeColorKey(current)) {
+      return true;
+    }
+    const fallback = themeColorDefault(current);
+    return light.value === fallback.light && dark.value === fallback.dark;
+  });
+
+  function resetToDefault() {
+    const current = editedKey.value;
+    if (current !== null && isThemeColorKey(current)) {
+      const fallback = themeColorDefault(current);
+      light.value = fallback.light;
+      dark.value = fallback.dark;
+    }
+  }
+
   function cancel() {
     isEditing.value = false;
     confirmingRemoval.value = false;
@@ -83,12 +101,14 @@ export const useColorStore = defineStore("color", () => {
     editedUses,
     isAdding,
     isTheme,
+    isDefault,
     keyProblem,
     canSave,
     usesOf,
     edit,
     add,
     cancel,
+    resetToDefault,
     save,
     remove,
     confirmRemove,

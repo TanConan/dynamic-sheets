@@ -23,6 +23,10 @@ export function literalValueOf(expression: Expression | undefined): Value | unde
   if (expression?.kind === "unary" && expression.operator === "-" && expression.operand.kind === "literal" && typeof expression.operand.value === "number") {
     return -expression.operand.value;
   }
+  if (expression?.kind === "map") {
+    const entries = expression.entries.map((entry) => [entry.key, literalValueOf(entry.value)] as const);
+    return entries.every((entry): entry is readonly [string, Value] => entry[1] !== undefined) ? new Map(entries) : undefined;
+  }
   return expression?.kind === "reference" && isReferenceTab(expression.tab) ? referenceValue(expression.tab, expression.key) : undefined;
 }
 

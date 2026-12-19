@@ -4,9 +4,11 @@ import { useI18n } from "vue-i18n";
 
 import AppTabs from "@/components/ui/AppTabs.vue";
 import IconButton from "@/components/ui/IconButton.vue";
+import MarkupToolbar from "@/components/ui/MarkupToolbar.vue";
 import SearchField from "@/components/ui/SearchField.vue";
 import type { ChoiceOption } from "@/components/ui/types";
 import { focusTextControl } from "@/components/ui/text-control";
+import { provideMarkupToolbarHost } from "@/composables/markup-toolbar-host";
 import { useDialogLightDismiss } from "@/composables/use-dialog-light-dismiss";
 import { useDialogResize } from "@/composables/use-dialog-resize";
 import { focusOpensKeyboard } from "@/composables/use-tap";
@@ -100,6 +102,8 @@ function handleClose() {
 
 useDialogLightDismiss(dialog, dismiss);
 
+const markupField = provideMarkupToolbarHost();
+
 watch(open, syncOpenState);
 onMounted(() => syncOpenState(open.value));
 </script>
@@ -165,6 +169,7 @@ onMounted(() => syncOpenState(open.value));
     <footer v-if="$slots.footer" class="app-dialog__footer">
       <slot name="footer" />
     </footer>
+    <MarkupToolbar v-if="contentShown" :field="markupField" />
   </dialog>
 </template>
 
@@ -178,7 +183,13 @@ onMounted(() => syncOpenState(open.value));
 // the initial focus, so opening it does not highlight the close button – unless a control is marked with
 // `data-autofocus` (the `autofocus` prop of `TextField`): that one is focused, with its text selected. Not on touch
 // screens, where focusing a field would open the keyboard before the user asked for it.
+// Its header is the anchor `--dialog-header`, scoped to the dialog, and the dialog names it in `--header-anchor`: UI
+// that peeks out of a header (the markup toolbar of a field in the dialog) hangs below the dialog's header instead of
+// the app header.
 .app-dialog {
+  --header-anchor: --dialog-header;
+
+  anchor-scope: --dialog-header;
   --dialog-width: 32rem;
   --dialog-max-height: 100%;
 
@@ -339,6 +350,7 @@ onMounted(() => syncOpenState(open.value));
 }
 
 .app-dialog__header {
+  anchor-name: --dialog-header;
   @include flex(row, space-between, center, var(--space-sm));
   flex-shrink: 0;
   padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-lg);

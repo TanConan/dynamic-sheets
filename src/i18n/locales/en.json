@@ -16,7 +16,8 @@
     "moveLeft": "Move left",
     "moveRight": "Move right",
     "show": "Show",
-    "confirm": "Confirm"
+    "confirm": "Confirm",
+    "resetToDefault": "Reset to default"
   },
   "appDialog": {
     "resize": "Resize the dialog"
@@ -132,8 +133,6 @@
     "alignStart": "Left",
     "alignCenter": "Center",
     "alignEnd": "Right",
-    "bold": "Bold",
-    "italic": "Italic",
     "layout": "Position and size",
     "column": "Column",
     "row": "Row",
@@ -192,11 +191,17 @@
     "confirmationHint": "Optional. When set, pressing the button asks this question before the function runs."
   },
   "styleFields": {
-    "namedStyle": "Named style",
-    "namedStyleHint": "The fields below show its values and only write what differs.",
-    "noNamedStyle": "None",
+    "namedStyles": "Named styles",
+    "namedStylesHint": "The style builds on the pressed styles, the later ones winning. The fields below show their values and only write what differs.",
     "text": "Text",
     "box": "Box",
+    "blockGroup": "Block",
+    "toggles": {
+      "bold": "Bold",
+      "italic": "Italic",
+      "underline": "Underline",
+      "strikethrough": "Strikethrough"
+    },
     "borderWidth": "Border width",
     "borderStyle": "Border style",
     "borderStyles": {
@@ -206,11 +211,31 @@
       "double": "Double"
     },
     "borderColor": "Border color",
+    "borderSides": "Border sides",
+    "sides": {
+      "top": "Top",
+      "end": "End",
+      "bottom": "Bottom",
+      "start": "Start"
+    },
     "borderRadius": "Corner radius",
     "boxBackground": "Box background",
     "padding": "Padding",
     "arrowStart": "Arrowhead at the start",
-    "arrowEnd": "Arrowhead at the end"
+    "arrowEnd": "Arrowhead at the end",
+    "block": "Block",
+    "blockHint": "In text that has room for blocks (a textarea, a text element, a tooltip, a table cell), the styled text gets lines of its own.",
+    "marker": "Marker",
+    "noMarker": "None",
+    "counters": {
+      "decimal": "1, 2, 3",
+      "lowerAlpha": "a, b, c",
+      "upperAlpha": "A, B, C",
+      "lowerRoman": "i, ii, iii",
+      "upperRoman": "I, II, III"
+    },
+    "markerStart": "Count from",
+    "indent": "Indent (cells)"
   },
   "shapeSettings": {
     "closed": "Closed",
@@ -486,6 +511,7 @@
     "types": {
       "number": "Number",
       "text": "Text",
+      "template": "Template",
       "boolean": "Yes/No",
       "color": "Color",
       "icon": "Icon",
@@ -549,8 +575,10 @@
     "addUnknown": "Add the color {key}"
   },
   "stylesTab": {
-    "hint": "Named styles are looks to reuse, like a heading or a framed box. Elements use one with {example}.",
     "add": "Add style",
+    "builtIn": "Built-in",
+    "builtInStyles": "Built-in styles",
+    "otherStyles": "Other styles",
     "edit": "Edit style {key}",
     "noMatches": "No style matches \"{query}\".",
     "unknown": "Unknown styles",
@@ -577,9 +605,16 @@
   "editStyleDialog": {
     "title": "Edit style",
     "addTitle": "Add style",
+    "tabList": "Style properties",
+    "tabs": {
+      "text": "Text",
+      "box": "Box",
+      "block": "Block"
+    },
+    "builtInHint": "A built-in style: its key stays, its look can be changed.",
     "key": "Key",
     "expression": "Style expression",
-    "expressionHint": "A map like {example}. The fields above write into it. It may use variables, colors and other styles.",
+    "expressionHint": "A map like {example}. The fields write into it. It may use variables, colors and other styles.",
     "remove": "Remove",
     "save": "Save",
     "add": "Add",
@@ -800,6 +835,7 @@
       "invalidDeclaration": "A declaration must look like name = expression, or be a fixed value followed by ;",
       "anonymousControlNeedsSemicolon": "A control without a name needs a ; after its value, like true;",
       "declarationNotAllowed": "Variables can only be declared in textareas",
+      "declarationNotFixed": "\"{name}\" can only be declared where it is always shown, not inside a condition, map or variable",
       "unknownVariable": "Unknown variable \"{name}\"",
       "unknownFunction": "Unknown function \"{name}\"",
       "unknownResourceTab": "There is no resource tab \"{tab}\" – use {tabs}",
@@ -807,7 +843,7 @@
       "referenceAsText": "{reference} cannot be shown as text here",
       "markupAsKey": "Text with markup cannot be a key",
       "unknownStyleProperty": "Unknown style property \"{name}\" – use {properties}",
-      "elementOnlyStyle": "\"{name}\" can only style a whole element",
+      "invalidWholeNumber": "\"{name}\" must be a whole number of at least {minimum}",
       "invalidStyleValue": "{name} must be one of {values}",
       "fontSizeNotPositive": "The font size must be greater than 0",
       "negativeLength": "\"{name}\" must not be negative",
@@ -837,6 +873,8 @@
       "invalidVerticalAlign": "verticalAlign must be one of {alignments}",
       "optionNotForType": "The option \"{name}\" does not fit a {type}",
       "imageNotJoinable": "An image cannot be joined with other values – show it on its own",
+      "tableNotJoinable": "A table cannot be joined with other values – show it on its own",
+      "tableNotInline": "A table needs a line of its own – it can only be shown in text boxes, text elements and tooltips",
       "divisionByZero": "Division by zero",
       "invalidNumber": "The result is not a valid number",
       "invalidName": "\"{name}\" is not a valid variable name",
@@ -844,7 +882,7 @@
       "duplicateDeclaration": "The variable \"{name}\" is declared more than once",
       "cycle": "Circular dependency between {names}",
       "dependencyError": "The variable \"{name}\" has an error",
-      "tableNeedsLookup": "A table needs a lookup, e.g. #table.{table}[1]",
+      "tableNeedsLookup": "A column needs a lookup, e.g. #table.{table}.column[1]",
       "unknownTableColumn": "The table \"{table}\" has no column \"{column}\"",
       "noTableRow": "The table \"{table}\" has no row for {value}",
       "emptyTableCell": "The matching row of \"{table}\" has no {column}",
@@ -894,11 +932,30 @@
   },
   "markupToolbar": {
     "label": "Text markup",
+    "blockStyle": "Block style",
+    "normal": "Normal",
+    "blockStyles": {
+      "h1": "Heading 1",
+      "h2": "Heading 2",
+      "h3": "Heading 3",
+      "quote": "Quote",
+      "callout": "Callout"
+    },
+    "bullet": "Bullet list",
+    "numbered": "Numbered list",
+    "indent": "Indent",
+    "outdent": "Outdent",
     "bold": "Bold",
     "italic": "Italic",
+    "underline": "Underline",
+    "strike": "Strikethrough",
     "color": "Text color",
     "background": "Marker",
     "tag": "Tag",
+    "styles": "Styles",
+    "insert": "Insert",
+    "separator": "Separator",
+    "source": "Source",
     "clear": "Clear markup",
     "none": "None",
     "back": "Back"

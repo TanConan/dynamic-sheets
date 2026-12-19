@@ -3,6 +3,7 @@ import { useI18n } from "vue-i18n";
 
 import ColorPreview from "@/components/dialogs/resources/ColorPreview.vue";
 import ResourceRow from "@/components/dialogs/resources/ResourceRow.vue";
+import ResourceMark from "@/components/dialogs/resources/ResourceMark.vue";
 import HighlightedText from "@/components/ui/HighlightedText.vue";
 import { isThemeColorKey, type SheetColor } from "@/model/sheet-colors";
 import type { Span } from "@/script";
@@ -31,7 +32,7 @@ const { t } = useI18n();
   <ResourceRow v-model:expanded="expanded" :name="color.key" :uses="uses" :open-label="t('colorsTab.edit', { key: color.key })" @open="emit('edit')">
     <ColorPreview class="color-row__preview" :content="color" :title="color.key" />
     <span class="color-row__name">
-      <span v-if="isThemeColorKey(color.key)" class="color-row__theme">{{ t("colorsTab.theme") }}</span>
+      <ResourceMark v-if="isThemeColorKey(color.key)" :label="t('colorsTab.theme')" />
       <HighlightedText class="color-row__key" :title="color.key" :text="color.key" :highlights="highlights" />
     </span>
     <span class="color-row__value">{{ color.light }}</span>
@@ -56,15 +57,6 @@ const { t } = useI18n();
 .color-row__key {
   @include truncate;
   font-family: var(--font-family-mono);
-}
-
-.color-row__theme {
-  flex-shrink: 0;
-  padding: 0 var(--space-2xs);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
 }
 
 .color-row__value {

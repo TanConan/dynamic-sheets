@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { complete, type CompletionRequest, type CompletionResources, type CompletionVariable } from "@/script/completion";
+import { STYLE_PROPERTY_NAMES } from "@/script/style";
 import type { Value } from "@/script/values";
 
 const variables: CompletionVariable[] = [
@@ -331,7 +332,7 @@ describe("complete", () => {
   });
 
   it("offers tables, their columns and the key columns of a lookup", () => {
-    expect(at("${#table.|}", { typed: "." })).toEqual({ from: 9, to: 9, items: [{ kind: "table", label: "slots", insert: "slots.", caret: 6, reopen: true }] });
+    expect(at("${#table.|}", { typed: "." })).toEqual({ from: 9, to: 9, items: [{ kind: "table", label: "slots", insert: "slots", caret: 5 }] });
     expect(at("${#table.slots.|}", { typed: "." })).toEqual({
       from: 15,
       to: 15,
@@ -406,10 +407,10 @@ describe("complete", () => {
   });
 
   it("offers the style properties inside a style map and their values", () => {
-    expect(labels(at("${hp; style: {|}}", { typed: "{" }))).toEqual(["color", "background", "fontSize", "fontWeight", "fontStyle"]);
+    expect(labels(at("${hp; style: {|}}", { typed: "{" }))).toEqual([...STYLE_PROPERTY_NAMES]);
     expect(labels(at("${hp; style: {background: |}}", { typed: " " }))).toEqual(["#color.red", "#color.blue"]);
     expect(labels(at("${hp; style: {fontStyle: |}}", { typed: " " }))).toEqual(['"normal"', '"italic"']);
-    expect(labels(at("@{hp = 3; style: {color: #color.red, |}}", { typed: " " }))).toEqual(["background", "fontSize", "fontWeight", "fontStyle"]);
+    expect(labels(at("@{hp = 3; style: {color: #color.red, |}}", { typed: " " }))).toEqual(STYLE_PROPERTY_NAMES.filter((name) => name !== "color"));
     expect(at("${hp; style: {color: |}}", { typed: " " })).toMatchObject({
       items: [
         { kind: "color", label: "#color.red", insert: "#color.red", preview: { kind: "color", color: "#ef4444" } },
@@ -425,22 +426,7 @@ describe("complete", () => {
 
   it("treats an element style field as a style map of the element", () => {
     const style = { mode: "expression", stylePlace: "element" } as const;
-    expect(labels(at("{|}", { ...style, typed: "{" }))).toEqual([
-      "color",
-      "background",
-      "fontSize",
-      "fontWeight",
-      "fontStyle",
-      "textAlign",
-      "borderWidth",
-      "borderStyle",
-      "borderColor",
-      "borderRadius",
-      "boxBackground",
-      "padding",
-      "arrowStart",
-      "arrowEnd",
-    ]);
+    expect(labels(at("{|}", { ...style, typed: "{" }))).toEqual([...STYLE_PROPERTY_NAMES]);
     expect(labels(at("{textAlign: |}", { ...style, typed: " " }))).toEqual(['"start"', '"center"', '"end"']);
     expect(labels(at("{borderStyle: |}", { ...style, typed: " " }))).toEqual(['"solid"', '"dashed"', '"dotted"', '"double"']);
     expect(labels(at("{a: {|}}", { ...style, typed: "{" }))).toBeUndefined();

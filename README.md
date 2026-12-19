@@ -36,12 +36,12 @@ Work happens in phases: one phase is finished before the next one starts. When a
 | 20    | Functions and buttons: Functions tab, Edit function dialog with code field, button element, Enabled when for every fillable control | [3.15](docs/spec.md#315-functions), [4.5](docs/spec.md#45-enabled-when), [6.9.9](docs/spec.md#699-functions-tab)                                            |
 | 21    | Number formatting (`decimals`, `sign`, `grouping`, `unit`), live-preview script editor (CodeMirror) for every script field          | [3.12](docs/spec.md#312-options-of-rendered-values-and-style), [3.16](docs/spec.md#316-script-editor-and-live-preview)                                      |
 | 22    | Element styling: border, radius, box background and padding, named styles (Styles tab), map merge, shape element with lines         | [3.12](docs/spec.md#312-options-of-rendered-values-and-style), [4.2](docs/spec.md#42-element-types), [6.9.10](docs/spec.md#6910-styles-tab)                 |
+| 23    | Rich text with styles: template strings, blocks and lists, built-in styles, markup toolbar for blocks, tables in text, Template cells | [3.13](docs/spec.md#313-markup-toolbar), [3.14](docs/spec.md#314-table-lookups), [3.17](docs/spec.md#317-rich-text-spans-blocks-and-built-in-styles) |
 
 ### Next
 
 | Phase | Scope                                                                                                                                | Todo                                          |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
-| 23    | Rich text with styles: template strings, line styles (headings, lists, quotes, separators), built-in styles, toolbar, tables in text | [21](docs/todo.md#21-rich-text-with-styles)   |
 | 24    | Google Drive                                                                                                                         | [13](docs/todo.md#13-google-drive)            |
 | 25    | PWA                                                                                                                                  | [14](docs/todo.md#14-pwa)                     |
 | 26    | More languages                                                                                                                       | [17](docs/todo.md#17-more-languages)          |

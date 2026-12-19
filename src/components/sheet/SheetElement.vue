@@ -53,7 +53,7 @@ const geometry = computed(() => {
   return element.type === "shape" && element.display === "line" ? design.lineOf(element) : { rect: design.rectOf(element), points: [] };
 });
 
-const outline = stableRecord(() => {
+const outline = stableData(() => {
   const { element } = props;
   const style = elementStyle.value;
   const { rect } = geometry.value;
@@ -65,6 +65,7 @@ const outline = stableRecord(() => {
     strokeStyle: style.borderStyle,
     strokeColor: colorVariable(style.borderColor.key),
     radius: style.borderRadius * PX_PER_PT,
+    sides: style.borderSides,
     fill: element.type === "shape" && style.boxBackground !== undefined ? colorVariable(style.boxBackground.key) : undefined,
     closed: element.type === "shape" && element.closed,
     arrowStart: style.arrowStart,

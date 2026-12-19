@@ -13,6 +13,8 @@ import ReopenPrompt from "@/components/sheet/ReopenPrompt.vue";
 import SheetView from "@/components/sheet/SheetView.vue";
 import ToastStack from "@/components/ToastStack.vue";
 import EditorToolbar from "@/components/toolbar/EditorToolbar.vue";
+import MarkupToolbar from "@/components/ui/MarkupToolbar.vue";
+import { provideMarkupToolbarHost } from "@/composables/markup-toolbar-host";
 import { useEditorTheme } from "@/composables/use-editor-theme";
 import { useFileShortcuts } from "@/composables/use-file-shortcuts";
 import { useHistoryShortcuts } from "@/composables/use-history-shortcuts";
@@ -29,6 +31,8 @@ useReleaseFocusOnEmptyTap();
 useHistoryShortcuts();
 useFileShortcuts();
 useUnsavedChangesGuard();
+
+const markupField = provideMarkupToolbarHost();
 
 const devSheet = import.meta.env.DEV ? devSheetFor(location.search) : undefined;
 
@@ -56,6 +60,7 @@ if (devSheet !== undefined) {
     <LeaveSheetDialog />
     <ButtonConfirmationDialog />
     <ToastStack />
+    <MarkupToolbar :field="markupField" />
   </div>
 </template>
 

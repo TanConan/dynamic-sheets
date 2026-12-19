@@ -8,7 +8,7 @@ import type { SheetValue } from "@/model/sheet";
 import type { Span, Value } from "@/script";
 import { useHistoryStore } from "@/stores/history-store";
 import { useScriptStore } from "@/stores/script-store";
-import { useSheetStore } from "@/stores/sheet-store";
+import { useSheetStore, type TableCellPlace } from "@/stores/sheet-store";
 
 const editorModeSchema = z.enum(["design", "fill"]);
 
@@ -147,6 +147,15 @@ export const useEditorStore = defineStore(
       sheetStore.replaceInValue(elementId, span, value);
     }
 
+    function replaceInTableCell(place: TableCellPlace, span: Span, value: Value) {
+      sheetStore.replaceInTableCell(place, span, value);
+      history.commit();
+    }
+
+    function previewInTableCell(place: TableCellPlace, span: Span, value: Value) {
+      sheetStore.replaceInTableCell(place, span, value);
+    }
+
     function discardPreview() {
       history.revert();
     }
@@ -207,6 +216,8 @@ export const useEditorStore = defineStore(
       replaceInValue,
       previewValue,
       previewInValue,
+      replaceInTableCell,
+      previewInTableCell,
       discardPreview,
       renameSheet,
       openProblems,

@@ -32,6 +32,8 @@ function print(expression: Expression): string {
       return `${print(expression.target)}[${print(expression.key)}]`;
     case "lookup":
       return `#table.${expression.table}${expression.column === undefined ? "" : `.${expression.column.name}`}[${expression.keyColumn === undefined ? "" : `${expression.keyColumn.name}: `}${print(expression.key)}]`;
+    case "template":
+      return `template(${expression.template.parts.map((part) => (part.kind === "text" ? JSON.stringify(part.text) : part.kind === "expression" ? print(part.expression) : part.kind)).join(", ")})`;
   }
 }
 
@@ -230,8 +232,11 @@ describe("parseDeclaration", () => {
     expect(text(result.value.span)).toBe(source);
   });
 
-  it("rejects a table without a lookup", () => {
-    expect(parseError("#table.spell_slots")).toMatchObject({ code: "tableNeedsLookup", params: { table: "spell_slots" }, span: { start: 0, end: 18 } });
+  it("parses a table without a lookup as a reference, but rejects a column without one", () => {
+    expect(parseExpression("#table.spell_slots")).toMatchObject({
+      ok: true,
+      value: { kind: "reference", tab: "table", key: "spell_slots", span: { start: 0, end: 18 } },
+    });
     expect(parseError("#table.spell_slots.slots_1 + 1")).toMatchObject({ code: "tableNeedsLookup", span: { start: 0, end: 26 } });
   });
 

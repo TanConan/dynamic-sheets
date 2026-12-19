@@ -32,13 +32,12 @@ import type { SheetFunction } from "@/model/sheet-functions";
 import { MIN_ANONYMOUS_GROUP_SIZE, type SheetGroup } from "@/model/sheet-groups";
 import type { SheetIcon } from "@/model/sheet-icons";
 import type { SheetImage } from "@/model/sheet-images";
-import type { SheetStyle } from "@/model/sheet-styles";
-import { renameCellReferences, type SheetTable } from "@/model/sheet-tables";
+import { builtInStyles, customStyles, isBuiltInStyleKey, type SheetStyle } from "@/model/sheet-styles";
+import { renameInTable, type SheetTable } from "@/model/sheet-tables";
 import { clampPoint, fitLine, resizedLine, shapeDisplayPatch } from "@/model/shapes";
 import {
   declaredNames,
   FUNCTION_TAB,
-  isReferenceTab,
   renameInFunctionBody,
   renameInExpressionField,
   renameInTemplate,
@@ -50,6 +49,16 @@ import {
   type Span,
   type Value,
 } from "@/script";
+
+export interface TableCellPlace {
+  table: string;
+  row: number;
+  column: number;
+}
+
+function replacedInSource(source: string, span: Span, value: Value) {
+  return source.slice(0, span.start) + sourceLiteral(value) + source.slice(span.end);
+}
 
 export const useSheetStore = defineStore("sheet", () => {
   const sheet = ref<Sheet>(createSheet(defaultPageName(1)));
@@ -265,21 +274,27 @@ export const useSheetStore = defineStore("sheet", () => {
     if (index === -1) {
       return;
     }
-    styles.value.splice(index, 1, { key: next.key, style: next.style });
-    if (next.key !== key) {
-      renameReferences({ kind: "references", tab: STYLE_TAB, names: new Map([[key, next.key]]) });
+    const nextKey = isBuiltInStyleKey(key) ? key : next.key;
+    styles.value.splice(index, 1, { key: nextKey, style: next.style });
+    if (nextKey !== key) {
+      renameReferences({ kind: "references", tab: STYLE_TAB, names: new Map([[key, nextKey]]) });
     }
   }
 
   function removeStyle(key: string) {
-    sheet.value.resources.styles = styles.value.filter((style) => style.key !== key);
+    if (!isBuiltInStyleKey(key)) {
+      sheet.value.resources.styles = styles.value.filter((style) => style.key !== key);
+    }
   }
 
   function moveStyle(key: string, index: number) {
     const style = findStyle(key);
-    if (style !== undefined) {
-      moveItem(styles.value, style, index);
+    if (style === undefined || isBuiltInStyleKey(key)) {
+      return;
     }
+    const custom = customStyles(styles.value);
+    moveItem(custom, style, index);
+    sheet.value.resources.styles = [...builtInStyles(styles.value), ...custom];
   }
 
   function findGroup(key: string) {
@@ -536,8 +551,11 @@ export const useSheetStore = defineStore("sheet", () => {
   }
 
   function renameReferences(rename: Rename, elementIds?: ReadonlySet<string>) {
-    if (elementIds === undefined && rename.kind === "references" && isReferenceTab(rename.tab)) {
-      sheet.value.resources.tables = tables.value.map((table) => renameCellReferences(table, rename.tab, rename.names));
+    if (elementIds === undefined) {
+      const renamedTables = tables.value.map((table) => renameInTable(table, rename));
+      if (renamedTables.some((table, index) => table !== tables.value[index])) {
+        sheet.value.resources.tables = renamedTables;
+      }
     }
     const renamedElements = elements.value.filter((candidate) => elementIds?.has(candidate.id) ?? true);
     const renamedGroups = new Set(renamedElements.map((element) => element.group));
@@ -758,10 +776,17 @@ export const useSheetStore = defineStore("sheet", () => {
 
   function replaceInValue(elementId: string, span: Span, value: Value) {
     const source = sheet.value.values[elementId];
-    if (typeof source !== "string" || span.end > source.length) {
-      return;
+    if (typeof source === "string" && span.end <= source.length) {
+      sheet.value.values[elementId] = replacedInSource(source, span, value);
     }
-    sheet.value.values[elementId] = source.slice(0, span.start) + sourceLiteral(value) + source.slice(span.end);
+  }
+
+  function replaceInTableCell({ table: tableKey, row, column }: TableCellPlace, span: Span, value: Value) {
+    const cells = tables.value.find((table) => table.key === tableKey)?.rows[row];
+    const source = cells?.[column];
+    if (cells !== undefined && typeof source === "string" && span.end <= source.length) {
+      cells[column] = replacedInSource(source, span, value);
+    }
   }
 
   function resetValues() {
@@ -882,6 +907,7 @@ export const useSheetStore = defineStore("sheet", () => {
     sendToBack,
     setValue,
     replaceInValue,
+    replaceInTableCell,
     resetValues,
   };
 });

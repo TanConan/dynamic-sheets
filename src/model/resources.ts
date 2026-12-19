@@ -1,6 +1,9 @@
 import type { z } from "zod";
 
 import type { Sheet } from "@/model/sheet";
+import type { Rename } from "@/script/rename";
+import type { Occurrence } from "@/script/uses";
+import { STYLE_TAB, TABLE_TAB } from "@/script/values";
 
 export const RESOURCE_TABS = ["variables", "functions", "icons", "images", "colors", "styles", "tables", "groups"] as const;
 
@@ -23,11 +26,37 @@ export interface ResourceKind {
   renameReferences(content: unknown, renames: ResourceRenames): unknown;
   filesOf?(content: unknown): string[];
   referencesOf?(content: unknown): ResourceReference[];
+  isBuiltIn?(key: string): boolean;
 }
 
 export interface ResourceReference {
   referenceTab: string;
   key: string;
+}
+
+const REFERENCE_TABS_OF_KINDS: Readonly<Record<string, string>> = { colors: "color", icons: "icon", images: "image", tables: TABLE_TAB, styles: STYLE_TAB };
+
+const REFERENCE_TARGET = /^#(\w+)\.(\w+)$/;
+
+export function referenceRenames(renames: ResourceRenames): Extract<Rename, { kind: "references" }>[] {
+  return [...renames].flatMap(([tab, names]) => {
+    const referenceTab = REFERENCE_TABS_OF_KINDS[tab];
+    return referenceTab === undefined ? [] : [{ kind: "references" as const, tab: referenceTab, names }];
+  });
+}
+
+export function occurrenceReferences(occurrences: readonly Pick<Occurrence, "target">[]): ResourceReference[] {
+  const references = occurrences.flatMap((occurrence): ResourceReference[] => {
+    const [, referenceTab, key] = REFERENCE_TARGET.exec(occurrence.target) ?? [];
+    return referenceTab === undefined || key === undefined ? [] : [{ referenceTab, key }];
+  });
+  return uniqueReferences(references);
+}
+
+export function uniqueReferences(references: readonly ResourceReference[]): ResourceReference[] {
+  return references.filter(
+    (reference, index) => references.findIndex((other) => other.referenceTab === reference.referenceTab && other.key === reference.key) === index,
+  );
 }
 
 export function resourceFiles(resources: ResourceContents, kinds: readonly ResourceKind[]): string[] {

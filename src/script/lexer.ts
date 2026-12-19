@@ -1,5 +1,6 @@
 import type { Span } from "@/script/ast";
 import { raise } from "@/script/errors";
+import { containsTag, STRING_ESCAPES, stringEnd } from "@/script/scan";
 
 const OPERATORS = [
   "+=",
@@ -40,7 +41,7 @@ export type Operator = (typeof OPERATORS)[number];
 
 export type Token =
   | { kind: "number"; value: number; text: string; span: Span }
-  | { kind: "string"; value: string; text: string; span: Span }
+  | { kind: "string"; value: string; text: string; span: Span; template?: true }
   | { kind: "boolean"; value: boolean; text: string; span: Span }
   | { kind: "identifier"; text: string; span: Span }
   | { kind: "operator"; text: Operator; span: Span }
@@ -49,8 +50,6 @@ export type Token =
 const WHITESPACE = /\s+/y;
 const NUMBER = /\d+(?:\.\d+)?/y;
 const IDENTIFIER = /[A-Za-z_][A-Za-z0-9_]*/y;
-
-const STRING_ESCAPES: Record<string, string> = { n: "\n", t: "\t" };
 
 export function tokenize(source: string, offset = 0): Token[] {
   const tokens: Token[] = [];
@@ -85,8 +84,8 @@ export function tokenize(source: string, offset = 0): Token[] {
     }
 
     if (source[index] === '"') {
-      const { value, end } = readString(source, index, offset);
-      tokens.push({ kind: "string", value, text: source.slice(index, end), span: spanTo(end) });
+      const { value, end, template } = readString(source, index, offset);
+      tokens.push({ kind: "string", value, text: source.slice(index, end), span: spanTo(end), ...(template ? { template } : {}) });
       index = end;
       continue;
     }
@@ -110,24 +109,26 @@ function matchAt(pattern: RegExp, source: string, index: number) {
   return pattern.exec(source)?.[0];
 }
 
-function readString(source: string, start: number, offset: number) {
-  let value = "";
-  let index = start + 1;
+function readString(source: string, start: number, offset: number): { value: string; end: number; template?: true } {
+  const end = stringEnd(source, start);
+  if (end === undefined) {
+    return raise("unterminatedString", {}, { start: offset + start, end: offset + source.length });
+  }
+  const raw = source.slice(start + 1, end - 1);
+  return containsTag(raw) ? { value: raw, end, template: true } : { value: unescapeString(raw), end };
+}
 
-  while (index < source.length) {
-    const char = source.charAt(index);
-    if (char === '"') {
-      return { value, end: index + 1 };
-    }
-    if (char === "\\" && index + 1 < source.length) {
-      const escaped = source.charAt(index + 1);
+export function unescapeString(raw: string) {
+  let value = "";
+  for (let index = 0; index < raw.length; index++) {
+    const char = raw.charAt(index);
+    if (char === "\\" && index + 1 < raw.length) {
+      const escaped = raw.charAt(index + 1);
       value += STRING_ESCAPES[escaped] ?? escaped;
-      index += 2;
+      index++;
       continue;
     }
     value += char;
-    index++;
   }
-
-  return raise("unterminatedString", {}, { start: offset + start, end: offset + source.length });
+  return value;
 }

@@ -242,6 +242,16 @@ describe("resource references", () => {
     expect(errorOf('"Hero " + #image.portrait')).toMatchObject({ code: "imageNotJoinable" });
   });
 
+  it("evaluates a table without a lookup as a table value that is never joined", () => {
+    const proficiency = { tab: "table", key: "proficiency" };
+    expect(valueOf("#table.proficiency")).toEqual(proficiency);
+    expect(valueOf("#table.proficiency == #table.proficiency")).toBe(true);
+    expect(valueOf("true ? #table.proficiency : 1")).toEqual(proficiency);
+    expect(errorOf('#table.proficiency + " rows"')).toMatchObject({ code: "tableNotJoinable" });
+    expect(errorOf('"Rows: ${#table.proficiency}" + "!"')).toMatchObject({ code: "tableNotJoinable" });
+    expect(errorOf("#table.missing")).toMatchObject({ code: "unknownResource", params: { tab: "table", key: "missing" } });
+  });
+
   it("evaluates icons like colors, as a type of their own", () => {
     const heart = { tab: "icon", key: "heart" };
     expect(valueOf("#icon.heart")).toEqual(heart);

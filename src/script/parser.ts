@@ -14,6 +14,7 @@ import {
 import { capture, raise, type Result } from "@/script/errors";
 import { tokenize, type Operator, type Token } from "@/script/lexer";
 import { isOptionName } from "@/script/options";
+import { parseTemplateString } from "@/script/template";
 import { TABLE_TAB } from "@/script/values";
 
 const BINARY_BINDING_POWERS: Partial<Record<Operator, number>> = {
@@ -39,27 +40,34 @@ export const STATEMENT_KEYWORDS = ["let", "if", "else"] as const;
 const CONDITIONAL_BINDING_POWER = 1;
 const UNARY_BINDING_POWER = 8;
 
-export function parseExpression(source: string, offset = 0): Result<Expression> {
+export interface ParseContext {
+  sheetVariables: boolean;
+  controls: boolean;
+}
+
+const EXPRESSION_CONTEXT: ParseContext = { sheetVariables: false, controls: false };
+
+export function parseExpression(source: string, offset = 0, context = EXPRESSION_CONTEXT): Result<Expression> {
   return capture(() => {
-    const parser = new Parser(tokenize(source, offset));
+    const parser = new Parser(tokenize(source, offset), context);
     const expression = parser.parseExpression();
     parser.expectEnd();
     return expression;
   });
 }
 
-export function parseInterpolation(source: string, offset = 0): Result<Interpolation> {
+export function parseInterpolation(source: string, offset = 0, context = EXPRESSION_CONTEXT): Result<Interpolation> {
   return capture(() => {
-    const parser = new Parser(tokenize(source, offset));
+    const parser = new Parser(tokenize(source, offset), context);
     const interpolation = parser.parseInterpolation();
     parser.expectEnd();
     return interpolation;
   });
 }
 
-export function parseDeclaration(source: string, offset = 0): Result<Declaration> {
+export function parseDeclaration(source: string, offset = 0, context = EXPRESSION_CONTEXT): Result<Declaration> {
   return capture(() => {
-    const parser = new Parser(tokenize(source, offset));
+    const parser = new Parser(tokenize(source, offset), context);
     const declaration = parser.parseDeclaration({ start: offset, end: offset + source.length });
     parser.expectEnd();
     return declaration;
@@ -68,7 +76,7 @@ export function parseDeclaration(source: string, offset = 0): Result<Declaration
 
 export function parseFunctionLine(source: string, offset = 0): Result<FunctionLine> {
   return capture(() => {
-    const parser = new Parser(tokenize(source, offset), true);
+    const parser = new Parser(tokenize(source, offset), { sheetVariables: true, controls: false });
     const line = parser.parseFunctionLine();
     parser.expectEnd();
     return line;
@@ -78,10 +86,14 @@ export function parseFunctionLine(source: string, offset = 0): Result<FunctionLi
 class Parser {
   private position = 0;
 
+  private readonly sheetVariables: boolean;
+
   constructor(
     private readonly tokens: Token[],
-    private readonly sheetVariables = false,
-  ) {}
+    private readonly context: ParseContext,
+  ) {
+    this.sheetVariables = context.sheetVariables;
+  }
 
   parseFunctionLine(): FunctionLine {
     const first = this.peek();
@@ -284,12 +296,21 @@ class Parser {
     }
   }
 
+  private templateString(token: Extract<Token, { kind: "string" }>): Expression {
+    const template = parseTemplateString(token.value, token.span.start + 1, {
+      allowDeclarations: this.context.controls,
+      sheetVariables: this.context.sheetVariables,
+    });
+    return { kind: "template", template, span: token.span };
+  }
+
   private parsePrimary(): Expression {
     const token = this.next();
 
     switch (token.kind) {
-      case "number":
       case "string":
+        return token.template === true ? this.templateString(token) : { kind: "literal", value: token.value, span: token.span };
+      case "number":
       case "boolean":
         return { kind: "literal", value: token.value, span: token.span };
       case "identifier":
@@ -331,7 +352,7 @@ class Parser {
     const tab = this.expectIdentifier();
     this.expectOperator(".");
     const key = this.expectWord();
-    if (tab.text === TABLE_TAB) {
+    if (tab.text === TABLE_TAB && (this.isOperator(this.peek(), ".") || this.isOperator(this.peek(), "["))) {
       return this.parseLookup(hash, key);
     }
     return {
@@ -396,6 +417,9 @@ class Parser {
 
   private parseKey(): { name: string; span: Span } {
     const token = this.next();
+    if (token.kind === "string" && token.template === true) {
+      return raise("unexpectedToken", { token: token.text }, token.span);
+    }
     if (token.kind === "identifier" || token.kind === "string") {
       return { name: token.kind === "string" ? token.value : token.text, span: token.span };
     }

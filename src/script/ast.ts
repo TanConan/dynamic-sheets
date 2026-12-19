@@ -1,3 +1,4 @@
+import type { ScriptError } from "@/script/errors";
 import { STYLE_TAB, type Value } from "@/script/values";
 
 export interface Span {
@@ -29,7 +30,30 @@ export type Expression =
   | { kind: "conditional"; condition: Expression; consequent: Expression; alternate: Expression; span: Span }
   | { kind: "call"; name: string; arguments: Expression[]; span: Span }
   | { kind: "map"; entries: MapEntry[]; span: Span }
-  | { kind: "access"; target: Expression; key: Expression; span: Span };
+  | { kind: "access"; target: Expression; key: Expression; span: Span }
+  | { kind: "template"; template: Template; span: Span };
+
+export type TemplatePart =
+  | { kind: "text"; text: string; span: Span }
+  | { kind: "expression"; expression: Expression; options?: OptionEntry[]; span: Span }
+  | { kind: "declaration"; declaration: Declaration; span: Span }
+  | { kind: "invalid"; source: string; error: ScriptError; span: Span };
+
+export interface Template {
+  source: string;
+  offset: number;
+  parts: TemplatePart[];
+}
+
+export function templatePartExpressions(part: TemplatePart): Expression[] {
+  if (part.kind === "expression") {
+    return [part.expression, ...optionEntryExpressions(part.options)];
+  }
+  if (part.kind === "declaration") {
+    return [part.declaration.expression, ...optionEntryExpressions(part.declaration.options)];
+  }
+  return [];
+}
 
 export interface SpannedName {
   name: string;
@@ -113,6 +137,12 @@ export function collectDependencies(expression: Expression): string[] {
       dependencies.add(node.name);
     } else if (node.kind === "reference" && node.tab === STYLE_TAB) {
       dependencies.add(styleDependency(node.key));
+    } else if (node.kind === "template") {
+      for (const part of node.template.parts) {
+        if (part.kind === "declaration" && part.declaration.name !== undefined) {
+          dependencies.add(part.declaration.name);
+        }
+      }
     }
   });
   return [...dependencies];
@@ -145,6 +175,8 @@ function childrenOf(expression: Expression): Expression[] {
       return [expression.target, expression.key];
     case "lookup":
       return [expression.key];
+    case "template":
+      return expression.template.parts.flatMap(templatePartExpressions);
   }
 }
 

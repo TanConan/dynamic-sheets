@@ -15,6 +15,23 @@ export { declarationChoiceKeys, NUMBER_CONTROL_DEFAULTS, type Choice, type Inlin
 export { DISPLAYS, VALUE_DISPLAYS, type Display, type DisplayKind } from "@/script/displays";
 export { failure, scriptError, scriptErrorKey, success, type Result, type ScriptError, type ScriptErrorCode, type ScriptErrorParams } from "@/script/errors";
 export { evaluateExpression, type Scope } from "@/script/evaluator";
+export { COUNTER_MARKERS, type CounterMarker } from "@/script/list-markers";
+export {
+  isBlockStyle,
+  layoutFlow,
+  sampleMarkerOf,
+  type FlowBlock,
+  type FlowEmbed,
+  type FlowItem,
+  type FlowLeaf,
+  type FlowLine,
+  type FlowList,
+  type FlowListItem,
+  type FlowNode,
+  type FlowSpan,
+  type FlowText,
+  type ListMarker,
+} from "@/script/flow";
 export { identifierProblem, isReservedName, isValidIdentifier, variableNameProblem, type VariableNameProblem } from "@/script/identifiers";
 export {
   combineNumberFields,
@@ -27,7 +44,23 @@ export {
   type NumberSettings,
 } from "@/script/number-range";
 export { literalValueOf, parseMapLiteral, withMapEntry } from "@/script/map-literal";
-export { markupAt, type Markup, type MarkupAction, type MarkupBlock, type MarkupColor, type MarkupState, type MarkupToggle } from "@/script/markup";
+export {
+  blockKeyEdit,
+  listKey,
+  listOfKey,
+  LIST_LEVELS,
+  markupAt,
+  wrapperRanges,
+  type BlockKey,
+  type Markup,
+  type MarkupAction,
+  type MarkupBlock,
+  type MarkupColor,
+  type MarkupEdit,
+  type MarkupList,
+  type MarkupState,
+  type WrapperRange,
+} from "@/script/markup";
 export { parseDeclaration, parseExpression, parseInterpolation } from "@/script/parser";
 export {
   COLUMN_TYPES,
@@ -44,8 +77,11 @@ export { declaredNames, renameInExpressionField, renameInTemplate, type Rename }
 export {
   parseExpressionField,
   parseTemplate,
+  parseTemplateCell,
+  renderInlineTemplate,
   renderTemplate,
   renderTemplateToValue,
+  TEMPLATE_CELL_OPTIONS,
   richTextOf,
   templateDeclarations,
   templateDependencies,
@@ -56,11 +92,14 @@ export {
   type TemplatePart,
 } from "@/script/template";
 export {
+  BORDER_SIDES,
   BORDER_STYLES,
   evaluateStyle,
   STYLE_PROPERTIES,
+  STYLE_PROPERTY_NAMES,
   styleOfValue,
   TEXT_ALIGNS,
+  type BorderSide,
   type BorderStyle,
   type FontStyle,
   type FontWeight,
@@ -69,7 +108,15 @@ export {
   type TextAlign,
   type ValueStyle,
 } from "@/script/style";
-export { parseNamedStyle, parseStyleSource, styleSourceText, withStyleBase, withStyleEntry, type StyleSource } from "@/script/style-source";
+export {
+  parseNamedStyle,
+  parseStyleSource,
+  styleSourceText,
+  withStyleEntry,
+  withStyleReference,
+  withStyleReferences,
+  type StyleSource,
+} from "@/script/style-source";
 export { expressionOccurrences, referenceTarget, tableColumnTarget, templateOccurrences, type ControlOptionPlace, type Occurrence } from "@/script/uses";
 export {
   formatValue,
@@ -80,6 +127,7 @@ export {
   isMapValue,
   isReferenceValue,
   isRichString,
+  isTableReference,
   RESOURCE_REFERENCE_TABS,
   REFERENCE_TABS,
   STYLE_TAB,

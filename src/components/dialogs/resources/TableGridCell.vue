@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
+import ScriptInput from "@/components/sheet/ScriptInput.vue";
 import ResourcePreviewIcon from "@/components/ui/ResourcePreviewIcon.vue";
 import type { DraftColumn, DraftRow } from "@/model/table-draft";
 import { isReferenceColumnType } from "@/script";
@@ -56,6 +57,19 @@ function toggle() {
       data-cell
       @change="toggle"
     />
+    <ScriptInput
+      v-else-if="column.type === 'template'"
+      class="table-grid-cell__script"
+      mode="template"
+      allow-declarations
+      :declares-variables="false"
+      multiline
+      blocks
+      :model-value="text ?? ''"
+      :control-attrs="{ 'aria-label': label, 'data-cell': true }"
+      @update:model-value="(value) => tables.setCell(row.id, column.id, value)"
+      @blur="tables.commitCell(row.id, column.id)"
+    />
     <span v-else class="table-grid-cell__field">
       <ResourcePreviewIcon v-if="preview" class="table-grid-cell__preview" :preview="preview" />
       <input
@@ -100,6 +114,18 @@ function toggle() {
 .table-grid-cell__field {
   @include flex(row, flex-start, center, var(--space-2xs));
   padding-inline-start: var(--space-xs);
+}
+
+// A template cell is a script field of its own, as wide as a few words and growing with its lines.
+.table-grid-cell__script {
+  --script-editor-padding: var(--space-xs);
+
+  min-width: 12rem;
+  font-size: var(--font-size-sm);
+}
+
+.table-grid-cell:has(.table-grid-cell__script :focus-visible) {
+  @include focus-ring(-2px);
 }
 
 .table-grid-cell__preview {

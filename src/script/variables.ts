@@ -1,10 +1,10 @@
-import { collectDependencies, styleDependency, type Expression } from "@/script/ast";
+import { collectDependencies, styleDependency, walkExpression, type Expression } from "@/script/ast";
 import { failure, scriptError, success, type Result, type ScriptError } from "@/script/errors";
 import { evaluateExpression, type Scope } from "@/script/evaluator";
 import { stronglyConnectedComponents } from "@/script/graph";
 import { isReservedName, isValidIdentifier } from "@/script/identifiers";
 import { entrySpans, styleOfValue } from "@/script/style";
-import { renderTemplateToValue, templateDependencies, type Template } from "@/script/template";
+import { parseTemplateCell, renderTemplateToValue, templateDependencies, templateExpressions, type Template } from "@/script/template";
 import { STYLE_TAB, type Value } from "@/script/values";
 
 export type VariableSource = { kind: "value"; value: Value } | { kind: "expression"; expression: Expression } | { kind: "template"; template: Template };
@@ -42,7 +42,14 @@ export function evaluateVariables<Origin>(
   const evaluable = new Map<string, EvaluableSource>();
 
   for (const [name, namedDefinitions] of definitionsByName) {
-    dependenciesByName.set(name, [...new Set(namedDefinitions.flatMap((definition) => sourceDependencies(definition.source)))]);
+    dependenciesByName.set(name, [
+      ...new Set(
+        namedDefinitions.flatMap((definition) => [
+          ...sourceDependencies(definition.source),
+          ...tableDependencies(sourceExpressions(definition.source), resources.tableOf),
+        ]),
+      ),
+    ]);
 
     const error = definitionError(name, namedDefinitions);
     const [definition] = namedDefinitions;
@@ -56,7 +63,7 @@ export function evaluateVariables<Origin>(
   for (const [key, parsed] of styles) {
     const node = styleDependency(key);
     if (parsed.ok) {
-      dependenciesByName.set(node, collectDependencies(parsed.value));
+      dependenciesByName.set(node, [...new Set([...collectDependencies(parsed.value), ...tableDependencies([parsed.value], resources.tableOf)])]);
       evaluable.set(node, { kind: "style", expression: parsed.value });
     } else {
       results.set(node, parsed);
@@ -129,6 +136,43 @@ function sourceDependencies(source: VariableSource): string[] {
   }
 }
 
+function sourceExpressions(source: VariableSource): readonly Expression[] {
+  switch (source.kind) {
+    case "value":
+      return [];
+    case "expression":
+      return [source.expression];
+    case "template":
+      return templateExpressions(source.template);
+  }
+}
+
+function tableDependencies(expressions: readonly Expression[], tableOf: Scope["tableOf"], visited = new Set<string>()): string[] {
+  const dependencies: string[] = [];
+  for (const expression of expressions) {
+    walkExpression(expression, (node) => {
+      if (node.kind !== "lookup" || visited.has(node.table)) {
+        return;
+      }
+      visited.add(node.table);
+      const table = tableOf(node.table);
+      table?.columns.forEach((column, index) => {
+        if (column.type !== "template") {
+          return;
+        }
+        for (const row of table.rows) {
+          const cell = row[index];
+          if (typeof cell === "string") {
+            const template = parseTemplateCell(cell);
+            dependencies.push(...templateDependencies(template), ...tableDependencies(templateExpressions(template), tableOf, visited));
+          }
+        }
+      });
+    });
+  }
+  return dependencies;
+}
+
 type EvaluableSource = VariableSource | { kind: "style"; expression: Expression };
 
 function evaluateSource(source: EvaluableSource, scope: Scope): Result<Value> {
@@ -149,6 +193,6 @@ function evaluateNamedStyle(expression: Expression, scope: Scope): Result<Value>
   if (!result.ok) {
     return result;
   }
-  const style = styleOfValue(result.value, "element", expression.span, entrySpans(expression));
+  const style = styleOfValue(result.value, expression.span, entrySpans(expression));
   return style.ok ? result : style;
 }

@@ -1,10 +1,9 @@
 import { z } from "zod";
 
 import { keyProblem, type KeyProblem } from "@/model/names";
-import type { ResourceReference, ResourceRenames } from "@/model/resources";
+import { occurrenceReferences, referenceRenames, uniqueReferences, type ResourceReference, type ResourceRenames } from "@/model/resources";
 import { functionNameProblem, isValidIdentifier } from "@/script/identifiers";
 import { calledFunctionNames, FUNCTION_TAB, referencedInBody, renameInFunctionBody } from "@/script/function-references";
-import { TABLE_TAB } from "@/script/values";
 
 export const NEW_FUNCTION_NAME = "function";
 
@@ -45,30 +44,13 @@ export function functionContentOf({ description, params, body }: SheetFunction):
   return { description, params: params.map((param) => ({ ...param })), body };
 }
 
-const REFERENCE_KIND_TABS: Readonly<Record<string, string>> = { colors: "color", icons: "icon", images: "image", tables: TABLE_TAB };
-
 export function renameFunctionReferences(content: FunctionContent, renames: ResourceRenames): FunctionContent {
-  let body = content.body;
-  for (const [tab, names] of renames) {
-    if (tab === "functions") {
-      body = renameInFunctionBody(body, { kind: "functions", names });
-    }
-    const referenceTab = REFERENCE_KIND_TABS[tab];
-    if (referenceTab !== undefined) {
-      body = renameInFunctionBody(body, { kind: "references", tab: referenceTab, names });
-    }
-  }
-  return { ...content, body };
+  const functionNames = renames.get("functions");
+  const renamed = functionNames === undefined ? content.body : renameInFunctionBody(content.body, { kind: "functions", names: functionNames });
+  return { ...content, body: referenceRenames(renames).reduce((body, rename) => renameInFunctionBody(body, rename), renamed) };
 }
 
 export function functionReferences({ body }: FunctionContent): ResourceReference[] {
-  const resources = referencedInBody(body).flatMap((occurrence): ResourceReference[] => {
-    const match = /^#(\w+)\.(\w+)/.exec(occurrence.target);
-    const [, referenceTab, key] = match ?? [];
-    return referenceTab === undefined || key === undefined || referenceTab === FUNCTION_TAB ? [] : [{ referenceTab, key }];
-  });
-  const references = [...calledFunctionNames(body).map((key) => ({ referenceTab: FUNCTION_TAB, key })), ...resources];
-  return references.filter(
-    (reference, index) => references.findIndex((other) => other.referenceTab === reference.referenceTab && other.key === reference.key) === index,
-  );
+  const resources = occurrenceReferences(referencedInBody(body)).filter((reference) => reference.referenceTab !== FUNCTION_TAB);
+  return uniqueReferences([...calledFunctionNames(body).map((key) => ({ referenceTab: FUNCTION_TAB, key })), ...resources]);
 }

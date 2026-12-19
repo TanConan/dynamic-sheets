@@ -1,31 +1,23 @@
 <script lang="ts" setup>
-import PresentedValue from "@/components/sheet/PresentedValue.vue";
-import SheetColorSwatch from "@/components/sheet/SheetColorSwatch.vue";
-import SheetIcon from "@/components/sheet/SheetIcon.vue";
-import SheetImage from "@/components/sheet/SheetImage.vue";
-import { isPresentedPart, type StringPart } from "@/script";
+import { computed } from "vue";
+
+import { flowNodesOfParts } from "@/components/sheet/rendered-parts";
+import RichFlow from "@/components/sheet/RichFlow.vue";
+import RichInline from "@/components/sheet/RichInline.vue";
+import { layoutFlow, type StringPart } from "@/script";
 import type { ImageSize } from "@/script/image-size";
 
-defineProps<{
+const props = defineProps<{
   parts: readonly StringPart[];
-  imageSize?: ImageSize;
+  imageSize?: ImageSize | undefined;
+  blocks?: boolean;
 }>();
+
+const nodes = computed(() => flowNodesOfParts(props.parts, props.imageSize));
+const flow = computed(() => (props.blocks ? layoutFlow(nodes.value) : undefined));
 </script>
 
 <template>
-  <template v-for="(part, index) in parts" :key="index">
-    <template v-if="typeof part === 'string'">{{ part }}</template>
-    <PresentedValue
-      v-else-if="isPresentedPart(part)"
-      :content="part.content"
-      :style-value="part.style"
-      :control="part.control"
-      :tag="part.tag"
-      :tooltip="part.tooltip"
-      :image-size="part.imageSize"
-    />
-    <SheetIcon v-else-if="part.tab === 'icon'" :icon-key="part.key" />
-    <SheetImage v-else-if="part.tab === 'image'" :image-key="part.key" :size="imageSize" />
-    <SheetColorSwatch v-else :color-key="part.key" />
-  </template>
+  <RichFlow v-if="flow" :items="flow" />
+  <RichInline v-else :nodes="nodes" />
 </template>

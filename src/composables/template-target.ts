@@ -8,5 +8,4 @@ export interface TemplateTarget {
   replace(from: number, to: number, text: string, caret: number): void;
   select(selection: Selection): void;
   caretRect(): DOMRect;
-  selectionRect(): DOMRect;
 }

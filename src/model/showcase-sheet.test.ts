@@ -4,6 +4,7 @@ import { elementTypes, isFillableElement } from "@/model/elements";
 import { gridSize, rectsOverlap } from "@/model/layout";
 import { sheetSchema } from "@/model/sheet";
 import { createShowcaseSheet } from "@/model/showcase-sheet";
+import { customStyles } from "@/model/sheet-styles";
 import { DEFAULT_DISPLAYS, DISPLAYS, VALUE_DISPLAYS, type DisplayKind } from "@/script/displays";
 import { SUBJECT_DISPLAYS } from "@/script/options";
 
@@ -78,10 +79,11 @@ describe("showcase sheet", () => {
 
   it("shows named styles, built on each other, with errors and unknown ones", () => {
     const keys = new Set(sheet.resources.styles.map((namedStyle) => namedStyle.key));
+    const custom = customStyles(sheet.resources.styles).map((namedStyle) => namedStyle.key);
     const used = elements.flatMap((element) => [...element.style.matchAll(/#style\.(\w+)/g)].map((match) => match[1] ?? ""));
     expect(sheet.resources.styles.some((namedStyle) => namedStyle.style.includes("#style."))).toBe(true);
     expect(used.some((key) => !keys.has(key))).toBe(true);
-    expect([...keys].every((key) => used.includes(key) || sheet.resources.styles.some((other) => other.style.includes(`#style.${key}`)))).toBe(true);
+    expect(custom.every((key) => used.includes(key) || sheet.resources.styles.some((other) => other.style.includes(`#style.${key}`)))).toBe(true);
   });
 
   it("shows functions and buttons that run them", () => {

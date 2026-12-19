@@ -58,6 +58,15 @@ export function isThemeColorKey(key: string): key is ThemeColorKey {
   return (THEME_COLOR_KEYS as readonly string[]).includes(key);
 }
 
+export function themeColorDefault(key: ThemeColorKey): SheetColor {
+  return { key, light: THEME_DEFAULTS[key] };
+}
+
+export function withThemeColors(colors: readonly SheetColor[]): SheetColor[] {
+  const missing = THEME_COLOR_KEYS.filter((key) => !colors.some((color) => color.key === key)).map(themeColorDefault);
+  return [...missing, ...colors];
+}
+
 export function defaultColors(): SheetColor[] {
   return [
     ...THEME_COLOR_KEYS.map((key) => ({ key, light: THEME_DEFAULTS[key] })),

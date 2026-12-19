@@ -1,11 +1,14 @@
 import {
   collectDependencies,
   optionEntryExpressions,
+  templatePartExpressions,
+  walkExpression,
   type Declaration,
   type Expression,
   type NamedDeclaration,
-  type OptionEntry,
   type Span,
+  type Template,
+  type TemplatePart,
 } from "@/script/ast";
 import {
   presentDeclaration,
@@ -21,21 +24,15 @@ import type { ImageSize } from "@/script/image-size";
 import { numberParts, type NumberFormat } from "@/script/number-format";
 import { parseDeclaration, parseExpression, parseInterpolation } from "@/script/parser";
 import type { ValueStyle } from "@/script/style";
-import { formatValue, joinParts, presentedPart, stringParts, trimParts, type StringPart, type Value } from "@/script/values";
+import { closingBraceOf, isTagStart, STRING_ESCAPES, stringEnd } from "@/script/scan";
+import { containsTable, formatValue, isPresentedPart, joinParts, presentedPart, stringParts, trimParts, type StringPart, type Value } from "@/script/values";
 
-export type TemplatePart =
-  | { kind: "text"; text: string; span: Span }
-  | { kind: "expression"; expression: Expression; options?: OptionEntry[]; span: Span }
-  | { kind: "declaration"; declaration: Declaration; span: Span }
-  | { kind: "invalid"; source: string; error: ScriptError; span: Span };
-
-export interface Template {
-  source: string;
-  parts: TemplatePart[];
-}
+export type { Template, TemplatePart } from "@/script/ast";
 
 export interface TemplateOptions {
   allowDeclarations: boolean;
+  sheetVariables?: boolean;
+  declaresVariables?: boolean;
 }
 
 export type RenderedPart =
@@ -65,6 +62,34 @@ export function parseExpressionField(source: string): Result<Expression> {
 }
 
 export function parseTemplate(source: string, options: TemplateOptions): Template {
+  const template = scanTemplate(source, 0, options, false);
+  const declares = options.declaresVariables !== false;
+  return { ...template, parts: template.parts.map((part) => withFixedDeclarations(part, template, declares)) };
+}
+
+export const TEMPLATE_CELL_OPTIONS: TemplateOptions = { allowDeclarations: true, declaresVariables: false };
+
+const MAX_CACHED_CELLS = 2000;
+const templateCells = new Map<string, Template>();
+
+export function parseTemplateCell(source: string): Template {
+  const cached = templateCells.get(source);
+  if (cached !== undefined) {
+    return cached;
+  }
+  if (templateCells.size >= MAX_CACHED_CELLS) {
+    templateCells.clear();
+  }
+  const template = parseTemplate(source, TEMPLATE_CELL_OPTIONS);
+  templateCells.set(source, template);
+  return template;
+}
+
+export function parseTemplateString(raw: string, offset: number, options: TemplateOptions): Template {
+  return scanTemplate(raw, offset, options, true);
+}
+
+function scanTemplate(source: string, offset: number, options: TemplateOptions, inString: boolean): Template {
   const parts: TemplatePart[] = [];
   let text = "";
   let textStart = 0;
@@ -72,7 +97,7 @@ export function parseTemplate(source: string, options: TemplateOptions): Templat
 
   const flushText = (end: number) => {
     if (text !== "") {
-      parts.push({ kind: "text", text, span: { start: textStart, end } });
+      parts.push({ kind: "text", text, span: { start: offset + textStart, end: offset + end } });
     }
     text = "";
   };
@@ -86,17 +111,26 @@ export function parseTemplate(source: string, options: TemplateOptions): Templat
       continue;
     }
 
+    if (inString && char === "\\" && index + 1 < source.length) {
+      const escaped = source.charAt(index + 1);
+      text += STRING_ESCAPES[escaped] ?? escaped;
+      index += 2;
+      continue;
+    }
+
     if (isTagStart(source, index)) {
       flushText(index);
-      const closingIndex = findClosingBrace(source, index + 2);
-      const span = { start: index, end: closingIndex === undefined ? source.length : closingIndex + 1 };
+      const closingIndex = closingBraceOf(source, index + 2);
+      const span = { start: offset + index, end: offset + (closingIndex === undefined ? source.length : closingIndex + 1) };
       const sigil = char as TagSigil;
 
       parts.push(
-        closingIndex === undefined ? invalidPart(source, span, scriptError("unterminatedTemplate", {}, span)) : parseTag(source, sigil, span, options),
+        closingIndex === undefined
+          ? invalidPart(source.slice(index), span, scriptError("unterminatedTemplate", {}, span))
+          : parseTag(source.slice(index, closingIndex + 1), sigil, span, options),
       );
 
-      index = span.end;
+      index = span.end - offset;
       textStart = index;
       continue;
     }
@@ -106,22 +140,80 @@ export function parseTemplate(source: string, options: TemplateOptions): Templat
   }
 
   flushText(source.length);
-  return { source, parts };
+  return { source, offset, parts };
+}
+
+function withFixedDeclarations(part: TemplatePart, template: Template, declares: boolean): TemplatePart {
+  if (part.kind !== "expression" && part.kind !== "declaration") {
+    return part;
+  }
+  const unfixed =
+    part.kind === "expression"
+      ? (unfixedDeclaration(part.expression, declares) ?? firstUnfixed(optionEntryExpressions(part.options)))
+      : !declares && part.declaration.name !== undefined
+        ? part.declaration
+        : firstUnfixed(templatePartExpressions(part));
+  return unfixed === undefined
+    ? part
+    : invalidPart(sourceAt(template, part.span), part.span, scriptError("declarationNotFixed", { name: unfixed.name }, unfixed.nameSpan));
+}
+
+function firstUnfixed(expressions: readonly Expression[]): NamedDeclaration | undefined {
+  for (const expression of expressions) {
+    const found = unfixedDeclaration(expression, false);
+    if (found !== undefined) {
+      return found;
+    }
+  }
+  return undefined;
+}
+
+function unfixedDeclaration(expression: Expression, wrapper: boolean): NamedDeclaration | undefined {
+  if (expression.kind !== "template") {
+    let found: NamedDeclaration | undefined;
+    walkExpression(expression, (node) => {
+      if (found === undefined && node !== expression && node.kind === "template") {
+        found = unfixedDeclaration(node, false);
+      }
+    });
+    return found;
+  }
+  for (const part of expression.template.parts) {
+    if (part.kind === "declaration") {
+      if (!wrapper && part.declaration.name !== undefined) {
+        return part.declaration;
+      }
+      const nested = firstUnfixed(templatePartExpressions(part));
+      if (nested !== undefined) {
+        return nested;
+      }
+    } else if (part.kind === "expression") {
+      const nested = unfixedDeclaration(part.expression, wrapper) ?? firstUnfixed(optionEntryExpressions(part.options));
+      if (nested !== undefined) {
+        return nested;
+      }
+    }
+  }
+  return undefined;
 }
 
 export type TagAtCaret = { kind: "text" } | { kind: "tag"; sigil: TagSigil; contentStart: number };
 
 export function tagAt(source: string, caret: number): TagAtCaret {
-  let index = 0;
+  return tagInText(source, 0, caret, false);
+}
+
+function tagInText(source: string, from: number, caret: number, inString: boolean): TagAtCaret {
+  let index = from;
   while (index < caret) {
-    if (source.charAt(index) === "\\" && isTagStart(source, index + 1)) {
-      index += 3;
+    if (source.charAt(index) === "\\") {
+      index += inString || isTagStart(source, index + 1) ? 2 : 1;
       continue;
     }
     if (isTagStart(source, index)) {
-      const closingIndex = findClosingBrace(source, index + 2);
+      const closingIndex = closingBraceOf(source, index + 2);
       if (closingIndex === undefined || closingIndex >= caret) {
-        return caret >= index + 2 ? { kind: "tag", sigil: source.charAt(index) as TagSigil, contentStart: index + 2 } : { kind: "text" };
+        return caret >= index + 2 ? tagInCode(source, index + 2, caret, source.charAt(index) as TagSigil) : { kind: "text" };
       }
       index = closingIndex + 1;
       continue;
@@ -131,20 +223,34 @@ export function tagAt(source: string, caret: number): TagAtCaret {
   return { kind: "text" };
 }
 
+function tagInCode(source: string, contentStart: number, caret: number, sigil: TagSigil): TagAtCaret {
+  let index = contentStart;
+  while (index < caret) {
+    if (source.charAt(index) === '"') {
+      const end = stringEnd(source, index);
+      if (end === undefined || end > caret) {
+        const nested = tagInText(source, index + 1, caret, true);
+        return nested.kind === "tag" ? nested : { kind: "tag", sigil, contentStart };
+      }
+      index = end;
+      continue;
+    }
+    index++;
+  }
+  return { kind: "tag", sigil, contentStart };
+}
+
 export function templateDeclarations(template: Template): NamedDeclaration[] {
-  return template.parts.flatMap((part) => (part.kind === "declaration" && part.declaration.name !== undefined ? [part.declaration] : []));
+  return template.parts.flatMap((part) => {
+    if (part.kind === "declaration") {
+      return part.declaration.name === undefined ? [] : [part.declaration];
+    }
+    return part.kind === "expression" && part.expression.kind === "template" ? templateDeclarations(part.expression.template) : [];
+  });
 }
 
 export function templateExpressions(template: Template): Expression[] {
-  return template.parts.flatMap((part) => {
-    if (part.kind === "expression") {
-      return [part.expression, ...optionEntryExpressions(part.options)];
-    }
-    if (part.kind === "declaration") {
-      return [part.declaration.expression, ...optionEntryExpressions(part.declaration.options)];
-    }
-    return [];
-  });
+  return template.parts.flatMap(templatePartExpressions);
 }
 
 export function templateDependencies(template: Template): string[] {
@@ -170,11 +276,22 @@ export function renderTemplate(template: Template, scope: Scope): RenderedPart[]
       case "invalid":
         return { kind: "error", source: part.source, error: part.error, span: part.span };
       case "expression":
-        return renderExpression(template, part, scope);
+        return withInlineTables(template, renderExpression(template, part, scope), false);
       case "declaration":
-        return renderDeclaration(template, part, scope);
+        return withInlineTables(template, renderDeclaration(template, part, scope), false);
     }
   });
+}
+
+export function renderInlineTemplate(template: Template, scope: Scope): RenderedPart[] {
+  return renderTemplate(template, scope).map((part) => withInlineTables(template, part, true));
+}
+
+function withInlineTables(template: Template, part: RenderedPart, inline: boolean): RenderedPart {
+  if (part.kind !== "value" || !(inline || part.tag === true) || !containsTable(part.value)) {
+    return part;
+  }
+  return { kind: "error", source: sourceAt(template, part.span), error: scriptError("tableNotInline", {}, part.span), span: part.span };
 }
 
 export function renderTemplateToValue(template: Template, scope: Scope): Result<Value> {
@@ -188,6 +305,49 @@ export function renderTemplateToValue(template: Template, scope: Scope): Result<
   return success(joinParts(parts));
 }
 
+export function templateStringValue(template: Template, scope: Scope): Result<Value> {
+  const parts: StringPart[] = [];
+  for (const part of renderTemplate(template, scope)) {
+    if (part.kind === "error") {
+      return failure(part.error);
+    }
+    parts.push(...(part.kind === "text" ? [part.text] : livePresentedParts(part)));
+  }
+  return success(joinParts(parts));
+}
+
+function livePresentedParts({ value, control, style, tag, tooltip, imageSize }: Extract<RenderedPart, { kind: "value" }>): readonly StringPart[] {
+  if (style === undefined && tag === undefined && imageSize === undefined && control === undefined) {
+    return stringParts(value);
+  }
+  return [
+    presentedPart({
+      content: control === undefined ? stringParts(value) : [],
+      ...(control === undefined ? {} : { control }),
+      ...(style === undefined ? {} : { style }),
+      ...(tag === undefined ? {} : { tag }),
+      ...(tooltip === undefined ? {} : { tooltip: stringParts(tooltip) }),
+      ...(imageSize === undefined ? {} : { imageSize }),
+    }),
+  ];
+}
+
+function staticParts(parts: readonly StringPart[]): readonly StringPart[] {
+  return parts.map((part) => {
+    if (!isPresentedPart(part)) {
+      return part;
+    }
+    const { style, tag, tooltip, imageSize } = part;
+    return presentedPart({
+      ...(part.control === undefined ? { content: staticParts(part.content) } : shownControl(part.control)),
+      ...(style === undefined ? {} : { style }),
+      ...(tag === undefined ? {} : { tag }),
+      ...(tooltip === undefined ? {} : { tooltip }),
+      ...(imageSize === undefined ? {} : { imageSize }),
+    });
+  });
+}
+
 export function richTextOf(parts: readonly RenderedPart[]): readonly StringPart[] {
   return trimParts(
     stringParts(joinParts(parts.flatMap((part) => (part.kind === "error" ? ["?"] : part.kind === "text" ? [part.text] : presentedParts(part))))),
@@ -195,7 +355,7 @@ export function richTextOf(parts: readonly RenderedPart[]): readonly StringPart[
 }
 
 function presentedParts({ value, control, style, tag, tooltip, imageSize }: Extract<RenderedPart, { kind: "value" }>): readonly StringPart[] {
-  const shown = control === undefined ? { content: stringParts(value) } : shownControl(control);
+  const shown = control === undefined ? { content: staticParts(stringParts(value)) } : shownControl(control);
   if (style === undefined && tag === undefined && imageSize === undefined && shown.control === undefined) {
     return shown.content;
   }
@@ -241,44 +401,13 @@ function shownControl(control: InlineControl): { content: readonly StringPart[];
   }
 }
 
-function isTagStart(source: string, index: number) {
-  const char = source.charAt(index);
-  return (char === "$" || char === "@") && source.charAt(index + 1) === "{";
-}
-
-function findClosingBrace(source: string, from: number): number | undefined {
-  let inString = false;
-  let depth = 0;
-
-  for (let index = from; index < source.length; index++) {
-    const char = source.charAt(index);
-    if (inString) {
-      if (char === "\\") {
-        index++;
-      } else if (char === '"') {
-        inString = false;
-      }
-    } else if (char === '"') {
-      inString = true;
-    } else if (char === "{") {
-      depth++;
-    } else if (char === "}") {
-      if (depth === 0) {
-        return index;
-      }
-      depth--;
-    }
-  }
-
-  return undefined;
-}
-
 function parseTag(source: string, sigil: TagSigil, span: Span, options: TemplateOptions): TemplatePart {
   const innerStart = span.start + 2;
-  const inner = source.slice(innerStart, span.end - 1);
+  const inner = source.slice(2, -1);
 
+  const context = { sheetVariables: options.sheetVariables === true, controls: options.allowDeclarations };
   if (sigil === "$") {
-    const result = parseInterpolation(inner, innerStart);
+    const result = parseInterpolation(inner, innerStart, context);
     if (!result.ok) {
       return invalidPart(source, span, result.error);
     }
@@ -290,7 +419,7 @@ function parseTag(source: string, sigil: TagSigil, span: Span, options: Template
     return invalidPart(source, span, scriptError("declarationNotAllowed", {}, span));
   }
 
-  const result = parseDeclaration(inner, innerStart);
+  const result = parseDeclaration(inner, innerStart, context);
   if (!result.ok) {
     return invalidPart(source, span, result.error);
   }
@@ -299,13 +428,16 @@ function parseTag(source: string, sigil: TagSigil, span: Span, options: Template
 }
 
 function invalidPart(source: string, span: Span, error: ScriptError): TemplatePart {
-  return { kind: "invalid", source: source.slice(span.start, span.end), error, span };
+  return { kind: "invalid", source, error, span };
+}
+
+function sourceAt(template: Template, { start, end }: Span) {
+  return template.source.slice(start - template.offset, end - template.offset);
 }
 
 function renderExpression(template: Template, part: Extract<TemplatePart, { kind: "expression" }>, scope: Scope): RenderedPart {
   const result = evaluateExpression(part.expression, scope);
-  const { start, end } = part.expression.span;
-  return withPresentation(renderResult(template, part.span, result), presentInterpolation(part, template.source.slice(start, end), result, scope));
+  return withPresentation(renderResult(template, part.span, result), presentInterpolation(part, sourceAt(template, part.expression.span), result, scope));
 }
 
 function renderDeclaration(template: Template, part: Extract<TemplatePart, { kind: "declaration" }>, scope: Scope): RenderedPart {
@@ -344,5 +476,5 @@ function lookupDeclaration(declaration: Declaration, scope: Scope): Result<Value
 function renderResult(template: Template, span: Span, result: Result<Value>): RenderedPart {
   return result.ok
     ? { kind: "value", text: formatValue(result.value), value: result.value, span }
-    : { kind: "error", source: template.source.slice(span.start, span.end), error: result.error, span };
+    : { kind: "error", source: sourceAt(template, span), error: result.error, span };
 }

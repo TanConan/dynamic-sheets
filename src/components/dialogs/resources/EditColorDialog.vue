@@ -16,6 +16,7 @@ import { cssColorToHex } from "@/model/color";
 import { automaticDark, darkColor } from "@/model/sheet-colors";
 import { useColorStore } from "@/stores/color-store";
 import { useSheetStore } from "@/stores/sheet-store";
+import IconRotateCcw from "~icons/lucide/rotate-ccw";
 import IconTrash from "~icons/lucide/trash";
 
 const { t } = useI18n();
@@ -89,7 +90,10 @@ const error = computed(() => keyProblemMessage(colors.keyProblem, "color", color
       </div>
     </form>
     <template #footer>
-      <AppButton v-if="!colors.isAdding && !colors.isTheme" class="edit-color__remove" variant="danger" :icon="IconTrash" @click="colors.remove">
+      <AppButton v-if="colors.isTheme" class="edit-color__remove" :icon="IconRotateCcw" :disabled="colors.isDefault" @click="colors.resetToDefault">
+        {{ t("common.resetToDefault") }}
+      </AppButton>
+      <AppButton v-else-if="!colors.isAdding" class="edit-color__remove" variant="danger" :icon="IconTrash" @click="colors.remove">
         {{ t("editColorDialog.remove") }}
       </AppButton>
       <AppButton @click="colors.cancel">{{ t("common.cancel") }}</AppButton>
@@ -156,7 +160,7 @@ const error = computed(() => keyProblemMessage(colors.keyProblem, "color", color
   font-size: var(--font-size-xl);
 }
 
-// Remove sits at the start, away from Cancel and Save.
+// Remove (or Reset to default) sits at the start, away from Cancel and Save.
 .edit-color__remove {
   margin-inline-end: auto;
 }

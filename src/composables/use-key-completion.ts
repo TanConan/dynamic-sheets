@@ -4,7 +4,7 @@ import type { CompletionListItem } from "@/components/ui/CompletionList.vue";
 import { anchorAfterRender, type FloatingAnchor } from "@/components/ui/floating-position";
 import { useCompletionResources } from "@/composables/use-completion-resources";
 import { fuzzySearch } from "@/model/fuzzy-search";
-import type { ReferenceTab } from "@/script";
+import type { ReferenceColumnType } from "@/script";
 
 const MAX_ITEMS = 50;
 
@@ -12,7 +12,7 @@ export function useKeyCompletion(accept: (input: HTMLInputElement, key: string) 
   const resources = useCompletionResources();
   const listId = useId();
   const input = shallowRef<HTMLInputElement>();
-  const tab = ref<ReferenceTab>();
+  const tab = ref<ReferenceColumnType>();
   const query = ref("");
   const activeIndex = ref(0);
   const anchor = shallowRef<FloatingAnchor>();
@@ -41,11 +41,11 @@ export function useKeyCompletion(accept: (input: HTMLInputElement, key: string) 
 
   const activeId = computed(() => (anchor.value === undefined ? undefined : items.value[activeIndex.value]?.id));
 
-  function previewOf(referenceTab: ReferenceTab, key: string | null) {
+  function previewOf(referenceTab: ReferenceColumnType, key: string | null) {
     return key === null ? undefined : previews.value[referenceTab].get(key.trim());
   }
 
-  async function update(target: HTMLInputElement, referenceTab: ReferenceTab) {
+  async function update(target: HTMLInputElement, referenceTab: ReferenceColumnType) {
     input.value = target;
     tab.value = referenceTab;
     query.value = target.value;

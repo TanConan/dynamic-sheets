@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
+import { useControlActions } from "@/components/sheet/control-actions";
 import { valueLabel } from "@/components/sheet/rendered-parts";
 import RenderedValue from "@/components/sheet/RenderedValue.vue";
 import { provideStaticTags } from "@/components/sheet/tag-tooltips";
@@ -12,16 +13,14 @@ import { numberParts, stringParts, type InlineControl, type Span, type Value } f
 
 const props = defineProps<{
   control: InlineControl;
-  disabled?: boolean;
 }>();
 
-const isDisabled = computed(() => props.disabled || props.control.disabled === true);
+const actions = useControlActions();
+const isDisabled = computed(() => actions?.disabled() === true || props.control.disabled === true);
 
-const emit = defineEmits<{
-  change: [span: Span, value: Value];
-  preview: [span: Span, value: Value];
-  cancel: [];
-}>();
+function change(span: Span, value: Value) {
+  actions?.change(span, value);
+}
 
 const { t } = useI18n();
 
@@ -30,7 +29,7 @@ const label = computed(() => props.control.name ?? t(`elements.types.${props.con
 function toggle(checked: boolean) {
   const { control } = props;
   if (control.kind === "checkbox" && control.valueSpan !== undefined) {
-    emit("change", control.valueSpan, checked);
+    change(control.valueSpan, checked);
   }
 }
 
@@ -46,21 +45,21 @@ function choiceLabel(key: string) {
 function preview(value: number) {
   const { control } = props;
   if (control.kind === "number" && control.valueSpan !== undefined) {
-    emit("preview", control.valueSpan, value);
+    actions?.preview(control.valueSpan, value);
   }
 }
 
 function changeNumber(value: number) {
   const { control } = props;
   if (control.kind === "number" && control.valueSpan !== undefined) {
-    emit("change", control.valueSpan, value);
+    change(control.valueSpan, value);
   }
 }
 
 function choose(key: string) {
   const { control } = props;
   if (control.kind === "choice") {
-    emit("change", control.valueSpan, key);
+    change(control.valueSpan, key);
   }
 }
 </script>
@@ -95,7 +94,7 @@ function choose(key: string) {
     :format="control.format"
     @preview="preview"
     @change="changeNumber"
-    @cancel="emit('cancel')"
+    @cancel="actions?.cancel()"
   >
     <template #value="{ value }">
       <RenderedValue :parts="numberParts(value, control.format)" />

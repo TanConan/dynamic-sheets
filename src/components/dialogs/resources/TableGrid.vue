@@ -118,7 +118,10 @@ function handleKeydown(event: KeyboardEvent) {
     return;
   }
   const place = cellPlace(event.target);
-  if (place === undefined || event.altKey || event.ctrlKey || event.metaKey) {
+  if (place === undefined || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) {
+    return;
+  }
+  if (!(event.target instanceof HTMLInputElement) && event.key !== "Tab") {
     return;
   }
   const { rowIndex, columnIndex } = place;
@@ -173,7 +176,7 @@ function handlePaste(event: ClipboardEvent) {
   const text = event.clipboardData?.getData("text/plain") ?? "";
   const cell = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-row-id]") : null;
   const { rowId, columnId } = cell?.dataset ?? {};
-  if (rowId === undefined || columnId === undefined || !/[\t\n]/.test(text.trim())) {
+  if (rowId === undefined || columnId === undefined || !(event.target instanceof HTMLInputElement) || !/[\t\n]/.test(text.trim())) {
     return;
   }
   event.preventDefault();

@@ -710,7 +710,7 @@ function addNamedStylePage(sheet: Sheet) {
   );
   page.row(
     show("An unknown border style", "text", { w: 8, h: 2, content: "Styled", style: '{borderWidth: 1, borderStyle: "wavy"}' }),
-    expression("Box properties are for elements", '${"x"; style: {borderWidth: 1}}', 18),
+    expression("A span ignores box properties", '${"x"; style: {borderWidth: 1}}', 18),
   );
 }
 
@@ -905,12 +905,12 @@ function addMarkupPage(sheet: Sheet) {
   const page = addPage(sheet, "Markup & tags");
   page.heading("Markup & tags");
   page.note(
-    'Select text in a textarea or template field: the toolbar above it (or Ctrl+B / Ctrl+I) wraps it in a styled value or styles the value at the caret. A tag is the display "tag" of a string or number.',
+    'Select text in a textarea or template field: the toolbar above it (or Ctrl+B / Ctrl+I / Ctrl+U) wraps the selection in one template string with a style, or styles the value around it. A tag is the display "tag" of a string or number.',
   );
 
   page.subheading("Markup");
   page.row(
-    inline("Bold, italic and color", '${"Bold"; style: {fontWeight: "bold"}}, ${"italic"; style: {fontStyle: "italic"}}, ${"red"; style: {color: #color.red}}'),
+    inline("Bold, italic and color", '${"Bold"; style: #style.bold}, ${"italic"; style: #style.italic}, ${"red"; style: {color: #color.red}}'),
     inline("A marker never makes a line taller", 'Some ${"marked words"; style: {background: #color.yellow}} in a line'),
   );
   page.row(
@@ -923,7 +923,7 @@ function addMarkupPage(sheet: Sheet) {
     show("Markup in a text element", "text", {
       w: 18,
       h: 3,
-      content: 'A ${"bold"; style: {fontWeight: "bold"}} and ${"marked"; style: {background: #color.cyan}} word',
+      content: 'A ${"bold"; style: #style.bold} and ${"marked"; style: {background: #color.cyan}} word',
       style: style(10),
     }),
   );
@@ -957,7 +957,7 @@ function addMarkupPage(sheet: Sheet) {
       { w: 38, h: 2, name: "mku_quest", style: style(10) },
       {
         value:
-          'Quest ${"Find the gem"; style: {fontWeight: "bold"}} ${"urgent"; display: "tag", style: {background: #color.red}} @{mku_done = true;} @{mku_steps = 2; display: "progress", max: 5, buttons} @{mku_dice = 2; buttons}',
+          'Quest ${"Find the gem"; style: #style.bold} ${"urgent"; display: "tag", style: {background: #color.red}} @{mku_done = true;} @{mku_steps = 2; display: "progress", max: 5, buttons} @{mku_dice = 2; buttons}',
       },
     ),
   );
@@ -1256,7 +1256,7 @@ function addTablePage(sheet: Sheet) {
   page.subheading("Errors");
   page.row(
     expression("Unknown table", "${#table.monsters[1]}"),
-    expression("A table needs a lookup", "${#table.tbl_weapons}"),
+    expression("A column needs a lookup", "${#table.tbl_weapons.damage}"),
     expression("Unknown column", '${#table.tbl_weapons.speed["axe"]}'),
   );
   page.row(
@@ -1267,6 +1267,181 @@ function addTablePage(sheet: Sheet) {
   page.row(
     expression("Threshold by a text column", '${#table.tbl_proficiency.level[title: "Expert"]}'),
     expression("Threshold by text", '${#table.tbl_proficiency.bonus["a"]}'),
+  );
+}
+
+function addRichTextPage(sheet: Sheet) {
+  const page = addPage(sheet, "Rich text");
+  page.heading("Rich text");
+  page.note(
+    code(
+      'Every string is a template: ${…} and @{…} inside "…" are evaluated. The built-in styles (Styles tab, editable) are what the markup toolbar sets: references first, then a map of their own properties.',
+    ),
+    3,
+  );
+
+  page.subheading("Built-in styles");
+  page.row(
+    inline(
+      "Span styles",
+      '${"Bold"; style: #style.bold}, ${"italic"; style: #style.italic}, ${"underlined"; style: #style.underline}, ${"struck"; style: #style.strike} and ${"small"; style: #style.small}',
+      38,
+    ),
+  );
+  page.row(
+    inline("References first, then a map", '${"Bold italic red"; style: #style.bold + #style.italic + {color: #color.red}}'),
+    show("Element style: underline and strikethrough", "text", {
+      w: 18,
+      h: 2,
+      content: "Underlined and struck",
+      style: "{underline: true, strikethrough: true}",
+    }),
+  );
+
+  page.subheading("Template strings");
+  page.row(
+    inline(code("${…} inside a string"), '${"HP ${7 * 2} of ${20}"; style: #style.bold}'),
+    inline("Controls in a string stay operable", '${"Arrows: @{12;} left"; style: #style.italic}'),
+  );
+  page.row(
+    inline("A tooltip with a template", '${"Bonus"; display: "tag", tooltip: "Adds ${2 + 1} to the roll"}'),
+    inline("Escapes stay text", '${"Write \\${x} or \\@{y}"}'),
+  );
+  page.row(
+    show("Option labels with icons", "choice", {
+      w: 18,
+      h: 2,
+      name: "rt_weapon",
+      display: "segment",
+      options: [createOption("sword", "${#icon.sword} Sword"), createOption("axe", "${#icon.axe} Axe")],
+    }),
+    expression("Strings in a condition", '${true ? "${#icon.heart} alive" : "gone"}', 18),
+  );
+
+  page.subheading("Named textareas keep their blocks");
+  page.row(
+    show(
+      "The textarea rt_gear",
+      "textarea",
+      { w: 12, h: 4, name: "rt_gear", style: style(10) },
+      { value: '${"Gear"; style: #style.h3}\n${"Dagger"; style: #style.bullet1}\n${"Rope"; style: #style.bullet1}' },
+    ),
+    show(`${code("${rt_gear}")} in a text element`, "text", { w: 12, h: 4, content: "${rt_gear}", style: style(10) }),
+    show("In a label: spans", "label", { w: 10, h: 4, content: "${rt_gear}", style: style(10) }),
+  );
+
+  page.subheading("Errors");
+  page.row(
+    inline("A declaration outside a wrapper string", '${true ? "@{rt_x = 1}" : ""}'),
+    show("A block in a label is a span", "label", { w: 18, h: 2, content: '${"Heading"; style: #style.h1} in a label', style: style(10) }),
+  );
+}
+
+function addBlockPage(sheet: Sheet) {
+  const page = addPage(sheet, "Blocks & lists");
+  page.heading("Blocks & lists");
+  page.note(
+    "A style with block: true puts its value on lines of its own in textareas, text elements, tooltips and template cells of tables. A block with a marker is a list item; consecutive counters count up per indent. Elsewhere a block is a span.",
+    3,
+  );
+
+  page.subheading("Headings, quotes and callouts");
+  page.row(
+    inline("Headings", '${"Heading 1"; style: #style.h1}\n${"Heading 2"; style: #style.h2}\n${"Heading 3"; style: #style.h3}\nText', 18, 7),
+    inline(
+      "Quote, callout and separator",
+      '${"A quote"; style: #style.quote}\n${"A callout"; style: #style.callout}\n${""; style: #style.separator}\nAfter the rule',
+      18,
+      7,
+    ),
+  );
+
+  page.subheading("Lists");
+  page.row(
+    inline(
+      "Bullets in three levels",
+      '${"Weapons"; style: #style.bullet1}\n${"Sword"; style: #style.bullet2}\n${"Bow"; style: #style.bullet2}\n${"Arrows"; style: #style.bullet3}\n${"Armor"; style: #style.bullet1}',
+      18,
+      6,
+    ),
+    inline(
+      "Numbers count up per level",
+      '${"Draw"; style: #style.number1}\n${"Pick"; style: #style.number2}\n${"Keep"; style: #style.number2}\n${"Play"; style: #style.number1}\n\n${"Again"; style: #style.number1}',
+      18,
+      6,
+    ),
+  );
+  page.row(
+    inline(
+      "markerStart and custom markers",
+      '${"Fifth"; style: #style.number1 + {markerStart: 5}}\n${"Sixth"; style: #style.number1}\n${"Dash"; style: {block: true, marker: "–", indent: 1}}\n${"Icon"; style: {block: true, marker: #icon.heart, indent: 1}}',
+      18,
+      5,
+    ),
+    inline("A list inside a quote", '${"Remember:\n${"Rest"; style: #style.bullet1}\n${"Eat"; style: #style.bullet1}"; style: #style.quote}', 18, 5),
+  );
+
+  page.subheading("Block boxes");
+  page.row(
+    inline(
+      "borderSides and textAlign",
+      '${"A ruled heading"; style: #style.h3 + {borderSides: {bottom}, borderWidth: 0.5}}\n${"Centered"; style: {block: true, textAlign: "center"}}',
+      18,
+      4,
+    ),
+    show("borderSides on an element", "textarea", { w: 18, h: 2, style: "{borderSides: {bottom}, borderWidth: 0.5}" }, { value: "A line to write on" }),
+  );
+  page.row(
+    show("Blocks in a text element", "text", {
+      w: 18,
+      h: 4,
+      content: '${"Title"; style: #style.h2}\n${"First"; style: #style.bullet1}\n${"Second"; style: #style.bullet1}',
+      style: style(10),
+    }),
+  );
+}
+
+function addTableTextPage(sheet: Sheet) {
+  sheet.resources.tables.push({
+    key: "tbl_spells",
+    matching: "exact",
+    columns: [
+      { key: "key", label: "", type: "text" },
+      { key: "name", label: "Spell", type: "text" },
+      { key: "level", label: "Level", type: "number" },
+      { key: "ritual", label: "Ritual", type: "boolean" },
+      { key: "effect", label: "Effect", type: "template" },
+    ],
+    rows: [
+      ["fire_bolt", "Fire Bolt", 0, false, '${"1d10"; style: #style.bold} fire damage, charges @{3;}'],
+      ["shield", "Shield", 1, false, '${"+5 AC"; style: #style.bold} until your turn ${"Reaction"; display: "tag"}'],
+      ["detect", "Detect Magic", 1, true, '${"Sense magic"; style: #style.bullet1}\n${"10 minutes"; style: #style.bullet1}'],
+      ["broken", "Broken", 9, false, "A declaration: @{tt_x = 1}"],
+    ],
+  });
+  const page = addPage(sheet, "Tables in text");
+  page.heading("Tables in text");
+  page.note(
+    "#table.key alone is a table value: in a textarea, text element or tooltip it is drawn as a block. A Template column holds rich text; its controls change the cell in the table.",
+    3,
+  );
+
+  page.subheading("Rendered tables");
+  page.row(inline("A table in a textarea", "Spells:\n${#table.tbl_spells}\nAfter the table", 38, 9));
+  page.row(
+    show("In a quote, indented", "textarea", { w: 18, h: 8, style: style(10) }, { value: '${"${#table.tbl_proficiency}"; style: #style.quote + {indent: 1}}' }),
+    show("In a text element", "text", { w: 18, h: 7, content: "${#table.tbl_proficiency}", style: style(10) }),
+  );
+
+  page.subheading("Template cells and table values");
+  page.row(expression("A lookup of a template cell: controls are read-only", '${#table.tbl_spells.effect["fire_bolt"]}', 38));
+  page.row(inline("A table chosen by a condition", "@{tt_big = false;} ${tt_big ? #table.tbl_weapons : #table.tbl_proficiency}", 38, 8));
+
+  page.subheading("Errors");
+  page.row(
+    expression("A table cannot be joined", '${#table.tbl_weapons + "!"}', 12),
+    show("In a label", "label", { w: 12, h: 2, content: "${#table.tbl_weapons}", style: style(10) }),
+    expression("As a tag", '${#table.tbl_weapons; display: "tag"}', 10),
   );
 }
 
@@ -1599,6 +1774,9 @@ export function createShowcaseSheet(): Sheet {
   addImagePage(sheet);
   addInlineImagePage(sheet);
   addTablePage(sheet);
+  addTableTextPage(sheet);
+  addRichTextPage(sheet);
+  addBlockPage(sheet);
   addErrorPage(sheet);
   addVisibilityPage(sheet);
   addEnabledWhenPage(sheet);

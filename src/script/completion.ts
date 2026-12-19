@@ -4,11 +4,12 @@ import { controlKindOf, declarationChoiceKeys } from "@/script/controls";
 import { IMAGE_KEYWORD_OPTIONS, isImageKeywordOption } from "@/script/image-size";
 import { isSwitchOption, optionNames, SUBJECT_DISPLAYS, type OptionSubject } from "@/script/options";
 import { isValidIdentifier } from "@/script/identifiers";
-import { isStylePropertyName, STYLE_PROPERTIES, stylePropertyNames, type StylePlace } from "@/script/style";
+import { isStylePropertyName, STYLE_PROPERTIES, STYLE_PROPERTY_NAMES, type StylePlace } from "@/script/style";
+import { stringEnd } from "@/script/scan";
+import { isReferenceColumnType, type ReferenceColumnType } from "@/script/tables";
 import { parseTemplate, tagAt } from "@/script/template";
 import {
   isMapValue,
-  isReferenceTab,
   referenceLiteral,
   RESOURCE_REFERENCE_TABS,
   STYLE_TAB,
@@ -81,7 +82,7 @@ export interface CompletionTable {
   columns: readonly { key: string; label: string }[];
 }
 
-export type CompletionResources = Readonly<Record<ReferenceTab, readonly CompletionResource[]>> & {
+export type CompletionResources = Readonly<Record<ReferenceColumnType, readonly CompletionResource[]>> & {
   readonly tables?: readonly CompletionTable[];
   readonly styles?: readonly CompletionResource[];
 };
@@ -358,13 +359,13 @@ function optionList(start: number, subject: OptionSubject, context: Context, val
   };
 }
 
-function styleList(start: number, place: StylePlace, context: Context): EntryList {
+function styleList(start: number, context: Context): EntryList {
   return {
     start,
     kind: "styleProperty",
-    names: () => stylePropertyNames(place),
+    names: () => STYLE_PROPERTY_NAMES,
     valueContext: (name) => {
-      if (name !== undefined && isStylePropertyName(name) && STYLE_PROPERTIES[name].type === "color") {
+      if (name !== undefined && isStylePropertyName(name) && STYLE_PROPERTIES[name].types.includes("color")) {
         return { keys: { kind: "color", keys: [], before: OPTION_VALUE_BEFORE, outsideString: true, items: referenceItems("color", context, true) } };
       }
       const values = name !== undefined && isStylePropertyName(name) ? STYLE_PROPERTIES[name].values : undefined;
@@ -433,7 +434,7 @@ function completeExpression(request: CompletionRequest, contentStart: number, co
   const content = source.slice(contentStart, caret);
   const styleMap = stylePlace === undefined ? undefined : styleMapStart(content);
   if (stylePlace !== undefined && styleMap !== undefined) {
-    return completeEntries(request, context, styleList(contentStart + styleMap + 1, stylePlace, context));
+    return completeEntries(request, context, styleList(contentStart + styleMap + 1, context));
   }
 
   const stringStart = openStringStart(content);
@@ -526,7 +527,7 @@ function completeReference(request: CompletionRequest, content: string, context:
         ? tableItems(context)
         : tab === STYLE_TAB
           ? styleItems(context)
-          : isReferenceTab(tab)
+          : isReferenceColumnType(tab)
             ? referenceItems(tab, context, false)
             : [];
     return { completion: result(caret - prefix.length, to, filterByPrefix(items, prefix, !explicit)) };
@@ -547,7 +548,7 @@ function completeReference(request: CompletionRequest, content: string, context:
   return { completion: triggered ? result(caret - prefix.length, to, filterByPrefix(items, prefix)) : undefined };
 }
 
-function referenceItems(tab: ReferenceTab, context: Context, withTab: boolean): CompletionItem[] {
+function referenceItems(tab: ReferenceColumnType, context: Context, withTab: boolean): CompletionItem[] {
   return context.resources[tab].map((resource): CompletionItem => {
     const insert = withTab ? referenceLiteral({ tab, key: resource.key }) : resource.key;
     return { kind: tab, label: insert, insert, caret: insert.length, ...(resource.preview === undefined ? {} : { preview: resource.preview }) };
@@ -560,8 +561,7 @@ function styleItems(context: Context): CompletionItem[] {
 
 function tableItems(context: Context): CompletionItem[] {
   return (context.resources.tables ?? []).map((table): CompletionItem => {
-    const insert = `${table.key}.`;
-    return { kind: "table", label: table.key, insert, caret: insert.length, reopen: true };
+    return { kind: "table", label: table.key, insert: table.key, caret: table.key.length };
   });
 }
 
@@ -668,37 +668,34 @@ function optionKeysBefore(content: string, variables: readonly CompletionVariabl
 }
 
 function openStringStart(content: string): number | undefined {
-  let start: number | undefined;
   for (let index = 0; index < content.length; index++) {
-    const char = content.charAt(index);
-    if (start !== undefined && char === "\\") {
-      index++;
-    } else if (char === '"') {
-      start = start === undefined ? index : undefined;
+    if (content.charAt(index) === '"') {
+      const end = stringEnd(content, index);
+      if (end === undefined) {
+        return index;
+      }
+      index = end - 1;
     }
   }
-  return start;
+  return undefined;
 }
 
 const OPENING_BRACKETS: Record<string, string> = { "(": ")", "{": "}", "[": "]" };
 const CLOSING_BRACKETS = new Set(Object.values(OPENING_BRACKETS));
 
 function scanTopLevel(content: string, visit: (char: string, index: number, depth: number) => boolean | void) {
-  let inString = false;
   let depth = 0;
   for (let index = 0; index < content.length; index++) {
     const current = content.charAt(index);
-    if (inString) {
-      if (current === "\\") {
-        index++;
-      } else if (current === '"') {
-        inString = false;
+    if (current === '"') {
+      const end = stringEnd(content, index);
+      if (end === undefined) {
+        return;
       }
+      index = end - 1;
       continue;
     }
-    if (current === '"') {
-      inString = true;
-    } else if (current in OPENING_BRACKETS) {
+    if (current in OPENING_BRACKETS) {
       depth++;
     } else if (CLOSING_BRACKETS.has(current)) {
       depth--;

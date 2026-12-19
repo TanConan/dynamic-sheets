@@ -32,6 +32,7 @@ import {
   runFunction,
   sourceLiteral,
   evaluateStyle,
+  styleOfValue,
   evaluateVariables,
   expressionOccurrences,
   failure,
@@ -40,7 +41,9 @@ import {
   isValidIdentifier,
   parseExpressionField,
   parseTemplate,
+  parseTemplateCell,
   referenceTarget,
+  renderInlineTemplate,
   renderTemplate,
   richTextOf,
   scriptError,
@@ -69,6 +72,7 @@ import {
   type Span,
   type StylePropertyName,
   type Template,
+  type TemplateOptions,
   type Value,
   type ValueStyle,
   type VariableDefinition,
@@ -233,6 +237,7 @@ export const useScriptStore = defineStore("script", () => {
     color: new Set(sheetStore.colors.map((color) => color.key)),
     icon: new Set(iconKeys(sheetStore.icons)),
     image: new Set(sheetStore.images.map((image) => image.key)),
+    table: new Set(sheetStore.tables.map((table) => table.key)),
   }));
 
   const tablesByKey = computed(() => new Map(sheetStore.tables.map((table) => [table.key, table])));
@@ -379,7 +384,7 @@ export const useScriptStore = defineStore("script", () => {
     const styles = new Map<string, Result<ValueStyle>>();
     for (const { element, style } of parsedElements.value) {
       if (style !== undefined) {
-        styles.set(element.id, style.ok ? evaluateStyle(style.value, evaluation.value, "element") : style);
+        styles.set(element.id, style.ok ? evaluateStyle(style.value, evaluation.value) : style);
       }
     }
     return styles;
@@ -389,11 +394,13 @@ export const useScriptStore = defineStore("script", () => {
     const rendered = new Map<string, RenderedPart[]>();
     for (const { element, content } of parsedElements.value) {
       if (content !== undefined) {
-        rendered.set(element.id, renderTemplate(content, evaluation.value));
+        rendered.set(element.id, isBlockField(element) ? renderTemplate(content, evaluation.value) : renderInlineTemplate(content, evaluation.value));
       }
     }
     return rendered;
   });
+
+  const renderedTableCells = computed(() => new Map(sheetStore.tables.map((table) => [table.key, renderedCellsOf(table, evaluation.value)])));
 
   const renderedOptionLabels = computed(() => {
     const rendered = new Map<string, RenderedPart[][]>();
@@ -401,7 +408,7 @@ export const useScriptStore = defineStore("script", () => {
       if (optionLabels !== undefined) {
         rendered.set(
           element.id,
-          optionLabels.map((label) => renderTemplate(label, evaluation.value)),
+          optionLabels.map((label) => renderInlineTemplate(label, evaluation.value)),
         );
       }
     }
@@ -482,7 +489,7 @@ export const useScriptStore = defineStore("script", () => {
     const rendered = new Map<string, RenderedPart[]>();
     for (const { element, confirmation } of parsedElements.value) {
       if (confirmation !== undefined) {
-        rendered.set(element.id, renderTemplate(confirmation, evaluation.value));
+        rendered.set(element.id, renderInlineTemplate(confirmation, evaluation.value));
       }
     }
     return rendered;
@@ -521,6 +528,7 @@ export const useScriptStore = defineStore("script", () => {
   });
   const stableContent = stableLookup(() => renderedContent.value);
   const stableOptionLabels = stableLookup(() => renderedOptionLabels.value);
+  const stableTableCells = stableLookup(() => renderedTableCells.value);
   const stableNumberSettings = stableLookup(() => numberSettings.value);
   const stableNumberFormats = stableLookup(() => numberFormats.value);
   const stableImageSources = stableLookup(() => imageSources.value);
@@ -760,7 +768,19 @@ export const useScriptStore = defineStore("script", () => {
 
   function namedStyleOf(key: string): ValueStyle | undefined {
     const result = styleOf(key);
-    return result?.ok && isMapValue(result.value) ? (Object.fromEntries(result.value) as ValueStyle) : undefined;
+    if (!result?.ok || !isMapValue(result.value)) {
+      return undefined;
+    }
+    const style = styleOfValue(result.value, { start: 0, end: 0 });
+    return style.ok ? style.value : undefined;
+  }
+
+  const blockStyleKeys = computed(
+    (): ReadonlySet<string> => new Set(sheetStore.styles.filter((style) => namedStyleOf(style.key)?.block === true).map((style) => style.key)),
+  );
+
+  function namedStylesOf(keys: readonly string[]): ValueStyle {
+    return Object.assign({}, ...keys.map((key) => namedStyleOf(key) ?? {})) as ValueStyle;
   }
 
   function styleErrorsOf(key: string): ScriptError[] {
@@ -770,7 +790,7 @@ export const useScriptStore = defineStore("script", () => {
 
   function styleOfSource(source: string): Result<ValueStyle> {
     const parsed = parseNamedStyle(source);
-    return parsed.ok ? evaluateStyle(parsed.value, evaluation.value, "element") : parsed;
+    return parsed.ok ? evaluateStyle(parsed.value, evaluation.value) : parsed;
   }
 
   function evaluateStyleDraft(key: string | null, nextKey: string, source: string): Result<ValueStyle> {
@@ -848,6 +868,10 @@ export const useScriptStore = defineStore("script", () => {
     return stableContent(elementId) ?? [];
   }
 
+  function tableCellsOf(tableKey: string): readonly (readonly (RenderedPart[] | undefined)[])[] {
+    return stableTableCells(tableKey) ?? [];
+  }
+
   function optionLabelsOf(elementId: string): RenderedPart[][] {
     return stableOptionLabels(elementId) ?? [];
   }
@@ -908,8 +932,9 @@ export const useScriptStore = defineStore("script", () => {
     return definitionsNamed(name).length === 1;
   }
 
-  function renderSource(source: string, allowDeclarations: boolean): RenderedPart[] {
-    return renderTemplate(parseTemplate(source, { allowDeclarations }), evaluation.value);
+  function renderSource(source: string, options: TemplateOptions, blocks: boolean): RenderedPart[] {
+    const template = parseTemplate(source, options);
+    return blocks ? renderTemplate(template, evaluation.value) : renderInlineTemplate(template, evaluation.value);
   }
 
   function numberFormatOf(elementId: string): NumberFormat | undefined {
@@ -974,6 +999,8 @@ export const useScriptStore = defineStore("script", () => {
     tableOf,
     styleOf,
     namedStyleOf,
+    namedStylesOf,
+    blockStyleKeys,
     styleErrorsOf,
     styleOfSource,
     evaluateStyleDraft,
@@ -990,6 +1017,7 @@ export const useScriptStore = defineStore("script", () => {
     groupErrorsOf,
     conditionErrorsOf,
     contentOf,
+    tableCellsOf,
     choiceKeysOf,
     optionLabelsOf,
     numberSettingsOf,
@@ -1118,17 +1146,35 @@ function tableCellUses(table: SheetTable): TableCellUse[] {
   table.columns.forEach((column, columnIndex) => {
     table.rows.forEach((row, rowIndex) => {
       const cell = row[columnIndex];
-      if (!isReferenceColumnType(column.type) || typeof cell !== "string") {
-        return;
+      for (const target of typeof cell === "string" ? cellTargets(column.type, cell) : []) {
+        const id = `${target} ${column.key}`;
+        const use = uses.get(id) ?? { kind: "table", target, table: table.key, column: column.key, rows: [] };
+        if (use.rows.at(-1) !== rowIndex) {
+          use.rows.push(rowIndex);
+        }
+        uses.set(id, use);
       }
-      const target = referenceTarget(column.type, cell);
-      const id = `${target} ${column.key}`;
-      const use = uses.get(id) ?? { kind: "table", target, table: table.key, column: column.key, rows: [] };
-      use.rows.push(rowIndex);
-      uses.set(id, use);
     });
   });
   return [...uses.values()];
+}
+
+function cellTargets(type: SheetTable["columns"][number]["type"], cell: string): string[] {
+  if (type === "template") {
+    return templateOccurrences(parseTemplateCell(cell)).map((occurrence) => occurrence.target);
+  }
+  return isReferenceColumnType(type) ? [referenceTarget(type, cell)] : [];
+}
+
+function renderedCellsOf(table: SheetTable, scope: Scope): (RenderedPart[] | undefined)[][] {
+  const templateColumns = table.columns.map((column) => column.type === "template");
+  return table.rows.map((row) =>
+    row.map((cell, index) => (templateColumns[index] === true && typeof cell === "string" ? renderTemplate(parseTemplateCell(cell), scope) : undefined)),
+  );
+}
+
+function isBlockField(element: SheetElement) {
+  return element.type === "text" || element.type === "textarea";
 }
 
 function groupUsesIn({ group, visibleWhen }: ParsedGroup): GroupUse[] {
@@ -1273,7 +1319,7 @@ function inputValueOf(element: SheetElement, values: Values, min: Result<number>
 
 function evaluateNumberFormat(element: ElementOfType<"number">, { decimals, unit }: ParsedElement, scope: Scope): ElementNumberFormat {
   const decimalsResult = decimals === undefined ? success(undefined) : evaluateDecimals(decimals, scope);
-  const unitParts = unit === undefined ? [] : renderTemplate(unit, scope);
+  const unitParts = unit === undefined ? [] : renderInlineTemplate(unit, scope);
   const images = unitParts.flatMap((part) => (part.kind === "value" && isImageReference(part.value) ? [scriptError("imageNotJoinable", {}, part.span)] : []));
   const unitErrors = [...partErrors(unitParts), ...images];
   const unitText = unitErrors.length > 0 ? [] : richTextOf(unitParts);

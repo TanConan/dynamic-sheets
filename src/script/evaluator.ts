@@ -1,10 +1,12 @@
 import type { Expression, Span } from "@/script/ast";
 import { builtins, RANDOM_FUNCTION } from "@/script/builtins";
-import { capture, raise, type Result } from "@/script/errors";
+import { capture, raise, ScriptException, type Result } from "@/script/errors";
+import { parseTemplateCell, renderTemplateToValue, templateStringValue } from "@/script/template";
 import { isReferenceColumnType, matchingRowIndex, type LookupTable, type TableCell } from "@/script/tables";
 import {
   concatenate,
   containsImage,
+  containsTable,
   hasMarkup,
   isMapValue,
   isReferenceTab,
@@ -61,7 +63,17 @@ function evaluate(expression: Expression, scope: Scope): Value {
       return new Map(expression.entries.map((entry) => [entry.key, evaluate(entry.value, scope)]));
     case "access":
       return evaluateAccess(expression, scope);
+    case "template":
+      return evaluateTemplateString(expression, scope);
   }
+}
+
+function evaluateTemplateString(expression: Extract<Expression, { kind: "template" }>, scope: Scope): Value {
+  const result = templateStringValue(expression.template, scope);
+  if (!result.ok) {
+    throw new ScriptException(result.error);
+  }
+  return result.value;
 }
 
 function evaluateAccess(expression: Extract<Expression, { kind: "access" }>, scope: Scope): Value {
@@ -156,6 +168,13 @@ function comparableCell(type: LookupTable["columns"][number]["type"], cell: Excl
 }
 
 function cellValue(type: LookupTable["columns"][number]["type"], cell: Exclude<TableCell, null>, scope: Scope, span: Span): Value {
+  if (type === "template" && typeof cell === "string") {
+    const result = renderTemplateToValue(parseTemplateCell(cell), scope);
+    if (!result.ok) {
+      throw new ScriptException({ ...result.error, span });
+    }
+    return result.value;
+  }
   if (!isReferenceColumnType(type) || typeof cell !== "string") {
     return cell;
   }
@@ -207,8 +226,8 @@ function evaluateBinary(expression: BinaryExpression, scope: Scope): Value {
         return new Map([...left, ...right]);
       }
       if (concatenates(left) || concatenates(right)) {
-        rejectImage(left, leftExpression.span);
-        rejectImage(right, rightExpression.span);
+        rejectUnjoinable(left, leftExpression.span);
+        rejectUnjoinable(right, rightExpression.span);
         return concatenate(left, right);
       }
       return arithmetic(expression, left, right, (a, b) => a + b);
@@ -296,9 +315,12 @@ function evaluateRandom(expression: Extract<Expression, { kind: "call" }>, scope
   return low + Math.floor(scope.random() * (high - low + 1));
 }
 
-function rejectImage(value: Value, span: Span) {
+function rejectUnjoinable(value: Value, span: Span) {
   if (containsImage(value)) {
     raise("imageNotJoinable", {}, span);
+  }
+  if (containsTable(value)) {
+    raise("tableNotJoinable", {}, span);
   }
 }
 

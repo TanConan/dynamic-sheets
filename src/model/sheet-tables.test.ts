@@ -6,8 +6,8 @@ import {
   importedColumns,
   newTable,
   parseCell,
-  referencedResourceKeys,
-  renameCellReferences,
+  renameInTable,
+  tableReferences,
   sheetTableSchema,
   tableFromCsv,
   tableKeyProblem,
@@ -89,11 +89,22 @@ describe("tables", () => {
         ["sword", null],
       ],
     };
-    expect(referencedResourceKeys(table)).toEqual([{ tab: "icon", key: "heart" }]);
-    expect(renameCellReferences(table, "icon", new Map([["heart", "love"]])).rows).toEqual([
+    expect(tableReferences(table)).toEqual([{ referenceTab: "icon", key: "heart" }]);
+    expect(renameInTable(table, { kind: "references", tab: "icon", names: new Map([["heart", "love"]]) }).rows).toEqual([
       ["heart", "love"],
       ["sword", null],
     ]);
+    expect(renameInTable(table, { kind: "references", tab: "color", names: new Map([["heart", "love"]]) })).toBe(table);
+  });
+
+  it("lists and renames the references and variables of template cells", () => {
+    const table = {
+      columns: [{ key: "text", label: "", type: "template" as const }],
+      rows: [["${#icon.heart} Heal ${hp}"], [null]],
+    };
+    expect(tableReferences(table)).toEqual([{ referenceTab: "icon", key: "heart" }]);
+    expect(renameInTable(table, { kind: "references", tab: "icon", names: new Map([["heart", "love"]]) }).rows).toEqual([["${#icon.love} Heal ${hp}"], [null]]);
+    expect(renameInTable(table, { kind: "variable", from: "hp", to: "health" }).rows).toEqual([["${#icon.heart} Heal ${health}"], [null]]);
   });
 });
 

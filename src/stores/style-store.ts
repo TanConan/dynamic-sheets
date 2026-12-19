@@ -2,8 +2,8 @@ import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 
 import { BASE_STYLE_DEFAULTS } from "@/model/elements";
-import { newStyleKey, styleKeyProblem } from "@/model/sheet-styles";
-import { parseStyleSource, STYLE_TAB, STYLE_PROPERTIES, type StylePropertyName, type ValueStyle } from "@/script";
+import { BUILT_IN_STYLES, isBuiltInStyleKey, newStyleKey, styleKeyProblem } from "@/model/sheet-styles";
+import { parseStyleSource, STYLE_TAB, STYLE_PROPERTY_NAMES, type StylePropertyName } from "@/script";
 import { useEditedResource } from "@/stores/edited-resource";
 import { useHistoryStore } from "@/stores/history-store";
 import { useScriptStore } from "@/stores/script-store";
@@ -13,9 +13,7 @@ export interface StyleCaretRequest {
   caret: number;
 }
 
-export const ALL_STYLE_PROPERTIES: ReadonlySet<StylePropertyName> = new Set(
-  (Object.keys(STYLE_PROPERTIES) as StylePropertyName[]).filter((name) => STYLE_PROPERTIES[name].places.includes("element")),
-);
+export const ALL_STYLE_PROPERTIES: ReadonlySet<StylePropertyName> = new Set(STYLE_PROPERTY_NAMES);
 
 export const useStyleStore = defineStore("style", () => {
   const sheetStore = useSheetStore();
@@ -40,7 +38,14 @@ export const useStyleStore = defineStore("style", () => {
     },
   });
 
-  const keyProblem = computed(() => (isEditing.value ? styleKeyProblem(sheetStore.styles, key.value, editedKey.value ?? undefined) : undefined));
+  const isBuiltIn = computed(() => editedKey.value !== null && isBuiltInStyleKey(editedKey.value));
+  const isDefault = computed(() => {
+    const current = editedKey.value;
+    return current === null || !isBuiltInStyleKey(current) || style.value === BUILT_IN_STYLES[current];
+  });
+  const keyProblem = computed(() =>
+    isEditing.value && !isBuiltIn.value ? styleKeyProblem(sheetStore.styles, key.value, editedKey.value ?? undefined) : undefined,
+  );
   const canSave = computed(() => keyProblem.value === undefined);
   const evaluated = computed(() =>
     isEditing.value ? script.evaluateStyleDraft(editedKey.value, key.value || (editedKey.value ?? ""), style.value) : undefined,
@@ -48,9 +53,8 @@ export const useStyleStore = defineStore("style", () => {
   const errors = computed(() => (evaluated.value === undefined || evaluated.value.ok ? [] : [evaluated.value.error]));
 
   const defaults = computed(() => {
-    const base = parseStyleSource(style.value)?.base;
-    const named: ValueStyle = base === undefined || base === editedKey.value ? {} : (script.namedStyleOf(base) ?? {});
-    return { ...BASE_STYLE_DEFAULTS, ...named };
+    const references = (parseStyleSource(style.value)?.references ?? []).filter((reference) => reference !== editedKey.value);
+    return { ...BASE_STYLE_DEFAULTS, ...script.namedStylesOf(references) };
   });
 
   function open(styleKey: string | null, nextKey: string, source: string, caret?: number) {
@@ -73,6 +77,13 @@ export const useStyleStore = defineStore("style", () => {
     open(null, styleKey ?? newStyleKey(sheetStore.styles), "");
   }
 
+  function resetToDefault() {
+    const current = editedKey.value;
+    if (current !== null && isBuiltInStyleKey(current)) {
+      style.value = BUILT_IN_STYLES[current];
+    }
+  }
+
   function cancel() {
     isEditing.value = false;
     confirmingRemoval.value = false;
@@ -83,13 +94,13 @@ export const useStyleStore = defineStore("style", () => {
     if (!isEditing.value || !canSave.value) {
       return;
     }
-    const next = { key: key.value, style: style.value };
+    const next = { key: current !== null && isBuiltInStyleKey(current) ? current : key.value, style: style.value };
     if (current === null) {
       sheetStore.addStyle(next);
       history.commit();
     } else {
       sheetStore.updateStyle(current, next);
-      commitUpdate(current, key.value);
+      commitUpdate(current, isBuiltInStyleKey(current) ? current : key.value);
     }
     isEditing.value = false;
   }
@@ -103,6 +114,8 @@ export const useStyleStore = defineStore("style", () => {
     confirmingRemoval,
     editedUses,
     isAdding,
+    isBuiltIn,
+    isDefault,
     keyProblem,
     canSave,
     errors,
@@ -111,6 +124,7 @@ export const useStyleStore = defineStore("style", () => {
     edit,
     add,
     cancel,
+    resetToDefault,
     save,
     remove,
     confirmRemove,

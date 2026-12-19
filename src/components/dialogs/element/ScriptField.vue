@@ -16,6 +16,7 @@ const props = defineProps<{
   error?: string;
   hideLabel?: boolean;
   multiline?: boolean;
+  blocks?: boolean;
   stylePlace?: StylePlace;
   autofocus?: boolean;
   caret?: number;
@@ -76,6 +77,7 @@ function controlAttrs(control: { id: string; "aria-describedby"?: string; "aria-
           :mode="mode"
           :style-place="stylePlace"
           :multiline="multiline"
+          :blocks="blocks"
           :control-attrs="controlAttrs(control, labelId)"
         />
       </span>

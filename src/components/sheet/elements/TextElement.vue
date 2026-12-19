@@ -13,9 +13,9 @@ const script = useScriptStore();
 </script>
 
 <template>
-  <p class="text-element" data-scroll-container>
-    <RenderedText :parts="script.contentOf(element.id)" :source="element.content" :design="editor.mode === 'design'" />
-  </p>
+  <div class="text-element" data-scroll-container>
+    <RenderedText :parts="script.contentOf(element.id)" :source="element.content" :design="editor.mode === 'design'" blocks />
+  </div>
 </template>
 
 <style lang="scss" scoped>

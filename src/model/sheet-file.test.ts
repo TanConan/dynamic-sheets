@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { createElement, createOption } from "@/model/elements";
 import { createSheet, matchPageSizePreset, type Sheet } from "@/model/sheet";
+import { BUILT_IN_STYLE_KEYS } from "@/model/sheet-styles";
 import { migrateSheet, parseSheetFile, readSheet, serializeSheet, type Migration } from "@/model/sheet-file";
 
 function sampleSheet(): Sheet {
@@ -58,17 +59,20 @@ describe("sheet files", () => {
     expect(!result.ok && result.error).toMatchObject({ code: "invalidSheet", issues: [expect.stringContaining("layout.grid.cellSize")] });
   });
 
-  it("rejects duplicate color keys and missing theme colors", () => {
+  it("rejects duplicate color keys and adds missing theme colors and built-in styles", () => {
     const sheet = sampleSheet();
     const colors = sheet.resources.colors;
     expect(readSheet({ ...sheet, resources: { colors: [...colors, { key: "red", light: "#000000" }] } })).toMatchObject({
       ok: false,
       error: { code: "invalidSheet", issues: [expect.stringContaining("Duplicate color")] },
     });
-    expect(readSheet({ ...sheet, resources: { colors: colors.filter((color) => color.key !== "paper") } })).toMatchObject({
-      ok: false,
-      error: { code: "invalidSheet", issues: [expect.stringContaining("Missing theme color")] },
+    const repaired = readSheet({
+      ...sheet,
+      resources: { colors: colors.filter((color) => color.key !== "paper"), styles: [{ key: "h1", style: "{fontSize: 30}" }] },
     });
+    expect(repaired.ok && repaired.sheet.resources.colors.find((color) => color.key === "paper")).toEqual({ key: "paper", light: "#ffffff" });
+    expect(repaired.ok && repaired.sheet.resources.styles.map((style) => style.key)).toEqual(BUILT_IN_STYLE_KEYS);
+    expect(repaired.ok && repaired.sheet.resources.styles.find((style) => style.key === "h1")?.style).toBe("{fontSize: 30}");
   });
 
   it("reads sheets without icons and rejects duplicate, built-in or invalid custom icons", () => {

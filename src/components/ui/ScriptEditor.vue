@@ -9,6 +9,7 @@ import {
   livePreview,
   setMarks,
   setPreviews,
+  setSourceMode,
   singleLine,
   type EditorMark,
   type EditorPreview,
@@ -32,6 +33,7 @@ const props = withDefaults(
     renderPreview?: (preview: EditorPreview) => VNode | undefined;
     keyHandler?: (event: KeyboardEvent) => boolean;
     controlAttrs?: Record<string, string | boolean | undefined>;
+    sourceMode?: boolean;
   }>(),
   {
     multiline: false,
@@ -42,6 +44,7 @@ const props = withDefaults(
     renderPreview: undefined,
     keyHandler: undefined,
     controlAttrs: undefined,
+    sourceMode: false,
   },
 );
 
@@ -151,6 +154,7 @@ onMounted(() => {
     return;
   }
   view = new EditorView({ parent: root.value, state: EditorState.create({ doc: model.value, extensions: extensions() }) });
+  view.dispatch({ effects: setSourceMode.of(props.sourceMode) });
   applySourceItems();
 });
 
@@ -166,6 +170,11 @@ watch(model, (value) => {
 });
 
 watch(() => [props.marks, props.previews], applySourceItems, { flush: "post" });
+
+watch(
+  () => props.sourceMode,
+  (sourceMode) => view?.dispatch({ effects: setSourceMode.of(sourceMode) }),
+);
 
 watch(
   () => JSON.stringify(contentAttributes()),
@@ -202,7 +211,6 @@ function target(): TemplateTarget | undefined {
       current.dispatch({ selection: { anchor: start, head: end }, scrollIntoView: true });
     },
     caretRect: () => selectionRect(main().head, main().head) ?? fallbackRect(),
-    selectionRect: () => selectionRect(main().from, main().to) ?? fallbackRect(),
   };
 }
 
@@ -225,7 +233,7 @@ defineExpose({ target, focus, offsetAt });
 </script>
 
 <template>
-  <div ref="root" class="script-editor" :class="{ 'script-editor--code': code, 'script-editor--multiline': multiline }" />
+  <div ref="root" class="script-editor" :class="{ 'script-editor--code': code, 'script-editor--multiline': multiline, 'script-editor--source': sourceMode }" />
 </template>
 
 <style lang="scss" scoped>
@@ -260,6 +268,29 @@ defineExpose({ target, focus, offsetAt });
     font-family: var(--font-family-mono);
     font-size: 0.9em;
     line-height: 0;
+  }
+
+  // The text of a string value being edited: its wrapper (`${"` and `"; style: …}`) is hidden and the text is drawn in
+  // the value's style, tinted like a rendered expression. The code inside the text stays code.
+  :deep(.cm-preview-content) {
+    border-radius: 0.15em;
+    background: color-mix(in oklch, var(--script-editor-accent, var(--color-primary)) 8%, transparent);
+  }
+
+  // A line holding a block value is indented like the block; a list item shows its marker in the last indent cell.
+  :deep(.cm-block-line) {
+    position: relative;
+    padding-inline-start: calc(var(--block-indent) * var(--cell-size, 1.4em));
+  }
+
+  :deep(.cm-block-line[data-marker]::before) {
+    position: absolute;
+    inset-inline-start: 0;
+    width: calc(var(--block-indent) * var(--cell-size, 1.4em) - 0.35em);
+    content: attr(data-marker);
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+    pointer-events: none;
   }
 
   :deep(.cm-mark-code) {
@@ -317,6 +348,16 @@ defineExpose({ target, focus, offsetAt });
     height: 1cap;
     background: color-mix(in oklch, var(--script-editor-accent, var(--color-primary)) 30%, transparent);
   }
+}
+
+// In source mode a string value shows all of its source, as code like every other expression.
+.script-editor--source :deep(.cm-mark-wrapper) {
+  border-radius: 0.15em;
+  background: color-mix(in oklch, var(--script-editor-accent, var(--color-primary)) 12%, transparent);
+  color: var(--script-editor-accent, var(--color-primary));
+  font-family: var(--font-family-mono);
+  font-size: 0.9em;
+  line-height: 0;
 }
 
 // In code (expressions and function bodies) every character is in the monospace font; the marks only color it.

@@ -2,26 +2,19 @@
 import { computed } from "vue";
 
 import InlineControl from "@/components/sheet/InlineControl.vue";
-import RenderedValue from "@/components/sheet/RenderedValue.vue";
 import { styleProperties } from "@/components/sheet/sheet-style";
 import SheetTag from "@/components/sheet/SheetTag.vue";
-import type { InlineControl as Control, Span, StringPart, Value, ValueStyle } from "@/script";
-import type { ImageSize } from "@/script/image-size";
+import type { InlineControl as Control, StringPart, ValueStyle } from "@/script";
 
 const props = defineProps<{
-  content: readonly StringPart[];
-  styleValue?: ValueStyle;
-  control?: Control;
-  tag?: boolean;
-  tooltip?: readonly StringPart[];
-  imageSize?: ImageSize;
-  disabled?: boolean;
+  styleValue?: ValueStyle | undefined;
+  control?: Control | undefined;
+  tag?: boolean | undefined;
+  tooltip?: readonly StringPart[] | undefined;
 }>();
 
-const emit = defineEmits<{
-  controlChange: [span: Span, value: Value];
-  controlPreview: [span: Span, value: Value];
-  controlCancel: [];
+defineSlots<{
+  default?(): unknown;
 }>();
 
 const style = computed(() => (props.styleValue === undefined ? undefined : styleProperties(props.styleValue)));
@@ -36,16 +29,9 @@ const style = computed(() => (props.styleValue === undefined ? undefined : style
     }"
     :style="style"
   >
-    <InlineControl
-      v-if="control"
-      :control="control"
-      :disabled="disabled"
-      @change="(span, value) => emit('controlChange', span, value)"
-      @preview="(span, value) => emit('controlPreview', span, value)"
-      @cancel="emit('controlCancel')"
-    />
-    <SheetTag v-else-if="tag" :tooltip="tooltip"><RenderedValue :parts="content" /></SheetTag>
-    <RenderedValue v-else :parts="content" :image-size="imageSize" />
+    <InlineControl v-if="control" :control="control" />
+    <SheetTag v-else-if="tag" :tooltip="tooltip"><slot /></SheetTag>
+    <slot v-else />
   </span>
 </template>
 

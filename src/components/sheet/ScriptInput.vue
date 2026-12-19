@@ -1,18 +1,19 @@
 <script lang="ts" setup>
-import { computed, h, useTemplateRef } from "vue";
+import { computed, h, ref, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 
 import EditorPreviewValue from "@/components/sheet/EditorPreviewValue.vue";
 import type { PresentedSegment } from "@/components/sheet/rendered-parts";
 import { templatePreview } from "@/components/sheet/template-preview";
 import CompletionList from "@/components/ui/CompletionList.vue";
-import MarkupToolbar from "@/components/ui/MarkupToolbar.vue";
 import ScriptEditor from "@/components/ui/ScriptEditor.vue";
 import type { EditorMark, EditorPreview, SourceItems } from "@/components/ui/script-editor-extensions";
+import { hasCommandModifier } from "@/components/ui/shortcut-keys";
+import { useMarkupToolbarField } from "@/composables/markup-toolbar-host";
 import { useMarkupToolbar } from "@/composables/use-markup-toolbar";
 import { useRenderedColor } from "@/composables/use-rendered-color";
 import { useTemplateCompletion } from "@/composables/use-template-completion";
-import { expressionMarks, functionBodyMarks, type ScriptError, type StylePlace } from "@/script";
+import { expressionMarks, functionBodyMarks, wrapperRanges, type ScriptError, type StylePlace } from "@/script";
 import type { BodyCompletionContext, CompletionMode } from "@/script/completion";
 import { useScriptStore } from "@/stores/script-store";
 
@@ -20,19 +21,23 @@ const props = withDefaults(
   defineProps<{
     mode: CompletionMode;
     allowDeclarations?: boolean;
+    declaresVariables?: boolean;
     stylePlace?: StylePlace;
     body?: () => BodyCompletionContext;
     errors?: readonly ScriptError[];
     multiline?: boolean;
+    blocks?: boolean;
     onSheet?: boolean;
     controlAttrs?: Record<string, string | boolean | undefined>;
   }>(),
   {
     allowDeclarations: false,
+    declaresVariables: true,
     stylePlace: undefined,
     body: undefined,
     errors: () => [],
     multiline: false,
+    blocks: false,
     onSheet: false,
     controlAttrs: undefined,
   },
@@ -51,12 +56,18 @@ const editor = useTemplateRef("editor");
 const shownSegments = new Map<string, PresentedSegment>();
 
 const isTemplate = computed(() => props.mode === "template");
+const sourceMode = ref(false);
 
 const preview = computed(() => {
   if (!isTemplate.value) {
     return undefined;
   }
-  const rendered = templatePreview(script.renderSource(model.value, props.allowDeclarations));
+  const source = model.value;
+  const rendered = templatePreview(
+    script.renderSource(source, { allowDeclarations: props.allowDeclarations, declaresVariables: props.declaresVariables }, props.blocks),
+    wrapperRanges(source, { allowDeclarations: props.allowDeclarations }),
+    props.blocks,
+  );
   for (const [key, segment] of rendered.segments) {
     shownSegments.set(key, segment);
   }
@@ -93,11 +104,28 @@ const completion = useTemplateCompletion(target, {
 });
 const markup = useMarkupToolbar(() => (isTemplate.value ? target() : undefined), {
   allowDeclarations: props.allowDeclarations,
+  blocks: props.blocks,
   hidden: () => completion.items.value.length > 0,
 });
 
+function toggleSourceMode() {
+  sourceMode.value = !sourceMode.value;
+}
+
+useMarkupToolbarField({
+  state: () => (isTemplate.value ? markup.state.value : undefined),
+  sourceMode: () => sourceMode.value,
+  apply: markup.apply,
+  toggleSource: toggleSourceMode,
+});
+
 function handleKey(event: KeyboardEvent) {
-  return completion.handleKeydown(event) || markup.handleKeydown(event);
+  if (isTemplate.value && event.key === "/" && hasCommandModifier(event) && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    toggleSourceMode();
+    return true;
+  }
+  return completion.handleKeydown(event) || markup.handleKeydown(event, sourceMode.value);
 }
 
 function handleBlur() {
@@ -130,6 +158,7 @@ defineExpose({ target, focus, offsetAt });
       :previews="previews"
       :render-preview="renderPreview"
       :key-handler="handleKey"
+      :source-mode="sourceMode"
       :control-attrs="controlAttrs"
       @edit="(edit) => (completion.handleEdit(edit), markup.update())"
       @selection-move="markup.update"
@@ -143,13 +172,12 @@ defineExpose({ target, focus, offsetAt });
       :label="t('completion.label')"
       @select="completion.accept"
     />
-    <MarkupToolbar v-if="isTemplate" :state="markup.state.value" :anchor="markup.anchor.value" :colors="markup.colors.value" @apply="markup.apply" />
   </div>
 </template>
 
 <style lang="scss" scoped>
-// A script field (template, expression or function body) with its completion list and markup toolbar, which are
-// positioned inside it. Outside the sheet the rendered expressions are drawn in the colors the sheet renders; on the sheet
+// A script field (template, expression or function body) with its completion list, which is positioned inside it. A
+// template field feeds the markup toolbar of the nearest host (the app or its dialog) while it shows markup. Outside the sheet the rendered expressions are drawn in the colors the sheet renders; on the sheet
 // they are tinted in its primary color.
 .script-input {
   position: relative;

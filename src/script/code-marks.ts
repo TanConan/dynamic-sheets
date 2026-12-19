@@ -3,6 +3,7 @@ import { capture, type ScriptError } from "@/script/errors";
 import { bodyLines, type BodyLine } from "@/script/function-body";
 import { tokenize, type Token } from "@/script/lexer";
 import { STATEMENT_KEYWORDS } from "@/script/parser";
+import { closingBraceOf, isTagStart } from "@/script/scan";
 
 export type CodeMarkKind = "keyword" | "sheet" | "string" | "number" | "comment" | "error";
 
@@ -47,7 +48,7 @@ function tokenMarks(code: string, start: number): CodeMark[] {
 function tokenMark(token: Token, next: Token | undefined): CodeMark[] {
   switch (token.kind) {
     case "string":
-      return [{ span: token.span, mark: "string" }];
+      return token.template === true ? templateStringMarks(token.text, token.span.start) : [{ span: token.span, mark: "string" }];
     case "number":
       return [{ span: token.span, mark: "number" }];
     case "boolean":
@@ -61,4 +62,30 @@ function tokenMark(token: Token, next: Token | undefined): CodeMark[] {
     case "end":
       return [];
   }
+}
+
+function templateStringMarks(text: string, start: number): CodeMark[] {
+  const marks: CodeMark[] = [];
+  let textStart = 0;
+  let index = 1;
+  while (index < text.length - 1) {
+    if (text.charAt(index) === "\\") {
+      index += 2;
+      continue;
+    }
+    if (isTagStart(text, index)) {
+      const closing = closingBraceOf(text, index + 2);
+      if (closing === undefined) {
+        break;
+      }
+      marks.push({ span: { start: start + textStart, end: start + index }, mark: "string" });
+      marks.push(...tokenMarks(text.slice(index + 2, closing), start + index + 2));
+      index = closing + 1;
+      textStart = index;
+      continue;
+    }
+    index++;
+  }
+  marks.push({ span: { start: start + textStart, end: start + text.length }, mark: "string" });
+  return marks.filter((mark) => mark.span.end > mark.span.start);
 }

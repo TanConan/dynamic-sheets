@@ -19,7 +19,7 @@ const errorCodes = {
   referenceAsText: true,
   markupAsKey: true,
   unknownStyleProperty: true,
-  elementOnlyStyle: true,
+  invalidWholeNumber: true,
   invalidStyleValue: true,
   fontSizeNotPositive: true,
   negativeLength: true,
@@ -49,6 +49,8 @@ const errorCodes = {
   invalidVerticalAlign: true,
   optionNotForType: true,
   imageNotJoinable: true,
+  tableNotJoinable: true,
+  tableNotInline: true,
   divisionByZero: true,
   invalidNumber: true,
   invalidName: true,
@@ -76,6 +78,7 @@ const errorCodes = {
   functionHasErrors: true,
   missingArgument: true,
   plainTextRequired: true,
+  declarationNotFixed: true,
 } satisfies Record<ScriptErrorCode, true>;
 
 describe("script errors", () => {

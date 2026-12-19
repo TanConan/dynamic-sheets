@@ -14,7 +14,6 @@ import { useDesignStore, type PageCell } from "@/stores/design-store";
 import { useDialogStore } from "@/stores/dialog-store";
 import { useGroupStore } from "@/stores/group-store";
 import { MIN_LINE_POINTS } from "@/model/shapes";
-import { parseStyleSource } from "@/script";
 import { useSheetStore } from "@/stores/sheet-store";
 import IconBringToFront from "~icons/lucide/bring-to-front";
 import IconClipboardPaste from "~icons/lucide/clipboard-paste";
@@ -75,18 +74,6 @@ function editGroup() {
   }
 }
 
-const NO_STYLE = "";
-
-const selectedNamedStyle = computed(() => {
-  const bases = new Set(design.selectedElements.map((element) => (element.style.trim() === "" ? NO_STYLE : parseStyleSource(element.style)?.base)));
-  const [base] = bases;
-  return bases.size === 1 ? base : undefined;
-});
-
-function setNamedStyle(key: string) {
-  design.setSelectionNamedStyle(key === NO_STYLE ? undefined : key);
-}
-
 const clickedCell = computed(() => (props.target.kind === "space" ? props.target.cell : undefined));
 
 const removablePoint = computed(() => {
@@ -144,13 +131,12 @@ function addElement(entry: NewElement) {
     </MenuItem>
     <MenuSubmenu v-if="sheetStore.styles.length > 0" :icon="IconPaintbrush" :label="t('design.namedStyle')">
       <MenuItem
-        v-for="key in [NO_STYLE, ...sheetStore.styles.map((style) => style.key)]"
-        :key="key"
-        :checked="selectedNamedStyle === key"
-        @select="setNamedStyle(key)"
+        v-for="style in sheetStore.styles"
+        :key="style.key"
+        :checked="design.selectionHasNamedStyle(style.key)"
+        @select="design.toggleSelectionNamedStyle(style.key)"
       >
-        <span v-if="key === NO_STYLE">{{ t("design.noNamedStyle") }}</span>
-        <code v-else>{{ key }}</code>
+        <code>{{ style.key }}</code>
       </MenuItem>
     </MenuSubmenu>
     <MenuSeparator />

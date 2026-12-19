@@ -33,11 +33,14 @@ export interface ResolvedResourcePaste {
 }
 
 export function planResourcePaste(copied: ResourceContents, target: ResourceContents, kinds: readonly ResourceKind[]): ResourcePastePlan {
-  const entries = kinds.flatMap(({ tab }) => {
+  const entries = kinds.flatMap(({ tab, isBuiltIn }) => {
     const copiedOfTab = copied[tab] ?? {};
     const targetOfTab = target[tab] ?? {};
     const taken = new Set([...Object.keys(targetOfTab), ...Object.keys(copiedOfTab)]);
     return Object.entries(copiedOfTab).flatMap(([key, content]): ResourcePasteEntry[] => {
+      if (isBuiltIn?.(key) === true) {
+        return [];
+      }
       if (!(key in targetOfTab)) {
         return [{ id: entryId(tab, key), tab, key, content, copyKey: key }];
       }

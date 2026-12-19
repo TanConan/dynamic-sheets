@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { BUILT_IN_STYLES } from "@/model/sheet-styles";
 import { useDesignStore } from "@/stores/design-store";
 import { useHistoryStore } from "@/stores/history-store";
 import { useScriptStore } from "@/stores/script-store";
@@ -75,20 +76,41 @@ describe("style store", () => {
     expect(sheet.findStyle("framed")).toBeUndefined();
   });
 
-  it("sets the named style of every selected element as one undo step", () => {
+  it("toggles a named style on every selected element as one undo step", () => {
     const { sheet, history, design, addText } = setup();
     sheet.addStyle({ key: "framed", style: "{borderWidth: 1}" });
     const first = addText("{color: #color.red}");
-    const second = addText("");
+    const second = addText("#style.framed");
     history.commit();
     design.setSelection([first.id, second.id]);
-    design.setSelectionNamedStyle("framed");
-    expect([sheet.findElement(first.id)?.style, sheet.findElement(second.id)?.style]).toEqual(["#style.framed", "#style.framed"]);
-    design.setSelectionNamedStyle(undefined);
-    expect(sheet.findElement(first.id)?.style).toBe("");
+    expect(design.selectionHasNamedStyle("framed")).toBe(false);
+    design.toggleSelectionNamedStyle("framed");
+    expect([sheet.findElement(first.id)?.style, sheet.findElement(second.id)?.style]).toEqual(["#style.framed + {color: #color.red}", "#style.framed"]);
+    expect(design.selectionHasNamedStyle("framed")).toBe(true);
+    design.toggleSelectionNamedStyle("framed");
+    expect([sheet.findElement(first.id)?.style, sheet.findElement(second.id)?.style]).toEqual(["{color: #color.red}", ""]);
     history.undo();
     history.undo();
     expect(sheet.findElement(first.id)?.style).toBe("{color: #color.red}");
+    expect(sheet.findElement(second.id)?.style).toBe("#style.framed");
+  });
+
+  it("keeps the key of a built-in style and resets it to its default", () => {
+    const { sheet, styles } = setup();
+    styles.edit("h1");
+    expect(styles.isBuiltIn).toBe(true);
+    expect(styles.isDefault).toBe(true);
+    styles.style = "{fontSize: 20}";
+    styles.key = "renamed";
+    expect(styles.isDefault).toBe(false);
+    styles.save();
+    expect(sheet.findStyle("h1")?.style).toBe("{fontSize: 20}");
+    expect(sheet.findStyle("renamed")).toBeUndefined();
+    styles.edit("h1");
+    styles.resetToDefault();
+    expect(styles.isDefault).toBe(true);
+    styles.save();
+    expect(sheet.findStyle("h1")?.style).toBe(BUILT_IN_STYLES.h1);
   });
 
   it("copies the styles, colors and other styles a copied element needs", () => {

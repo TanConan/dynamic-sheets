@@ -46,6 +46,7 @@ const targetOptions = computed<ChoiceOption<string>[]>(() => [
     mode="template"
     type="string"
     multiline
+    :blocks="element.type === 'text'"
   />
   <SelectField v-if="element.type === 'label'" v-model="labelTarget" :label="t('elementDialog.labelFor')" :options="targetOptions" />
 </template>

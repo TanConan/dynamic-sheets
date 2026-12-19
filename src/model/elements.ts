@@ -6,7 +6,7 @@ import { DEFAULT_DISPLAYS, DISPLAYS, type DisplayKind } from "@/script/displays"
 import { DEFAULT_IMAGE_FIT, IMAGE_FITS } from "@/script/image-size";
 import { NO_SEGMENTS } from "@/script/number-range";
 import { withMapEntry } from "@/script/map-literal";
-import type { BorderStyle, FontStyle, FontWeight, StylePropertyName, TextAlign } from "@/script/style";
+import { BORDER_SIDES, type BorderSide, type BorderStyle, type FontStyle, type FontWeight, type StylePropertyName, type TextAlign } from "@/script/style";
 import { referenceValue, type ReferenceValue } from "@/script/values";
 
 const cellIndexSchema = z.int().nonnegative();
@@ -169,14 +169,20 @@ export interface ElementStyleDefaults {
   fontSize: number;
   fontWeight: FontWeight;
   fontStyle: FontStyle;
+  underline: boolean;
+  strikethrough: boolean;
   textAlign: TextAlign;
   borderWidth: number;
   borderStyle: BorderStyle;
   borderColor: ReferenceValue;
+  borderSides: readonly BorderSide[];
   borderRadius: number;
   padding: number;
   arrowStart: boolean;
   arrowEnd: boolean;
+  block: boolean;
+  markerStart: number;
+  indent: number;
 }
 
 export const elementTypes = ["text", "label", "image", "shape", "textarea", "number", "checkbox", "choice", "button"] as const satisfies readonly ElementType[];
@@ -206,6 +212,8 @@ export const TEXT_STYLE_PROPERTIES = [
   "textAlign",
   "fontWeight",
   "fontStyle",
+  "underline",
+  "strikethrough",
   "color",
   "background",
 ] as const satisfies readonly StylePropertyName[];
@@ -214,12 +222,15 @@ export const BOX_STYLE_PROPERTIES = [
   "borderWidth",
   "borderStyle",
   "borderColor",
+  "borderSides",
   "borderRadius",
   "boxBackground",
   "padding",
   "arrowStart",
   "arrowEnd",
 ] as const satisfies readonly StylePropertyName[];
+
+export const BLOCK_STYLE_PROPERTIES = ["block", "marker", "markerStart", "indent"] as const satisfies readonly StylePropertyName[];
 
 const ARROW_STYLE_PROPERTIES: readonly StylePropertyName[] = ["arrowStart", "arrowEnd"];
 
@@ -228,7 +239,7 @@ export function appliedStyleProperties(element: SheetElement): ReadonlySet<Style
   switch (element.type) {
     case "shape":
       return new Set([
-        ...box.filter((name) => name !== "padding" && (name !== "borderRadius" || element.display !== "ellipse")),
+        ...box.filter((name) => name !== "padding" && (element.display === "rectangle" || (name !== "borderRadius" && name !== "borderSides"))),
         ...(element.display === "line" && !element.closed ? ARROW_STYLE_PROPERTIES : []),
       ]);
     case "image":
@@ -369,7 +380,9 @@ export function createOption(key: string, label: string): Option {
   return { id: crypto.randomUUID(), key, label };
 }
 
-export function styleSource(style: { [Name in keyof ElementStyleDefaults]?: ElementStyleDefaults[Name] | undefined }): string {
+type TextStyleSource = Pick<ElementStyleDefaults, "fontSize" | "fontWeight" | "fontStyle" | "textAlign">;
+
+export function styleSource(style: { [Name in keyof TextStyleSource]?: TextStyleSource[Name] | undefined }): string {
   return Object.entries(style).reduce((source, [name, value]) => withMapEntry(source, name, value), "");
 }
 
@@ -384,10 +397,16 @@ export const BASE_STYLE_DEFAULTS: ElementStyleDefaults = {
   borderWidth: 0,
   borderStyle: "solid",
   borderColor: referenceValue("color", "border"),
+  borderSides: BORDER_SIDES,
   borderRadius: 0,
   padding: 0,
   arrowStart: false,
   arrowEnd: false,
+  underline: false,
+  strikethrough: false,
+  block: false,
+  markerStart: 1,
+  indent: 0,
 };
 
 export function elementStyleDefaults(element: SheetElement): ElementStyleDefaults {

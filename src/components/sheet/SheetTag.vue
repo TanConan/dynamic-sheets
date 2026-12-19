@@ -83,7 +83,7 @@ useEventListener(
       @toggle="open = $event.newState === 'open'"
       @click.stop.prevent
     >
-      <RenderedValue :parts="tooltip ?? []" />
+      <RenderedValue :parts="tooltip ?? []" blocks />
     </span>
   </span>
   <span v-else class="sheet-tag"><slot /></span>

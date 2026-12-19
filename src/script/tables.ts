@@ -1,6 +1,6 @@
 import { valuesEqual, type Value } from "@/script/values";
 
-export const COLUMN_TYPES = ["number", "text", "boolean", "color", "icon", "image"] as const;
+export const COLUMN_TYPES = ["number", "text", "template", "boolean", "color", "icon", "image"] as const;
 
 export type ColumnType = (typeof COLUMN_TYPES)[number];
 
@@ -23,7 +23,7 @@ export interface LookupTable {
   readonly rows: readonly (readonly TableCell[])[];
 }
 
-export function isReferenceColumnType(type: ColumnType): type is ReferenceColumnType {
+export function isReferenceColumnType(type: string): type is ReferenceColumnType {
   return type === "color" || type === "icon" || type === "image";
 }
 

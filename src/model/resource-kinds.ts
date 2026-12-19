@@ -1,11 +1,11 @@
-import { resourceFiles, sheetResources, type ResourceKind } from "@/model/resources";
+import { referenceRenames, resourceFiles, sheetResources, type ResourceKind } from "@/model/resources";
 import type { Sheet } from "@/model/sheet";
-import { colorValue, colorValueSchema, sheetColor, type ColorValue } from "@/model/sheet-colors";
+import { colorValue, colorValueSchema, isThemeColorKey, sheetColor, type ColorValue } from "@/model/sheet-colors";
 import { functionContentOf, functionContentSchema, functionReferences, renameFunctionReferences, type FunctionContent } from "@/model/sheet-functions";
 import { iconContentSchema, type IconContent } from "@/model/sheet-icons";
 import { imageContentSchema, type ImageContent } from "@/model/sheet-images";
-import { renameStyleReferences, styleContentSchema, styleReferences, type StyleContent } from "@/model/sheet-styles";
-import { referencedResourceKeys, renameCellReferences, tableContentSchema, type TableContent } from "@/model/sheet-tables";
+import { isBuiltInStyleKey, renameStyleReferences, styleContentSchema, styleReferences, type StyleContent } from "@/model/sheet-styles";
+import { renameInTable, tableContentSchema, tableReferences, type TableContent } from "@/model/sheet-tables";
 import { STYLE_TAB, TABLE_TAB } from "@/script";
 import { FUNCTION_TAB } from "@/script/function-references";
 
@@ -18,6 +18,7 @@ export const colorKind: ResourceKind = {
     sheet.resources.colors.push(sheetColor(key, content as ColorValue));
   },
   renameReferences: (content) => content,
+  isBuiltIn: isThemeColorKey,
 };
 
 export const iconKind: ResourceKind = {
@@ -59,12 +60,8 @@ export const tableKind: ResourceKind = {
     const { matching, columns, rows } = content as TableContent;
     sheet.resources.tables.push({ key, matching, columns, rows });
   },
-  renameReferences: (content, renames) =>
-    CELL_KINDS.reduce((table, kind) => {
-      const names = renames.get(kind.tab);
-      return names === undefined ? table : renameCellReferences(table, kind.referenceTab, names);
-    }, content as TableContent),
-  referencesOf: (content) => referencedResourceKeys(content as TableContent).map(({ tab, key }) => ({ referenceTab: tab, key })),
+  renameReferences: (content, renames) => referenceRenames(renames).reduce((table, rename) => renameInTable(table, rename), content as TableContent),
+  referencesOf: (content) => tableReferences(content as TableContent),
 };
 
 export const functionKind: ResourceKind = {
@@ -90,6 +87,7 @@ export const styleKind: ResourceKind = {
   },
   renameReferences: (content, renames) => renameStyleReferences(content as StyleContent, renames),
   referencesOf: (content) => styleReferences(content as StyleContent),
+  isBuiltIn: isBuiltInStyleKey,
 };
 
 export const RESOURCE_KINDS: readonly ResourceKind[] = [...CELL_KINDS, tableKind, styleKind, functionKind];
